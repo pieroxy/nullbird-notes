@@ -1,7 +1,7 @@
 import "fake-indexeddb/auto";
-import { IDBFactory } from "fake-indexeddb";
+import { forceCloseDatabase, IDBFactory } from "fake-indexeddb";
 import { PushStatus, RejectReason } from "../../../ts/auto/api-types";
-import { LocalStore } from "../../../ts/sync/LocalStore";
+import { LocalStore, StoreDeletedError } from "../../../ts/sync/LocalStore";
 import { tagsOf } from "../../../ts/sync/Metadata";
 import { sha256Bytes } from "../../../ts/sync/Sha256";
 import { computeSplice } from "../../../ts/sync/Splice";
@@ -730,6 +730,65 @@ describe("SyncEngine", () => {
         { baseRevision: 2, tags: ["art", "work", "home"] },
       ]);
       expect(engine.tagOrder(["work", "home", "art"])).toEqual(["art", "work", "home"]);
+    });
+  });
+
+  describe("when the local database fails", () => {
+    /** As the browser does to an idle tab, with a close event (fake-indexeddb types its argument wrong). */
+    const closeAsBrowser = () => forceCloseDatabase((store as unknown as { db: IDBDatabase }).db as unknown as typeof IDBDatabase);
+
+    test("the browser closing it doesn't stop syncing", async () => {
+      await startEngine();
+      closeAsBrowser();
+      const id = engine.create();
+      engine.edit(id, "Typed after a long idle");
+
+      await until(() => engine.status().state === "synced" && server.text(id) === "Typed after a long idle");
+      await jest.advanceTimersByTimeAsync(TIMINGS.saveDelay);
+      expect((await store.getAllNotes()).find((n) => n.id === id)?.text).toBe("Typed after a long idle");
+      expect(engine.status().message).toBeUndefined();
+    });
+
+    test("an edit it failed to save is saved by the next attempt", async () => {
+      await startEngine();
+      const id = engine.create();
+      const putNotes = jest.spyOn(store, "putNotes").mockRejectedValueOnce(new Error("Disk full"));
+      engine.edit(id, "Not dropped");
+
+      await until(() => putNotes.mock.calls.length >= 2);
+      await until(() => engine.status().state === "synced");
+      await jest.advanceTimersByTimeAsync(TIMINGS.saveDelay);
+      expect((await store.getAllNotes()).find((n) => n.id === id)?.text).toBe("Not dropped");
+    });
+
+    test("an upgrade asked for then given up in another tab doesn't stop syncing", async () => {
+      await startEngine();
+      await new Promise<void>((resolve) => {
+        const request = indexedDB.open("notes-alice", 2);
+        request.onupgradeneeded = () => request.transaction!.abort();
+        request.onerror = (event) => {
+          event.preventDefault();
+          resolve();
+        };
+      });
+      const id = engine.create();
+      engine.edit(id, "Still saved");
+
+      await until(() => engine.status().state === "synced" && server.text(id) === "Still saved");
+      await jest.advanceTimersByTimeAsync(TIMINGS.saveDelay);
+      expect((await store.getAllNotes()).find((n) => n.id === id)?.text).toBe("Still saved");
+    });
+
+    test("deleted from another tab, syncing stops and says to reload", async () => {
+      jest.spyOn(console, "warn").mockImplementation(() => undefined);
+      await startEngine();
+      await LocalStore.destroy("alice");
+      const id = engine.create();
+      engine.edit(id, "Nowhere to save");
+
+      await until(() => engine.status().state === "error");
+      expect(engine.status().message).toBe(new StoreDeletedError().message);
+      expect(engine.status().nextRetryAt).toBeUndefined();
     });
   });
 });

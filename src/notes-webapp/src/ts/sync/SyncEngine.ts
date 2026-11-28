@@ -1,7 +1,7 @@
 import { ChangesPage, MetaChange, NoteChange, NoteContent, NoteDefaults, NoteRequest, PushResult, TagEvent, TagOptions, TagOptionsChange, TagOrderChange, TagOrderResult, TagOrderStatus } from "../auto/api-types";
 import { ApiError, ApiErrorKind } from "../utils/api/Api";
 import { LocalNote } from "./LocalNote";
-import { LocalStore, SyncMeta } from "./LocalStore";
+import { LocalStore, StoreGoneError, SyncMeta } from "./LocalStore";
 import {
   addTag, applyMetaResult, hasMetaToPush, isValidTag, metaChangeOf, TAG_RULE, noOps, prepareMeta, removeTag, retaggedNote, setOption, tagsOf,
 } from "./Metadata";
@@ -109,7 +109,8 @@ export class SyncEngine {
     for (const controller of this.aborts) controller.abort();
     clearTimeout(this.pushTimer);
     this.wakeRetryWaiters();
-    await this.save();
+    // The last chance to save: failing (the store gone), the engine stops all the same.
+    await this.save().catch((e) => console.warn("Unsaved edits lost on stop", e));
   }
 
   onChange(listener: () => void): () => void {
@@ -719,14 +720,27 @@ export class SyncEngine {
 
   private scheduleSave() {
     clearTimeout(this.saveTimer);
-    this.saveTimer = setTimeout(() => void this.save(), TIMINGS.saveDelay);
+    this.saveTimer = setTimeout(() => {
+      // Kept unsaved: tried again in a while, unless the store is gone for good.
+      this.save().catch((e) => {
+        if (!(e instanceof StoreGoneError) && this.running) this.scheduleSave();
+      });
+    }, TIMINGS.saveDelay);
   }
 
+  /** The notes it couldn't save stay unsaved: the next save tries them again. */
   private async save() {
     clearTimeout(this.saveTimer);
-    const notes = [...this.unsaved].map((id) => this.notes.get(id)).filter((note): note is LocalNote => note !== undefined);
+    const ids = [...this.unsaved];
+    const notes = ids.map((id) => this.notes.get(id)).filter((note): note is LocalNote => note !== undefined);
     this.unsaved.clear();
-    if (notes.length > 0) await this.store.putNotes(notes);
+    if (notes.length === 0) return;
+    try {
+      await this.store.putNotes(notes);
+    } catch (e) {
+      for (const id of ids) this.unsaved.add(id);
+      throw e;
+    }
   }
 
   // ---- Connection state ----
@@ -759,6 +773,12 @@ export class SyncEngine {
       return false;
     }
     this.connected = false;
+    if (error instanceof StoreGoneError) {
+      // Nothing to retry: only a reload starts over.
+      this.errorMessage = error.message;
+      this.notify();
+      return false;
+    }
     if (error instanceof ApiError && error.kind === ApiErrorKind.UNREACHABLE) {
       this.offlineSince ??= Date.now();
       this.errorMessage = undefined;
