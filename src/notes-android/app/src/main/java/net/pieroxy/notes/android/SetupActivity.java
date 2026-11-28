@@ -35,6 +35,7 @@ public final class SetupActivity extends Activity {
   protected void onCreate(Bundle savedInstanceState) {
     super.onCreate(savedInstanceState);
     setContentView(R.layout.activity_setup);
+    SystemBars.pad(this, findViewById(android.R.id.content));
     address = findViewById(R.id.address);
     connect = findViewById(R.id.connect);
     progress = findViewById(R.id.progress);

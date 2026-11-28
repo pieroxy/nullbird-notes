@@ -12,6 +12,7 @@ public final class SettingsActivity extends Activity {
   protected void onCreate(Bundle savedInstanceState) {
     super.onCreate(savedInstanceState);
     setContentView(R.layout.activity_settings);
+    SystemBars.pad(this, findViewById(android.R.id.content));
     WebApp webApp = NotesApp.of(this).webApp();
     if (webApp == null) {
       startActivity(new Intent(this, SetupActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));

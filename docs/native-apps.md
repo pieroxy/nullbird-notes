@@ -192,8 +192,9 @@ The code is in `src/notes-android` (see its README).
 
 ## To test first, on a device
 
-Android was tested on an emulator (API 34, WebView 121): first launch, login and sync, the switch to a
-new build after a server upgrade, opening offline, and changing server. Before building iOS on this
+Android was tested on emulators: on API 34 (WebView 121), first launch, login and sync, the switch to a
+new build after a server upgrade, opening offline, and changing server; on API 36 (WebView 133), the
+padding for the system bars and the keyboard, and Back. Before building iOS on this
 design:
 
 - **iOS:** POST bodies (the API's JSON) reach the scheme handler whole. The raw uploads, `/import` and

@@ -6,6 +6,7 @@ import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageInfo;
+import android.os.Build;
 import android.os.Bundle;
 import android.view.ViewGroup;
 import android.webkit.RenderProcessGoneDetail;
@@ -14,7 +15,10 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
 import android.widget.TextView;
+import android.window.OnBackInvokedCallback;
+import android.window.OnBackInvokedDispatcher;
 
 import java.io.ByteArrayInputStream;
 import java.io.FileInputStream;
@@ -31,6 +35,9 @@ public final class MainActivity extends Activity {
   /** The oldest Chrome the web app runs on (see compat.js in the web app): WebView is Chrome. */
   private static final int MIN_WEBVIEW = 111;
   private WebView webView;
+  /** Back goes back in the web app while it can, then leaves it (see {@link #updateBack}). */
+  private Object backCallback;
+  private boolean backRegistered;
 
   @Override
   protected void onCreate(Bundle savedInstanceState) {
@@ -47,10 +54,15 @@ public final class MainActivity extends Activity {
       message.setPadding(padding, padding, padding, padding);
       message.setText(getString(R.string.webview_too_old, MIN_WEBVIEW));
       setContentView(message);
+      SystemBars.pad(this, message);
       return;
     }
     webView = createWebView(webApp);
-    setContentView(webView);
+    // Padded around it: a WebView draws over its own padding.
+    FrameLayout frame = new FrameLayout(this);
+    frame.addView(webView);
+    setContentView(frame);
+    SystemBars.pad(this, frame);
     webView.loadUrl(webApp.server + "/");
     webApp.checkForUpdate();
   }
@@ -89,10 +101,30 @@ public final class MainActivity extends Activity {
     if (webView != null && webApp != null) webApp.checkForUpdate();
   }
 
+  /** Before Android 13, and without predictive back: see {@link #updateBack} for the rest. */
   @Override
+  @SuppressWarnings("deprecation")
   public void onBackPressed() {
     if (webView != null && webView.canGoBack()) webView.goBack();
     else super.onBackPressed();
+  }
+
+  /**
+   * From Android 13, with predictive back (enableOnBackInvokedCallback in the manifest; the default
+   * from Android 16 for apps that target it), Back no longer calls onBackPressed: the app says in
+   * advance whether it handles it. It does while the web app has somewhere to go back to; otherwise
+   * the system handles it, and the app goes to the background.
+   */
+  private void updateBack() {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return;
+    boolean handle = webView != null && webView.canGoBack();
+    if (handle == backRegistered) return;
+    if (backCallback == null) backCallback = (OnBackInvokedCallback) () -> {
+      if (webView != null && webView.canGoBack()) webView.goBack();
+    };
+    if (handle) getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, (OnBackInvokedCallback) backCallback);
+    else getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback((OnBackInvokedCallback) backCallback);
+    backRegistered = handle;
   }
 
   @Override
@@ -155,11 +187,17 @@ public final class MainActivity extends Activity {
     }
 
     @Override
+    public void doUpdateVisitedHistory(WebView view, String url, boolean isReload) {
+      updateBack();
+    }
+
+    @Override
     public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
       if (view == webView) {
         ((ViewGroup) view.getParent()).removeView(view);
         view.destroy();
         webView = null;
+        updateBack();
         recreate();
       }
       return true;

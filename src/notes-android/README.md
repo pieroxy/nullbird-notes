@@ -5,7 +5,7 @@ server and keeps on the device. See `docs/native-apps.md` for the design.
 
 ## Build
 
-With JDK 17 and the Android SDK (platform 34), from this folder:
+With JDK 17 and the Android SDK (platform 36), from this folder:
 
 ```
 ./gradlew testDebugUnitTest assembleDebug
