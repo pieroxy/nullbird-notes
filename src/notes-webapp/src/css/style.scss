@@ -146,6 +146,11 @@ html, body, #app {
   height: 100%;
 }
 
+// Only the panes scroll. Otherwise iOS bounces the whole page, bars included, when a pane has nothing to scroll.
+html, body {
+  overscroll-behavior: none;
+}
+
 body {
   margin: 0;
   background: var(--bg);
