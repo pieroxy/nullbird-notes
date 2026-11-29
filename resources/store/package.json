@@ -1,0 +1,12 @@
+{
+  "name": "nullbird-notes-store",
+  "private": true,
+  "description": "Store screenshots of the apps, from a local server with the sample notes",
+  "type": "module",
+  "scripts": {
+    "screenshots": "node screenshots.mjs"
+  },
+  "dependencies": {
+    "puppeteer-core": "23.11.1"
+  }
+}

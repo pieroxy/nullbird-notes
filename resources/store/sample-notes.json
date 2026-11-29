@@ -1,0 +1,134 @@
+{
+  "activeNotes": [
+    {
+      "id": "58d081f4-0d6e-466f-8592-efcbef25a285",
+      "content": "Welcome to Nullbird Notes\n\nThis is a demo account: feel free to edit, create or delete anything.\n\n## Things to try\n- [ ] Tap the **pencil** to edit this note, the **eye** to preview it\n- [ ] Tick a checkbox in the preview\n- [ ] Open the tags panel: tags can be nested, like `travel/lisbon`\n- [ ] Search for \"garden\"\n- [ ] Create a note with **+**, then add a tag at the bottom\n- [ ] Delete a note, then restore it from the trash\n\n## Markdown\n**Bold**, *italic*, lists, checklists, headings and quotes.\n\n> Your notes are stored on your own server, and kept on your device to work offline.",
+      "creationDate": "2026-11-20T09:34:00.000Z",
+      "lastModified": "2026-11-28T17:34:00.000Z",
+      "tags": [],
+      "markdown": true,
+      "pinned": true
+    },
+    {
+      "id": "9737f227-1046-4bf0-af27-d72567b0e8e5",
+      "content": "Weekend in Lisbon\n\n## Day 1 — Alfama\n- [x] Book the tram 28 early, before the crowds\n- [x] Lunch at the little place near the cathedral\n- [ ] Sunset at Miradouro da Senhora do Monte\n- [ ] Fado in the evening (reserve!)\n\n## Day 2 — Belém\n- [ ] Pastéis de Belém, *obviously*\n- [ ] Jerónimos Monastery\n- [ ] Walk along the river to LX Factory\n\n> Pack light: the streets are steep and cobbled.",
+      "creationDate": "2026-11-20T09:22:00.000Z",
+      "lastModified": "2026-11-28T17:22:00.000Z",
+      "tags": [
+        "travel/lisbon"
+      ],
+      "markdown": true,
+      "pinned": true
+    },
+    {
+      "id": "076b032d-2eb8-40ea-b790-15e63e5533d7",
+      "content": "Groceries\n\n- [ ] Sourdough\n- [ ] Tomatoes, basil, mozzarella\n- [x] Olive oil\n- [ ] Coffee beans (medium roast)\n- [ ] Lemons\n- [x] Oat milk",
+      "creationDate": "2026-11-20T07:40:00.000Z",
+      "lastModified": "2026-11-28T15:40:00.000Z",
+      "tags": [
+        "home"
+      ],
+      "markdown": true,
+      "pinned": true
+    },
+    {
+      "id": "272da13d-4914-4a59-a3a7-ce79db47298d",
+      "content": "Q1 roadmap\n\n**Goal:** ship the new onboarding before March.\n\n1. Interview 8 users about their first week\n2. Draft the three-step setup flow\n3. Prototype, then test with the support team\n4. Measure: time to first note, retention at 7 days\n\nOpen questions:\n- Do we keep the sample notes?\n- Email reminders, or none at all?",
+      "creationDate": "2026-11-20T04:40:00.000Z",
+      "lastModified": "2026-11-28T12:40:00.000Z",
+      "tags": [
+        "work/projects"
+      ],
+      "markdown": true
+    },
+    {
+      "id": "ab9b0e4f-b0cd-452e-bd36-0e3f5ab094c7",
+      "content": "Shakshuka (for 2)\n\n**Ingredients**\n- 1 onion, 1 red pepper\n- 2 cloves of garlic\n- 1 tin of crushed tomatoes\n- 1 tsp cumin, 1 tsp paprika\n- 4 eggs, feta, parsley\n\n**Steps**\n1. Soften the onion and pepper in olive oil, 8 min.\n2. Add garlic and spices, 1 min.\n3. Tomatoes in, simmer 10 min.\n4. Make wells, crack the eggs, cover 6–8 min.\n5. Crumble feta, add parsley, serve with bread.",
+      "creationDate": "2026-11-20T00:40:00.000Z",
+      "lastModified": "2026-11-28T08:40:00.000Z",
+      "tags": [
+        "recipes"
+      ],
+      "markdown": true
+    },
+    {
+      "id": "604d91c5-3738-4126-8ed6-6245364bbd20",
+      "content": "Book club — \"The Left Hand of Darkness\"\n\nMeeting on Thursday at Sam's. Things to bring up:\n- The ambiguity of Genly's narration\n- Gethenian politics vs. Orgoreyn\n- That crossing of the Gobrin Ice\n\nNext pick: Piranesi?",
+      "creationDate": "2026-11-19T07:40:00.000Z",
+      "lastModified": "2026-11-27T15:40:00.000Z",
+      "tags": [
+        "reading"
+      ],
+      "markdown": true
+    },
+    {
+      "id": "c6332f98-62c4-4d85-aa44-ccabb1570f33",
+      "content": "Ideas for the garden\n\n- Raised bed along the south fence\n- Herbs by the kitchen door: thyme, rosemary, chives\n- Rain barrel under the gutter\n- Ask the neighbour about the apple tree cuttings",
+      "creationDate": "2026-11-19T03:40:00.000Z",
+      "lastModified": "2026-11-27T11:40:00.000Z",
+      "tags": [
+        "home/garden"
+      ],
+      "markdown": true
+    },
+    {
+      "id": "82fb9cb5-2108-4724-9c0e-9377867ac999",
+      "content": "1:1 with Maya\n\n- Feedback on the design review: great structure, keep the demos short\n- She wants to lead the API docs rewrite\n- Conference budget: approved for the spring\n- Follow up on hiring plan next week",
+      "creationDate": "2026-11-18T07:40:00.000Z",
+      "lastModified": "2026-11-26T15:40:00.000Z",
+      "tags": [
+        "work/meetings"
+      ],
+      "markdown": true
+    },
+    {
+      "id": "d414b827-0b48-4c40-9c93-9ad63023de36",
+      "content": "Running plan — 10K in April\n\nWeek 1: 3 × 4 km easy\nWeek 2: 3 × 5 km, one with strides\nWeek 3: 4 × 5 km, long run 7 km\nWeek 4: recovery, 3 × 4 km",
+      "creationDate": "2026-11-17T06:40:00.000Z",
+      "lastModified": "2026-11-25T14:40:00.000Z",
+      "tags": [
+        "health"
+      ]
+    },
+    {
+      "id": "03981121-3ab0-4fa8-be6f-8b7490543132",
+      "content": "Gift ideas\n\n- Dad: the new biography of Magellan\n- Léa: pottery class voucher\n- Tom: a good chef's knife\n- Grandma: framed photos from the summer",
+      "creationDate": "2026-11-16T05:40:00.000Z",
+      "lastModified": "2026-11-24T13:40:00.000Z",
+      "tags": [
+        "home"
+      ],
+      "markdown": true
+    },
+    {
+      "id": "a63da6c8-9ad6-4aee-8489-52ec7479b9dd",
+      "content": "Wi-Fi at the cabin\n\nNetwork: PineHollow\nPassword is on the fridge, not here 🙂\nRouter reboot: unplug 30 seconds.",
+      "creationDate": "2026-11-14T13:40:00.000Z",
+      "lastModified": "2026-11-22T21:40:00.000Z",
+      "tags": [
+        "travel"
+      ]
+    },
+    {
+      "id": "bc581d74-49f2-4d73-94ad-31b791f600b2",
+      "content": "Podcast notes — on deep work\n\n\"Attention is the scarcest resource you have.\"\n- Block mornings for focused work\n- Batch messages twice a day\n- Shut down ritual at 6 pm",
+      "creationDate": "2026-11-12T21:40:00.000Z",
+      "lastModified": "2026-11-21T05:40:00.000Z",
+      "tags": [
+        "reading"
+      ],
+      "markdown": true
+    },
+    {
+      "id": "008ae90d-09d3-440a-9e89-f4f9dc0e90fb",
+      "content": "Apartment move checklist\n\n- [x] Give notice to the landlord\n- [x] Book the van for the 14th\n- [ ] Change address: bank, insurance, post\n- [ ] Transfer internet contract\n- [ ] Measure the new living room for the sofa",
+      "creationDate": "2026-11-09T13:40:00.000Z",
+      "lastModified": "2026-11-17T21:40:00.000Z",
+      "tags": [
+        "home"
+      ],
+      "markdown": true
+    }
+  ],
+  "trashedNotes": []
+}
