@@ -7,6 +7,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
   private let webApp: WebApp
   private let handler: SchemeHandler
   private var webView: WKWebView!
+  private var webViewBottom: NSLayoutConstraint!
 
   init(webApp: WebApp) {
     self.webApp = webApp
@@ -38,7 +39,18 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     #if DEBUG
     webView.isInspectable = true
     #endif
-    view = webView
+    webView.translatesAutoresizingMaskIntoConstraints = false
+    let container = UIView()
+    container.backgroundColor = .systemBackground
+    container.addSubview(webView)
+    webViewBottom = webView.bottomAnchor.constraint(equalTo: container.bottomAnchor)
+    NSLayoutConstraint.activate([
+      webView.topAnchor.constraint(equalTo: container.topAnchor),
+      webView.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+      webView.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+      webViewBottom,
+    ])
+    view = container
   }
 
   override func viewDidLoad() {
@@ -46,10 +58,30 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     webView.load(URLRequest(url: Routes.start))
     Task { await webApp.checkForUpdate() }
     NotificationCenter.default.addObserver(self, selector: #selector(foreground), name: UIApplication.willEnterForegroundNotification, object: nil)
+    NotificationCenter.default.addObserver(self, selector: #selector(keyboardWillChangeFrame), name: UIResponder.keyboardWillChangeFrameNotification, object: nil)
   }
 
   @objc private func foreground() {
     Task { await webApp.checkForUpdate() }
+  }
+
+  /// Like Android's adjustResize: the webview ends at the top of the keyboard, so the web app lays itself
+  /// out in the space left instead of being covered.
+  @objc private func keyboardWillChangeFrame(_ note: Notification) {
+    guard let info = note.userInfo,
+          let end = (info[UIResponder.keyboardFrameEndUserInfoKey] as? NSValue)?.cgRectValue,
+          let screen = note.object as? UIScreen ?? view.window?.screen else { return }
+    let keyboard = view.convert(end, from: screen.coordinateSpace)
+    let bottom = view.bounds.maxY
+    // A floating or undocked keyboard (iPad) doesn't reach the bottom: no room to make.
+    let overlap = keyboard.maxY >= bottom ? max(0, bottom - keyboard.minY) : 0
+    guard webViewBottom.constant != -overlap else { return }
+    webViewBottom.constant = -overlap
+    let duration = info[UIResponder.keyboardAnimationDurationUserInfoKey] as? Double ?? 0.25
+    let curve = info[UIResponder.keyboardAnimationCurveUserInfoKey] as? UInt ?? 7
+    UIView.animate(withDuration: duration, delay: 0, options: UIView.AnimationOptions(rawValue: curve << 16)) {
+      self.view.layoutIfNeeded()
+    }
   }
 
   // MARK: WKNavigationDelegate
