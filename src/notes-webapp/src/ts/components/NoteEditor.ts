@@ -226,6 +226,55 @@ const mergeMarks = ViewPlugin.fromClass(class {
   }
 }, { decorations: (plugin) => plugin.decorations });
 
+/**
+ * A resize of the editor (a phone's keyboard coming up, a rotation, a pane dragged) keeps the top
+ * line in place: a shorter editor, or lines rewrapped narrower above the caret, can leave the caret
+ * below the bottom. Scrolled back in sight, if it was before and the editor has the focus.
+ */
+const caretInSightOnResize = ViewPlugin.fromClass(class {
+  private width = -1;
+  private height = -1;
+  private inSight = false;
+  private readonly measureReq: { key: object; read: () => number; write: (by: number) => void };
+
+  constructor(private readonly view: EditorView) {
+    this.measureReq = { key: this, read: () => this.read(), write: (by) => {
+      if (by) view.scrollDOM.scrollTop += by;
+    } };
+    view.requestMeasure(this.measureReq);
+  }
+
+  update(update: ViewUpdate) {
+    if (update.geometryChanged || update.selectionSet || update.focusChanged) this.check();
+  }
+
+  check() {
+    this.view.requestMeasure(this.measureReq);
+  }
+
+  /** How far to scroll: non-zero only after a resize that took the caret out of sight. */
+  private read(): number {
+    const scroller = this.view.scrollDOM;
+    const resized = scroller.clientWidth !== this.width || scroller.clientHeight !== this.height;
+    const wasInSight = this.inSight;
+    this.width = scroller.clientWidth;
+    this.height = scroller.clientHeight;
+    const caret = this.view.coordsAtPos(this.view.state.selection.main.head);
+    const top = scroller.getBoundingClientRect().top;
+    const bottom = top + scroller.clientHeight;
+    this.inSight = !!caret && caret.top >= top && caret.bottom <= bottom;
+    if (!resized || !wasInSight || this.inSight || !caret || !this.view.hasFocus) return 0;
+    this.inSight = true;
+    return caret.bottom > bottom ? caret.bottom + 5 - bottom : caret.top - 5 - top;
+  }
+}, {
+  eventHandlers: {
+    scroll() {
+      this.check();
+    },
+  },
+});
+
 /** Inside code, where Markdown is just text: a paste stays as copied. */
 function inCode(view: EditorView, pos: number): boolean {
   for (let node: SyntaxNode | null = syntaxTree(view.state).resolveInner(pos, -1); node; node = node.parent) {
@@ -327,6 +376,7 @@ export class NoteEditor implements m.ClassComponent<NoteEditorAttrs> {
           theme,
           matchField,
           mergeMarks,
+          caretInSightOnResize,
           this.options.of(options(attrs)),
           EditorView.updateListener.of((update) => {
             if (update.docChanged && !update.transactions.some((tr) => tr.annotation(remote))) {
