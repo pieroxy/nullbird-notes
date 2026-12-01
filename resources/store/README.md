@@ -4,11 +4,16 @@
   (My Account › Your notes › Import). A pinned welcome note lists what to try. Used for the store
   screenshots, and for the App Store reviewer's demo account. Its note IDs are fixed, so importing it
   again adds nothing.
-- `screenshots.mjs`: the App Store screenshots, from a local server with these notes, as the iOS app
-  shows them (the web app told it's native, at the device's size, under an iOS status bar):
-  - iPhone 6.1" or 6.3", 1206 × 2622: `out/iphone-*.png`;
-  - iPhone 6.9", 1320 × 2868: `out/iphone-6.9-*.png`;
-  - iPad 13", 2064 × 2752: `out/ipad-*.png`.
+- `screenshots.mjs`: the store screenshots, from a local server with these notes, as the native apps
+  show them (the web app told it's native, at the device's size, under its status bar):
+  - App Store, iPhone 6.1" or 6.3", 1206 × 2622: `out/iphone-*.png`;
+  - App Store, iPhone 6.9", 1320 × 2868: `out/iphone-6.9-*.png`;
+  - App Store, iPad 13", 2064 × 2752: `out/ipad-*.png`;
+  - Google Play, phone, 1080 × 1920: `out/android-[0-9]-*.png`;
+  - Google Play, 7" and 10" tablet, 1200 × 1920: `out/android-tablet-*.png`;
+  - Google Play, feature graphic, 1024 × 500: `out/android-feature.png`.
+
+  Google Play's 512 × 512 icon is `src/notes-webapp/src/icons/icon-512.png`.
 
 ## Taking the screenshots
 

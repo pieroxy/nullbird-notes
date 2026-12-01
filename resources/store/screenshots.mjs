@@ -20,6 +20,11 @@ const DEVICES = {
   "iphone-6.9": { w: 440, h: 956, dsf: 3, bar: 62, ipad: false },
   // 13" iPad: 2064 x 2752.
   ipad: { w: 1032, h: 1376, dsf: 2, bar: 24, ipad: true },
+  // Google Play phone, 9:16: 1080 x 1920.
+  android: { w: 432, h: 768, dsf: 2.5, bar: 24, android: true },
+  // Google Play 7" and 10" tablet, 10:16: 1200 x 1920.
+  // Narrower tags and list than their defaults, for more of the note.
+  "android-tablet": { w: 800, h: 1280, dsf: 1.5, bar: 24, android: true, tablet: true, panes: { tagsWidth: 140, listWidth: 250 } },
 };
 
 const SHOTS = [
@@ -32,6 +37,8 @@ const SHOTS = [
   ["ipad", "2-editor", false, async (p) => { await clickText(p, "Q1 roadmap"); await clickLabel(p, "Formatting"); }],
   ["ipad", "3-dark", true, async (p) => { await clickText(p, "Shakshuka (for 2)"); await clickLabel(p, "View"); }],
 ];
+/** The same shots on Android: the iPhone's on the phone, the iPad's on the tablet. */
+const ANDROID = { iphone: "android", ipad: "android-tablet" };
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -64,19 +71,23 @@ async function importSample(browser) {
   await page.close();
 }
 
-/** The app as on an iOS device: its size, light or dark, and told it's in the native app. */
+/** The app as on the device: its size, light or dark, and told it's in the native app. */
 async function openApp(browser, device, dark) {
   const d = DEVICES[device];
   const context = await browser.createBrowserContext();
   const page = await context.newPage();
-  await page.setUserAgent(d.ipad
-    ? "Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
-    : "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148");
+  await page.setUserAgent(d.android
+    ? `Mozilla/5.0 (Linux; Android 15; ${d.tablet ? "Pixel Tablet" : "Pixel 9"}; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0.0.0 ${d.tablet ? "" : "Mobile "}Safari/537.36`
+    : d.ipad
+      ? "Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+      : "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148");
   await page.setViewport({ width: d.w, height: d.h - d.bar, deviceScaleFactor: d.dsf, isMobile: true, hasTouch: true });
   await page.emulateMediaFeatures([{ name: "prefers-color-scheme", value: dark ? "dark" : "light" }]);
-  await page.evaluateOnNewDocument(() => {
-    window.NullbirdNative = { platform: "ios", serverUrl: "https://notes.example.com" };
-  });
+  await page.evaluateOnNewDocument((platform, panes) => {
+    window.NullbirdNative = { platform, serverUrl: "https://notes.example.com" };
+    // The panes' widths, as if the user had dragged them (see PaneLayout.ts).
+    if (panes) localStorage.setItem("notes.panes", JSON.stringify({ tags: true, list: true, ...panes }));
+  }, d.android ? "android" : "ios", d.panes);
   await page.goto(BASE + "/");
   await login(page);
   await page.goto(BASE + "/", { waitUntil: "networkidle2" }).catch(() => {});
@@ -113,7 +124,14 @@ function statusIcons(c) {
 <svg width="27" height="13" viewBox="0 0 27 13"><rect x=".5" y=".5" width="23" height="12" rx="3.5" fill="none" stroke="${c}" stroke-opacity=".4"/><rect x="2" y="2" width="20" height="9" rx="2" fill="${c}"/><path d="M25 4.5v4c.8-.3 1.4-1.1 1.4-2s-.6-1.7-1.4-2z" fill="${c}" fill-opacity=".45"/></svg>`;
 }
 
-/** The page under an iOS status bar, in the colour of the page's top bar. */
+function androidIcons(c) {
+  return `
+<svg width="16" height="16" viewBox="0 0 24 24"><path d="M12 21 0.5 9.5C3.6 6.4 7.6 4.5 12 4.5s8.4 1.9 11.5 5z" fill="${c}"/></svg>
+<svg width="16" height="16" viewBox="0 0 24 24"><path d="M2 22 22 2v20z" fill="${c}"/></svg>
+<svg width="16" height="16" viewBox="0 0 24 24"><rect x="7" y="4" width="10" height="18" rx="1.5" fill="${c}"/><rect x="10" y="2" width="4" height="2.5" rx=".5" fill="${c}"/></svg>`;
+}
+
+/** The page under the device's status bar, in the colour of the page's top bar. */
 async function save(browser, device, page, file, dark) {
   const d = DEVICES[device];
   const background = await page.evaluate(() => {
@@ -125,7 +143,10 @@ async function save(browser, device, page, file, dark) {
   });
   const shot = await page.screenshot({ encoding: "base64" });
   const fg = dark ? "#fff" : "#000";
-  const bar = d.ipad
+  const bar = d.android
+    ? `<div style="height:${d.bar}px;display:flex;align-items:center;justify-content:space-between;padding:0 16px;box-sizing:border-box;font:500 13px Roboto,'Google Sans',Arial,sans-serif;color:${fg}">
+         <span>9:41</span><span style="display:flex;gap:4px;align-items:center">${androidIcons(fg)}</span></div>`
+    : d.ipad
     ? `<div style="height:${d.bar}px;display:flex;align-items:center;justify-content:space-between;padding:0 20px;box-sizing:border-box;font:600 13px -apple-system,'Helvetica Neue',Arial,sans-serif;color:${fg}">
          <span>9:41<span style="font-weight:500;margin-left:8px">Sat Nov 28</span></span><span style="display:flex;gap:6px;align-items:center">${statusIcons(fg)}</span></div>`
     : `<div style="height:${d.bar}px;display:flex;align-items:flex-end;justify-content:space-between;padding:0 34px 14px;box-sizing:border-box;font:600 17px -apple-system,'Helvetica Neue',Arial,sans-serif;color:${fg}">
@@ -139,13 +160,38 @@ async function save(browser, device, page, file, dark) {
   console.log("Saved", file, `(${d.w * d.dsf} x ${d.h * d.dsf})`);
 }
 
+/** Google Play's feature graphic, 1024 x 500: the icon, the name, and the phone's list shot. */
+async function featureGraphic(browser) {
+  const icon = readFileSync(join(HERE, "../../src/notes-webapp/src/icons/icon-512.png")).toString("base64");
+  const list = readFileSync(join(OUT, "android-1-list.png")).toString("base64");
+  const page = await browser.newPage();
+  await page.setViewport({ width: 1024, height: 500, deviceScaleFactor: 1 });
+  await page.setContent(`<html><body style="margin:0;width:1024px;height:500px;overflow:hidden;position:relative;
+      background:linear-gradient(135deg,#f5f6f8 0%,#e3eaf7 100%);font-family:'Ubuntu','Helvetica Neue',Arial,sans-serif">
+    <div style="position:absolute;left:72px;top:0;bottom:0;display:flex;flex-direction:column;justify-content:center;width:520px">
+      <img src="data:image/png;base64,${icon}" style="width:96px;height:96px;border-radius:22px;box-shadow:0 4px 16px rgba(47,111,222,.25)">
+      <div style="margin-top:28px;font-size:56px;font-weight:700;color:#1d2433;letter-spacing:-1px">Nullbird Notes</div>
+      <div style="margin-top:12px;font-size:28px;color:#4a5468;line-height:1.3">Your notes, on your own server.<br>Synced, offline, open source.</div>
+    </div>
+    <img src="data:image/png;base64,${list}" style="position:absolute;right:72px;top:56px;width:300px;border-radius:28px;
+      border:10px solid #1d2433;box-shadow:0 20px 50px rgba(29,36,51,.3)">
+  </body></html>`);
+  await page.screenshot({ path: join(OUT, "android-feature.png") });
+  await page.close();
+  console.log("Saved android-feature.png (1024 x 500)");
+}
+
 const filter = process.argv[2];
 mkdirSync(OUT, { recursive: true });
 const browser = await puppeteer.launch({ executablePath: CHROME, headless: true });
 try {
   await importSample(browser);
   // The iPhone shots, also at 6.9" for when the store asks for that size.
-  const shots = SHOTS.flatMap((s) => s[0] === "iphone" ? [s, ["iphone-6.9", ...s.slice(1)]] : [s]);
+  const shots = SHOTS.flatMap((s) => [
+    s,
+    ...(s[0] === "iphone" ? [["iphone-6.9", ...s.slice(1)]] : []),
+    [ANDROID[s[0]], ...s.slice(1)],
+  ]);
   for (const [device, name, dark, act] of shots) {
     const file = `${device}-${name}.png`;
     if (filter && !file.includes(filter)) continue;
@@ -159,6 +205,7 @@ try {
     }
     await context.close();
   }
+  if (!filter || "android-feature.png".includes(filter)) await featureGraphic(browser);
 } finally {
   await browser.close();
 }
