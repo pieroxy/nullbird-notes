@@ -10,6 +10,8 @@ export interface NativeInfo {
   platform: "ios" | "android";
   /** The server's address, as https://host[:port]: the page's own may be the app's (nullbird-notes://app on iOS). */
   serverUrl: string;
+  /** The iOS app, running on a Mac. */
+  mac: boolean;
 }
 
 interface NativeWindow {
@@ -20,10 +22,10 @@ interface NativeWindow {
 function readNative(): NativeInfo | undefined {
   const said = (window as NativeWindow).NullbirdNative;
   if (!said || typeof said !== "object") return undefined;
-  const { platform, serverUrl } = said as Partial<NativeInfo>;
+  const { platform, serverUrl, mac } = said as Partial<NativeInfo>;
   if (platform !== "ios" && platform !== "android") return undefined;
   if (typeof serverUrl !== "string" || !/^https:\/\/[^/?#]+$/.test(serverUrl)) return undefined;
-  return { platform, serverUrl };
+  return { platform, serverUrl, mac: mac === true };
 }
 
 const native = readNative();
@@ -57,6 +59,14 @@ export const Platform = {
   /** Picking font files to install, likewise. */
   canUploadFonts(): boolean {
     return native === undefined;
+  },
+
+  /**
+   * Autocorrect and spellcheck in text fields. Not in the iOS app on a Mac: its webview replaces words
+   * at the wrong place, and adds a period on every other space.
+   */
+  autocorrects(): boolean {
+    return !native?.mac;
   },
 
   /** The service worker keeps the app on the device: the apps do that themselves. */

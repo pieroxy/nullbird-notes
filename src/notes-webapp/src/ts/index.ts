@@ -26,6 +26,15 @@ const root = document.getElementById("app");
 if (root) {
   // iOS applies :active (see the hover-or-pressed mixin) only on pages listening to touchstart.
   document.addEventListener("touchstart", () => undefined, { passive: true });
+  // The editor sets its own (see NoteEditor); the other fields, as they get the focus.
+  if (!Platform.autocorrects()) {
+    document.addEventListener("focusin", (e) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) {
+        e.target.setAttribute("autocorrect", "off");
+        e.target.spellcheck = false;
+      }
+    }, true);
+  }
   initAppearance(() => m.redraw());
   initFonts(() => m.redraw());
   m.route(root, Endpoints.HOME, routes);

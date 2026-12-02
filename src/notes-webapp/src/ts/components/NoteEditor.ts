@@ -18,6 +18,7 @@ import { markdownStyle } from "./MarkdownStyle";
 import { toggledTask } from "./MarkdownTree";
 import { MarkdownView, ScrollAnchor, viewTop } from "./MarkdownView";
 import { PublishPanel } from "./PublishPanel";
+import { Platform } from "../utils/Platform";
 import { TagEditor } from "./TagEditor";
 
 /** While a search is active. */
@@ -371,7 +372,7 @@ export class NoteEditor implements m.ClassComponent<NoteEditorAttrs> {
           history(),
           listKeymap,
           keymap.of([...standardKeymap, ...historyKeymap, indentWithTab]),
-          EditorView.contentAttributes.of({ spellcheck: "true", autocorrect: "on", autocapitalize: "sentences" }),
+          EditorView.contentAttributes.of({ spellcheck: String(Platform.autocorrects()), autocorrect: Platform.autocorrects() ? "on" : "off", autocapitalize: "sentences" }),
           placeholder("Start typing…"),
           theme,
           matchField,

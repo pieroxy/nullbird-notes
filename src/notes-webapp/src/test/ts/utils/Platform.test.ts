@@ -17,6 +17,7 @@ describe("Platform", () => {
     expect(platform.isNative()).toBe(false);
     expect(platform.serverOrigin()).toBe("https://page.example.com");
     expect([platform.canExport(), platform.canImport(), platform.canUploadFonts(), platform.usesServiceWorker()]).toEqual([true, true, true, true]);
+    expect(platform.autocorrects()).toBe(true);
   });
 
   test("in a native app: its server, and no downloads, file pickers or service worker", () => {
@@ -25,6 +26,12 @@ describe("Platform", () => {
     expect(platform.serverOrigin()).toBe("https://notes.example.com");
     expect(platform.overHttps()).toBe(true);
     expect([platform.canExport(), platform.canImport(), platform.canUploadFonts(), platform.usesServiceWorker()]).toEqual([false, false, false, false]);
+    expect(platform.autocorrects()).toBe(true);
+  });
+
+  test("the iOS app on a Mac: no autocorrect", () => {
+    expect(load({ platform: "ios", serverUrl: "https://notes.example.com", mac: true }).autocorrects()).toBe(false);
+    expect(load({ platform: "ios", serverUrl: "https://notes.example.com", mac: "yes" }).autocorrects()).toBe(true);
   });
 
   test("anything invalid is taken for a browser", () => {
