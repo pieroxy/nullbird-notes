@@ -1432,7 +1432,7 @@ body.resizing {
     gap: 8px;
   }
 
-  // Pinned, published.
+  // Starred, published.
   .flag {
     display: inline-flex;
     color: var(--text-muted);
@@ -1441,6 +1441,10 @@ body.resizing {
       width: 13px;
       height: 13px;
     }
+  }
+
+  .flag.star svg.icon {
+    fill: currentColor;
   }
 
   .title {
@@ -2281,6 +2285,23 @@ svg.icon {
 
   .panelretry {
     margin: 4px 14px;
+  }
+}
+
+.starmenu.starred svg.icon {
+  fill: currentColor;
+}
+
+// The starred notes: one line each, the menu no wider than this.
+.starlist {
+  max-width: 320px;
+  max-height: 60vh;
+  overflow-y: auto;
+
+  .menuitem {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 }
 

@@ -8,7 +8,7 @@ import { normalizeTag, SEPARATOR } from "../utils/TagTree";
  */
 
 // The boolean options (see isOn), as the server names them (NoteOptions.java).
-/** Shown at the top of the list. */
+/** Starred, in the UI: in the star menu, and at the top of the list. "pinned" as in Simplenote. */
 export const PINNED = "pinned";
 /** Its text rendered as Markdown. */
 export const MARKDOWN = "markdown";

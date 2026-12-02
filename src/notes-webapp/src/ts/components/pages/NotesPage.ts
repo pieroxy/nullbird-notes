@@ -198,10 +198,10 @@ export class NotesPage extends AbstractPage {
             engine.delete(selected.id);
             this.selectedId = undefined;
           }, "delete") : null,
+          engine ? this.starMenu(engine, selected && !selected.deleted ? selected : undefined) : null,
           m(Dropdown, { label: "Menu", triggerClass: "icon", align: "right", trigger: icon("ellipsis") }, [
             engine && selected && !selected.deleted ? [
               m(".menusection", "This note"),
-              checkItem("Pinned", isOn(selected, PINNED), (on) => engine.setOption(selected.id, PINNED, on)),
               this.flagItem(engine, selected, "Markdown", MARKDOWN),
               this.flagItem(engine, selected, "Fixed-width font", MONOSPACE),
               this.flagItem(engine, selected, "Wrap long lines", NOWRAP),
@@ -230,6 +230,27 @@ export class NotesPage extends AbstractPage {
         this.toast.undo ? m("button.plain", { type: "button", onclick: () => { this.toast?.undo?.(); this.hideToast(); } }, "Undo") : null,
         iconButton("x", "Dismiss", () => this.hideToast()),
       ]) : null,
+    ]);
+  }
+
+  /**
+   * Starring the open note, and the starred notes, alphabetically: opening one leaves the tags and
+   * the search as they are.
+   */
+  private starMenu(engine: SyncEngine, open: LocalNote | undefined): m.Children {
+    const starred = !!open && isOn(open, PINNED);
+    const notes = engine.list().filter((note) => isOn(note, PINNED))
+      .map((note) => ({ id: note.id, title: (note.text || !note.info ? titleAndExcerpt(note.text).title : note.info.title) || "New note" }))
+      .sort((a, b) => a.title.localeCompare(b.title));
+    return m(Dropdown, { label: "Starred notes", triggerClass: "icon.starmenu" + (starred ? ".starred" : ""), align: "right", trigger: icon("star") }, [
+      open ? [
+        m("button.menuitem", { type: "button", onclick: () => engine.setOption(open.id, PINNED, !starred) },
+          starred ? "Unstar this note" : "Star this note"),
+        m(".menuseparator"),
+      ] : null,
+      notes.length > 0
+        ? m(".starlist", notes.map((note) => m("button.menuitem", { type: "button", title: note.title, onclick: () => this.select(note.id) }, note.title)))
+        : m("p.muted", "No starred notes yet."),
     ]);
   }
 

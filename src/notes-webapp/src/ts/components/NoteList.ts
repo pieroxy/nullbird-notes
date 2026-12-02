@@ -88,7 +88,7 @@ export class NoteList implements m.ClassComponent<NoteListAttrs> {
     const snippet = attrs.snippetOf?.(note);
     const unsynced = note.dirty || note.pending !== undefined;
     const selected = note.id === attrs.selectedId;
-    // Pinning or unpinning moves the selected note: keep it in sight.
+    // Starring or unstarring moves the selected note: keep it in sight.
     const keepInSight = (vnode: m.VnodeDOM) => {
       if (!selected) return;
       const index = attrs.notes.indexOf(note);
@@ -105,7 +105,7 @@ export class NoteList implements m.ClassComponent<NoteListAttrs> {
       m(".itemhead", [
         m("span.title" + (title ? "" : ".untitled"), title || "New note"),
         publishedToken(note) ? m("span.flag", { title: "Published", "aria-label": "Published" }, icon("globe")) : null,
-        isOn(note, PINNED) ? m("span.flag", { title: "Pinned", "aria-label": "Pinned" }, icon("pin")) : null,
+        isOn(note, PINNED) ? m("span.flag.star", { title: "Starred", "aria-label": "Starred" }, icon("star")) : null,
         noteHasMergeMark(note.id, note.text) ? m("span.mergedot", { title: "Merge markers to check", "aria-label": "Merge markers to check" }) : null,
         m("span.date", shortDate(sortKey(note))),
       ]),
