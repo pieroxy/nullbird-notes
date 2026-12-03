@@ -22,7 +22,7 @@ import { noteHasMergeMark, retainMergeMarks } from "../../utils/MergeMarks";
 import { EmojiPicker } from "../EmojiPicker";
 import { inOrder, isActive, loadFilter, matches, NO_FILTER, saveFilter, TagCount, TagFilter, tagCounts, toggle, visibleTags } from "../../utils/TagFilter";
 import { Dropdown } from "../Dropdown";
-import { icon, iconButton } from "../Icons";
+import { icon, iconButton, IconName } from "../Icons";
 import { FindAttrs, NoteEditor } from "../NoteEditor";
 import { NoteList } from "../NoteList";
 import { noteSearch } from "../NoteSearch";
@@ -181,11 +181,6 @@ export class NotesPage extends AbstractPage {
               onClose: () => this.insert("", true),
             })
             : null,
-          engine && selected && !selected.deleted && this.canView(selected)
-            ? (this.viewing.has(selected.id)
-              ? iconButton("pencil", "Edit (" + VIEW_SHORTCUT + ")", () => this.setViewing(selected.id, false), "viewtoggle")
-              : iconButton("eye", "View (" + VIEW_SHORTCUT + ")", () => this.setViewing(selected.id, true), "viewtoggle"))
-            : null,
           // Markdown notes being edited only: the stripe's buttons all write Markdown.
           engine && selected && !selected.deleted && this.canView(selected) && !this.viewing.has(selected.id)
             ? m("button.icon.formattoggle" + (this.formatting ? ".active" : ""), {
@@ -193,32 +188,34 @@ export class NotesPage extends AbstractPage {
               onclick: () => this.setFormatting(!this.formatting),
             }, icon("type"))
             : null,
-          engine && selected && !selected.deleted ? iconButton("trash-2", "Delete note", () => {
-            if (!confirm("Delete this note?")) return;
-            engine.delete(selected.id);
-            this.selectedId = undefined;
-          }, "delete") : null,
+          // Next to the star, so that it stays in place when the formatting button comes and goes.
+          engine && selected && !selected.deleted && this.canView(selected)
+            ? (this.viewing.has(selected.id)
+              ? iconButton("pencil", "Edit (" + VIEW_SHORTCUT + ")", () => this.setViewing(selected.id, false), "viewtoggle")
+              : iconButton("eye", "View (" + VIEW_SHORTCUT + ")", () => this.setViewing(selected.id, true), "viewtoggle"))
+            : null,
           engine ? this.starMenu(engine, selected && !selected.deleted ? selected : undefined) : null,
           m(Dropdown, { label: "Menu", triggerClass: "icon", align: "right", trigger: icon("ellipsis") }, [
             engine && selected && !selected.deleted ? [
               m(".menusection", "This note"),
-              this.flagItem(engine, selected, "Markdown", MARKDOWN),
-              this.flagItem(engine, selected, "Fixed-width font", MONOSPACE),
-              this.flagItem(engine, selected, "Wrap long lines", NOWRAP),
+              this.flagItem(engine, selected, "hash", "Markdown", MARKDOWN),
+              this.flagItem(engine, selected, "code", "Fixed-width font", MONOSPACE),
+              this.flagItem(engine, selected, "wrap-text", "Wrap long lines", NOWRAP),
               m(".menuseparator"),
-              m("button.menuitem", { type: "button", onclick: () => (this.publishing = true) },
-                publishedToken(selected) ? "Published link…" : "Publish…"),
+              menuItem("globe", publishedToken(selected) ? "Published link…" : "Publish…", () => (this.publishing = true)),
               // Offline, said why on a click rather than just disabled.
               engine.status().state === "offline"
-                ? m("button.menuitem.unavailable", {
-                  type: "button", "aria-disabled": "true",
-                  onclick: () => this.showToast("The history is kept on the server: it can be seen once back online."),
-                }, "History…")
-                : m("button.menuitem", { type: "button", onclick: () => (this.history = true) }, "History…"),
+                ? menuItem("history", "History…", () => this.showToast("The history is kept on the server: it can be seen once back online."), ".unavailable")
+                : menuItem("history", "History…", () => (this.history = true)),
+              menuItem("trash-2", "Delete note…", () => {
+                if (!confirm("Delete this note?")) return;
+                engine.delete(selected.id);
+                this.selectedId = undefined;
+              }, ".danger"),
               m(".menuseparator"),
             ] : null,
-            m("button.menuitem", { type: "button", onclick: () => Routing.goToScreen(Endpoints.ACCOUNT) }, "My Account"),
-            Auth.isAdmin() ? m("button.menuitem", { type: "button", onclick: () => Routing.goToScreen(Endpoints.ADMIN) }, "Administration") : null,
+            menuItem("circle-user", "My Account", () => Routing.goToScreen(Endpoints.ACCOUNT)),
+            Auth.isAdmin() ? menuItem("shield", "Administration", () => Routing.goToScreen(Endpoints.ADMIN)) : null,
           ]),
         ]),
       ]),
@@ -570,13 +567,13 @@ export class NotesPage extends AbstractPage {
    * sets the note's own value, or unsets it when that's what its tags (or else the user's defaults)
    * say: it follows them again.
    */
-  private flagItem(engine: SyncEngine, note: LocalNote, label: string, key: FlagKey): m.Children {
+  private flagItem(engine: SyncEngine, note: LocalNote, iconName: IconName, label: string, key: FlagKey): m.Children {
     const applied = this.applied(engine, note);
     // Wrapping is the option's reverse: "nowrap" on is the box off.
     const on = key === NOWRAP ? !applied.nowrap : applied[key === MARKDOWN ? "markdown" : "monospace"];
     const from = applied.from[key];
     const tagsSay = fromTags(key, decidingTags(tagsOf(note), this.rank(engine)), engine.allTagOptions()).value;
-    return checkItem(label + (from ? " (from " + from + ")" : ""), on, (wanted) => {
+    return checkItem(iconName, label + (from ? " (from " + from + ")" : ""), on, (wanted) => {
       const value = key === NOWRAP ? !wanted : wanted;
       engine.setOptionValue(note.id, key, ownValueFor(value, tagsSay, defaultFlag(engine.noteDefaults(), key)));
     });
@@ -742,10 +739,17 @@ function loadFormatting(): boolean {
 }
 
 /** A menu entry with a check mark: {@code onToggle} gets the new state. */
-function checkItem(label: string, on: boolean, onToggle: (on: boolean) => void): m.Children {
-  return m("button.menuitem.checkitem", { type: "button", role: "menuitemcheckbox", "aria-checked": String(on), onclick: () => onToggle(!on) }, [
+function menuItem(iconName: IconName, label: string, onclick: () => void, cls = ""): m.Children {
+  return m("button.menuitem.iconitem" + cls, { type: "button", onclick, "aria-disabled": cls === ".unavailable" ? "true" : undefined },
+    [icon(iconName), m("span.label", label)]);
+}
+
+/** Its check at the far right, the icons lined up with the other items'. */
+function checkItem(iconName: IconName, label: string, on: boolean, onToggle: (on: boolean) => void): m.Children {
+  return m("button.menuitem.iconitem.checkitem", { type: "button", role: "menuitemcheckbox", "aria-checked": String(on), onclick: () => onToggle(!on) }, [
+    icon(iconName),
+    m("span.label", label),
     m("span.checkmark", on ? icon("check") : null),
-    label,
   ]);
 }
 

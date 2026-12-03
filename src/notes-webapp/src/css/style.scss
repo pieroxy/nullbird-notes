@@ -2252,10 +2252,8 @@ svg.icon {
     border-top: 1px solid var(--border);
   }
 
-  .checkitem {
-    display: flex;
-    align-items: center;
-    gap: 8px;
+  .menuitem.danger {
+    color: var(--error);
   }
 
   .checkmark {
@@ -2280,6 +2278,23 @@ svg.icon {
 
     @include hover-or-pressed {
       background: var(--bg-selected);
+    }
+  }
+
+  // An icon, the label, and for an option its check at the far right. After .menuitem: not a block.
+  .menuitem.iconitem {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+
+    > svg.icon {
+      flex: none;
+      width: 16px;
+      height: 16px;
+    }
+
+    .label {
+      flex: 1;
     }
   }
 
@@ -2454,7 +2469,7 @@ button.link {
         order: 3;
       }
 
-      .viewtoggle, .formattoggle, .delete, .emojipicker {
+      .viewtoggle, .formattoggle, .emojipicker {
         order: 4;
       }
 
