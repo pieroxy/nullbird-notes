@@ -29,7 +29,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     config.setURLSchemeHandler(handler, forURLScheme: Routes.scheme)
     config.userContentController.addUserScript(
       WKUserScript(source: Bridge.script(server: webApp.server), injectionTime: .atDocumentStart, forMainFrameOnly: true))
-    webView = WebView(frame: .zero, configuration: config)
+    webView = WKWebView(frame: .zero, configuration: config)
     webView.navigationDelegate = self
     webView.uiDelegate = self
     // The web app pads itself for the notch and the home indicator (env(safe-area-inset-*)).
@@ -114,28 +114,5 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     let target = webApp.routes.serverURL(for: url) ?? url
     guard ["https", "http", "mailto", "tel"].contains(target.scheme?.lowercased() ?? "") else { return }
     UIApplication.shared.open(target)
-  }
-}
-
-/// On a Mac, UIKit shows the iPad's shortcuts bar, empty, at the bottom while a field has the focus,
-/// once WebKit has given it buttons. WebKit's content view, the focused one, asks the webview for it.
-private final class WebView: WKWebView {
-  private let noShortcuts = NoShortcuts()
-
-  override var inputAssistantItem: UITextInputAssistantItem {
-    ProcessInfo.processInfo.isiOSAppOnMac ? noShortcuts : super.inputAssistantItem
-  }
-}
-
-/// Without buttons, whatever WebKit sets: UIKit then shows no shortcuts bar.
-private final class NoShortcuts: UITextInputAssistantItem {
-  override var leadingBarButtonGroups: [UIBarButtonItemGroup] {
-    get { [] }
-    set {}
-  }
-
-  override var trailingBarButtonGroups: [UIBarButtonItemGroup] {
-    get { [] }
-    set {}
   }
 }
