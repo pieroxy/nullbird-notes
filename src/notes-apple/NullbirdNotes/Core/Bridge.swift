@@ -3,9 +3,8 @@ import Foundation
 /// Tells the web app it's in the iOS app: `window.NullbirdNative` (see Platform.ts in the web app),
 /// run by the webview before the page's own script (a WKUserScript, which the CSP doesn't apply to).
 enum Bridge {
-  /// - Parameter mac: whether the app runs on a Mac (ProcessInfo.isiOSAppOnMac).
-  static func script(server: String, mac: Bool) -> String {
-    "window.NullbirdNative = Object.freeze({ platform: \"ios\", serverUrl: \(quote(server)), mac: \(mac) });\n"
+  static func script(server: String) -> String {
+    "window.NullbirdNative = Object.freeze({ platform: \"ios\", serverUrl: \(quote(server)) });\n"
   }
 
   /// A JavaScript string literal: the server's address, checked already, but escaped anyway.
