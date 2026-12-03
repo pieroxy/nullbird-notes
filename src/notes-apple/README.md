@@ -10,6 +10,13 @@ Open `NullbirdNotes.xcodeproj` in Xcode 16 or later, pick your team under Signin
 run. Every file under `NullbirdNotes/` is part of the app (a synchronized folder): new files need no
 project change. iOS 16.4 or later, the oldest Safari the web app runs on.
 
+## Not on the Mac
+
+The app doesn't run on Macs: on a Mac, typing in it is broken (an empty grey bar over the bottom of
+the window, misplaced autocorrect, copy giving an empty clipboard, the compose key moving the caret).
+These are bugs of iPad apps on the Mac, which only Mac-specific workarounds would get around. Use
+the web app in Safari instead (File › Add to Dock gives it its own window).
+
 ## Code
 
 - `NullbirdNotes/Core/`: Foundation only, unit tested.
