@@ -2565,6 +2565,23 @@ button.link {
 
 // Fonts: chosen in My Account (see FontChoices.ts), installed in Administration (see AdminFonts.ts).
 .sectionedpage {
+  .accountlist {
+    margin: 0 0 16px;
+    padding: 0;
+    list-style: none;
+    border-top: 1px solid var(--border);
+
+    li {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      min-height: 48px;
+      padding: calc(6px * var(--space-scale)) 0;
+      border-bottom: 1px solid var(--border);
+    }
+  }
+
   .fontchoices {
     display: flex;
     flex-direction: column;

@@ -1,3 +1,5 @@
+import { AccountStorage } from "./AccountStorage";
+
 /** Which side panes are open on wide screens, and their widths in CSS pixels. Kept per device. */
 export interface PaneLayout {
   /** Kept while the list is closed, which hides the tags too: reopening the list brings them back. */
@@ -44,7 +46,7 @@ const STORAGE_KEY = "notes.panes";
 /** Storage can be unavailable (private browsing, blocked site data): then the layout lasts the page. */
 export function loadLayout(): PaneLayout {
   try {
-    const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null");
+    const stored = JSON.parse(AccountStorage.getItem(STORAGE_KEY) ?? "null");
     if (stored && typeof stored === "object") {
       return {
         tags: typeof stored.tags === "boolean" ? stored.tags : DEFAULT_LAYOUT.tags,
@@ -65,7 +67,7 @@ function width(value: unknown, pane: SidePane): number {
 
 export function saveLayout(layout: PaneLayout) {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(layout));
+    AccountStorage.setItem(STORAGE_KEY, JSON.stringify(layout));
   } catch {
     // See loadLayout.
   }

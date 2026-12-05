@@ -1,6 +1,7 @@
 import m from "mithril";
 import { BUILD_ID } from "../../auto/BuildId";
 import { Auth } from "../Auth";
+import { TabAccount } from "../TabAccount";
 
 export interface ApiResponse<T> {
   ok: boolean;
@@ -45,6 +46,15 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * {@code own}, with what every call carries: the build, refused by the server if it isn't its own;
+ * the tab's account, which the session cookie may hold among others (see TabAccount).
+ */
+function headers(own: Record<string, string>): Record<string, string> {
+  const account = TabAccount.get();
+  return { ...own, "X-Notes-Build": BUILD_ID, ...(account !== null ? { "X-Notes-User": account } : {}) };
+}
+
 export class Api {
   /** Set once the server refused a call from this build: every page then offers to reload. */
   static outdated = false;
@@ -66,12 +76,12 @@ export class Api {
     try {
       response = options.method === "GET"
         ? await fetch(url + "?input=" + encodeURIComponent(JSON.stringify(options.body)), {
-            headers: { "X-Notes-Build": BUILD_ID },
+            headers: headers({}),
             signal: options.signal,
           })
         : await fetch(url, {
             method: "POST",
-            headers: { "Content-Type": "application/json", "X-Notes-Build": BUILD_ID },
+            headers: headers({ "Content-Type": "application/json" }),
             body: JSON.stringify(options.body),
             signal: options.signal,
           });
@@ -92,7 +102,7 @@ export class Api {
     try {
       response = await fetch(path, {
         method: "POST",
-        headers: { "Content-Type": "application/octet-stream", "X-Notes-Build": BUILD_ID },
+        headers: headers({ "Content-Type": "application/octet-stream" }),
         body: file,
         signal,
       });

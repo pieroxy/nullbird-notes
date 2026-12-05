@@ -1,7 +1,7 @@
 import m from "mithril";
 import { ApiEndpoints } from "../../auto/ApiEndpoints";
 import { LoginApiOutput } from "../../auto/api-types";
-import { Auth } from "../../utils/Auth";
+import { Auth, AuthStatus } from "../../utils/Auth";
 import { Endpoints } from "../../utils/navigation/Endpoints";
 import { Routing } from "../../utils/navigation/Routing";
 import { VersionInfo } from "../../utils/VersionInfo";
@@ -24,6 +24,8 @@ export class LoginPage extends AbstractPage {
 
   oninit() {
     VersionInfo.load();
+    // The accounts already logged in on this browser, to offer them (see others).
+    Auth.getStatus();
   }
 
   getPageTitle(): string {
@@ -37,8 +39,25 @@ export class LoginPage extends AbstractPage {
         // Keyed: switching steps creates the fields anew, so that the code field doesn't reuse the password's.
         [this.challenge ? m.fragment({ key: "code" }, this.codeFields()) : m.fragment({ key: "password" }, this.passwordFields())],
         this.error ? m(".errormessage", { role: "alert" }, this.error) : null,
+        this.challenge ? null : this.others(),
         VersionInfo.text() ? m("p.loginversion", VersionInfo.text()) : null,
       ]));
+  }
+
+  /**
+   * The accounts logged in on this browser besides the tab's: logging in adds one (see SessionApi).
+   * Back to the notes, if the tab's own is logged in: this page was opened to add another one.
+   */
+  private others(): m.Children {
+    const current = Auth.getStatus() === AuthStatus.LOGGED_IN ? Auth.getUsername() : null;
+    const others = Auth.getAccounts().filter((account) => account.username !== current);
+    if (!current && !others.length) return null;
+    return m(".loginlinks", [
+      ...others.map((account) => m("button.link", { type: "button", disabled: this.submitting, onclick: () => Auth.switchTo(account.username) },
+        "Continue as " + account.username)),
+      current ? m("button.link", { type: "button", disabled: this.submitting, onclick: () => Routing.goToScreen(Endpoints.HOME) },
+        "Back to " + current + "'s notes") : null,
+    ]);
   }
 
   private passwordFields(): m.ChildArray {
@@ -179,24 +198,24 @@ export class LoginPage extends AbstractPage {
       this.error = output.error ?? "Invalid login or password.";
       return;
     }
-    if (!(await cookieKept())) {
+    if (!(await cookieKept(output.username))) {
       this.error = "Logged in, but the browser didn't keep the session: this server sends it over HTTPS only. "
         + "Use https://, or set \"secureCookie\" to false in the server's config.json.";
       return;
     }
     this.password = "";
-    Auth.setLoggedIn(output.username, output.admin);
+    Auth.loggedIn(output.username, output.admin);
     Routing.goToScreen(Endpoints.HOME);
   }
 }
 
 /**
- * Whether the session cookie just set is sent back: a secure cookie is dropped over plain HTTP,
- * which the browser doesn't report. Assumed kept if the server can't tell.
+ * Whether the session cookie just set is sent back, with {@code username} in it: a secure cookie is
+ * dropped over plain HTTP, which the browser doesn't report. Assumed kept if the server can't tell.
  */
-async function cookieKept(): Promise<boolean> {
+async function cookieKept(username: string): Promise<boolean> {
   try {
-    return (await ApiEndpoints.Session.call({})).authenticated;
+    return (await ApiEndpoints.Session.call({})).accounts.some((account) => account.username === username);
   } catch {
     return true;
   }

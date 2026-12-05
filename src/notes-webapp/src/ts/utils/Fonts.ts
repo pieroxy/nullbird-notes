@@ -1,5 +1,6 @@
 import { FontFamily, FontFile, FontStyle } from "../auto/api-types";
 import { ApiEndpoints } from "../auto/ApiEndpoints";
+import { AccountStorage } from "./AccountStorage";
 
 /**
  * The fonts chosen in My Account among those the admin installed (see FontService): one for the
@@ -97,7 +98,7 @@ function isFace(value: unknown): value is Face {
 /** Storage can be unavailable (private browsing, blocked site data): then none. */
 export function loadFont(slot: FontSlot): FontChoice | undefined {
   try {
-    const stored = JSON.parse(localStorage.getItem(STORAGE_PREFIX + slot) ?? "null");
+    const stored = JSON.parse(AccountStorage.getItem(STORAGE_PREFIX + slot) ?? "null");
     if (typeof stored?.id === "string" && typeof stored.name === "string" && Array.isArray(stored.faces) && stored.faces.every(isFace)) {
       return { id: stored.id, name: stored.name, faces: stored.faces };
     }
@@ -109,8 +110,8 @@ export function loadFont(slot: FontSlot): FontChoice | undefined {
 
 function storeFont(slot: FontSlot, choice: FontChoice | undefined) {
   try {
-    if (choice) localStorage.setItem(STORAGE_PREFIX + slot, JSON.stringify(choice));
-    else localStorage.removeItem(STORAGE_PREFIX + slot);
+    if (choice) AccountStorage.setItem(STORAGE_PREFIX + slot, JSON.stringify(choice));
+    else AccountStorage.removeItem(STORAGE_PREFIX + slot);
   } catch {
     // See loadFont: it lasts the page.
   }
@@ -124,7 +125,7 @@ function isChoice(value: unknown): value is FontChoice {
 /** The fonts tags use, as last stored; storage unavailable or garbled: none. */
 function loadTagFonts(): FontChoice[] {
   try {
-    const stored = JSON.parse(localStorage.getItem(TAG_FONTS_KEY) ?? "[]");
+    const stored = JSON.parse(AccountStorage.getItem(TAG_FONTS_KEY) ?? "[]");
     return Array.isArray(stored) ? stored.filter(isChoice) : [];
   } catch {
     return [];
@@ -133,8 +134,8 @@ function loadTagFonts(): FontChoice[] {
 
 function storeTagFonts(choices: FontChoice[]) {
   try {
-    if (choices.length) localStorage.setItem(TAG_FONTS_KEY, JSON.stringify(choices));
-    else localStorage.removeItem(TAG_FONTS_KEY);
+    if (choices.length) AccountStorage.setItem(TAG_FONTS_KEY, JSON.stringify(choices));
+    else AccountStorage.removeItem(TAG_FONTS_KEY);
   } catch {
     // See loadFont: it lasts the page.
   }
@@ -305,7 +306,7 @@ export function initFonts(onChange: () => void) {
   if (typeof FontFace === "undefined" || !document.fonts) return;
   applyFonts();
   window.addEventListener("storage", (event) => {
-    if (event.key !== null && !event.key.startsWith(STORAGE_PREFIX)) return;
+    if (event.key !== null && !event.key.startsWith(AccountStorage.key(STORAGE_PREFIX))) return;
     applyFonts();
     onChange();
   });

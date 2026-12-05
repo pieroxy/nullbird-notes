@@ -33,6 +33,7 @@ export class AccountPage extends AbstractPage<AccountPageAttrs> {
     // Export and import only: where neither is possible (see Platform), it has nothing to show.
     ...(Platform.canExport() || Platform.canImport() ? [{ id: "data", title: "Your notes", render: () => this.data() }] : []),
     { id: "security", title: "Security", render: () => this.security() },
+    { id: "accounts", title: "Accounts", render: () => this.accounts() },
   ];
 
   oninit() {
@@ -131,7 +132,7 @@ export class AccountPage extends AbstractPage<AccountPageAttrs> {
       pending > 0 ? m("p.warning", pending + (pending > 1 ? " notes have" : " note has")
         + " changes not synced yet: the export has " + (pending > 1 ? "them" : "it") + " as last synced.") : null,
       // A plain link: the server answers with a download, the page stays.
-      m("a.button", { href: "/export", download: "" }, "Export my notes"),
+      m("a.button", { href: "/export?user=" + encodeURIComponent(Auth.getUsername() ?? ""), download: "" }, "Export my notes"),
     ];
   }
 
@@ -146,7 +147,32 @@ export class AccountPage extends AbstractPage<AccountPageAttrs> {
     ];
   }
 
-  /** Logging out wipes this device's copy of the notes: a shared computer mustn't keep them. */
+  /**
+   * The accounts logged in on this browser: each tab uses one, switching reloads it for another.
+   * Logging in adds one; logging out (above) removes the tab's.
+   */
+  private accounts(): m.Children {
+    const current = Auth.getUsername() ?? "";
+    const others = Auth.getAccounts().filter((account) => account.username !== current);
+    return [
+      m("h2", "Accounts"),
+      m("p.muted", "The accounts logged in on this browser. Each tab shows one of them, with its own notes and settings."),
+      m("ul.accountlist", [
+        m("li", { key: current }, [m("strong", current), m("span.muted", Auth.isOffline() ? "This tab, offline" : "This tab")]),
+        ...others.map((account) => m("li", { key: account.username }, [
+          m("strong", account.username),
+          m("button.secondary", { type: "button", onclick: () => Auth.switchTo(account.username) }, "Switch"),
+        ])),
+      ]),
+      Auth.isOffline() ? m("p.muted", "Offline: the other accounts of this browser show once the server is back.") : null,
+      m("button", { type: "button", disabled: Auth.isOffline(), onclick: () => Routing.goToScreen(Endpoints.LOGIN) }, "Add an account"),
+    ];
+  }
+
+  /**
+   * Logging out wipes this device's copy of the notes: a shared computer mustn't keep them. The
+   * browser's other accounts stay logged in: the tab goes on with the next one.
+   */
   private async logout() {
     const pending = session.engine?.status().pending ?? 0;
     if (pending > 0 && !confirm(pending + (pending > 1 ? " notes have" : " note has")
@@ -157,8 +183,9 @@ export class AccountPage extends AbstractPage<AccountPageAttrs> {
       await session.destroy(username);
       saveFilter(username, NO_FILTER);
     }
-    await Auth.logout();
-    Routing.goToScreen(Endpoints.LOGIN);
+    const left = await Auth.logout();
+    if (left.length) Auth.switchTo(left[0].username);
+    else Routing.goToScreen(Endpoints.LOGIN);
   }
 }
 

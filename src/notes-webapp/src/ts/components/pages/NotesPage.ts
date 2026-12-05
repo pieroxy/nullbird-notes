@@ -34,6 +34,7 @@ import { HistoryView } from "../HistoryView";
 import { noteStripes } from "../../utils/TagLook";
 import { TagOptions } from "../../auto/api-types";
 import { AbstractPage } from "./AbstractPage";
+import { AccountStorage } from "../../utils/AccountStorage";
 
 /** As in style.scss: one pane at a time. */
 const NARROW = "(max-width: 700px)";
@@ -610,7 +611,7 @@ export class NotesPage extends AbstractPage {
   private setFormatting(on: boolean) {
     this.formatting = on;
     try {
-      localStorage.setItem(FORMATTING_KEY, String(on));
+      AccountStorage.setItem(FORMATTING_KEY, String(on));
     } catch {
       // Unavailable (private browsing, blocked site data): for this page only.
     }
@@ -732,7 +733,7 @@ const FORMATTING_KEY = "notes.formatting";
 
 function loadFormatting(): boolean {
   try {
-    return localStorage.getItem(FORMATTING_KEY) === "true";
+    return AccountStorage.getItem(FORMATTING_KEY) === "true";
   } catch {
     return false;
   }

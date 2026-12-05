@@ -1,5 +1,6 @@
 import { EMOJI_DATA } from "./EmojiData";
 import { fold } from "./Search";
+import { AccountStorage } from "./AccountStorage";
 
 /**
  * The emoji helper: a button by the note's, opening a picker (see EmojiPicker). Phones and tablets
@@ -68,7 +69,7 @@ export const MAX_RECENT = 24;
 /** Storage can be unavailable (private browsing, blocked site data): then none. */
 export function loadRecent(): string[] {
   try {
-    const stored = JSON.parse(localStorage.getItem(RECENT_KEY) ?? "[]");
+    const stored = JSON.parse(AccountStorage.getItem(RECENT_KEY) ?? "[]");
     return Array.isArray(stored) ? stored.filter((e): e is string => typeof e === "string").slice(0, MAX_RECENT) : [];
   } catch {
     return [];
@@ -77,7 +78,7 @@ export function loadRecent(): string[] {
 
 export function addRecent(char: string) {
   try {
-    localStorage.setItem(RECENT_KEY, JSON.stringify([char, ...loadRecent().filter((e) => e !== char)].slice(0, MAX_RECENT)));
+    AccountStorage.setItem(RECENT_KEY, JSON.stringify([char, ...loadRecent().filter((e) => e !== char)].slice(0, MAX_RECENT)));
   } catch {
     // See loadRecent: not remembered.
   }

@@ -5,6 +5,7 @@ import { byDay, dayLabel, isThinned, sessionLabel } from "../utils/HistoryDates"
 import { DiffLine, diffLines, Fold, folded, hasChanges } from "../utils/TextDiff";
 import { icon, iconButton } from "./Icons";
 import { MarkdownView } from "./MarkdownView";
+import { AccountStorage } from "../utils/AccountStorage";
 
 /** As in style.scss: one panel at a time. */
 const NARROW = "(max-width: 700px)";
@@ -42,7 +43,7 @@ const KIND_LABELS: { [kind in HistoryKind]?: string } = {
 
 function loadWidth(): number {
   try {
-    const stored = Number(localStorage.getItem(WIDTH_KEY));
+    const stored = Number(AccountStorage.getItem(WIDTH_KEY));
     if (Number.isFinite(stored) && stored >= MIN_WIDTH) return stored;
   } catch {
     // Unavailable: the default.
@@ -52,7 +53,7 @@ function loadWidth(): number {
 
 function saveWidth(width: number) {
   try {
-    localStorage.setItem(WIDTH_KEY, String(width));
+    AccountStorage.setItem(WIDTH_KEY, String(width));
   } catch {
     // See loadWidth.
   }

@@ -1,8 +1,10 @@
+import { AccountStorage } from "./AccountStorage";
+
 /**
  * The appearance chosen in My Account: text size, spacing, the emoji button. Text size and spacing
  * set CSS variables that style.scss multiplies its sizes by (--text-scale, --space-scale,
- * --bar-height); the emoji button's setting, the page reads (see Emoji.ts). Kept per device,
- * never synced: a phone and a desktop want their own.
+ * --bar-height); the emoji button's setting, the page reads (see Emoji.ts). Kept per device and
+ * per account (see AccountStorage), never synced: a phone and a desktop want their own.
  */
 export interface Choice {
   id: string;
@@ -54,7 +56,7 @@ export function choice(setting: Setting, id: string): Choice {
 /** Storage can be unavailable (private browsing, blocked site data): then the default. */
 export function loadChoice(setting: Setting): string {
   try {
-    return choice(setting, localStorage.getItem(setting.storageKey) ?? setting.defaultId).id;
+    return choice(setting, AccountStorage.getItem(setting.storageKey) ?? setting.defaultId).id;
   } catch {
     return setting.defaultId;
   }
@@ -64,8 +66,8 @@ export function loadChoice(setting: Setting): string {
 export function saveChoice(setting: Setting, id: string) {
   const chosen = choice(setting, id).id;
   try {
-    if (chosen === setting.defaultId) localStorage.removeItem(setting.storageKey);
-    else localStorage.setItem(setting.storageKey, chosen);
+    if (chosen === setting.defaultId) AccountStorage.removeItem(setting.storageKey);
+    else AccountStorage.setItem(setting.storageKey, chosen);
   } catch {
     // See loadChoice: it lasts the page.
   }
@@ -86,7 +88,7 @@ export function applyChoice(setting: Setting, id: string) {
 export function initAppearance(onChange: () => void) {
   for (const setting of SETTINGS) applyChoice(setting, loadChoice(setting));
   window.addEventListener("storage", (event) => {
-    const changed = SETTINGS.filter((setting) => event.key === null || event.key === setting.storageKey);
+    const changed = SETTINGS.filter((setting) => event.key === null || event.key === AccountStorage.key(setting.storageKey));
     if (!changed.length) return;
     for (const setting of changed) applyChoice(setting, loadChoice(setting));
     onChange();
