@@ -149,7 +149,7 @@ public final class MainActivity extends Activity {
       String url = request.getUrl().toString();
       String path = webApp.routes.localPath(request.getMethod(), url, webApp.current());
       if (path == null) return null;
-      if (path.equals(Bridge.PATH)) return respond("text/javascript", "utf-8", webApp.current(), new ByteArrayInputStream(Bridge.script(webApp.server)));
+      if (path.equals(Bridge.PATH)) return respond("text/javascript", "utf-8", webApp.current(), new ByteArrayInputStream(Bridge.script(webApp.server, BuildConfig.VERSION_NAME)));
       WebAppCopy copy = path.equals(AppManifest.INDEX) && request.isForMainFrame()
           ? webApp.copyForPage(loaded.getAndSet(true))
           : webApp.current();

@@ -28,7 +28,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     config.websiteDataStore = .default()
     config.setURLSchemeHandler(handler, forURLScheme: Routes.scheme)
     config.userContentController.addUserScript(
-      WKUserScript(source: Bridge.script(server: webApp.server), injectionTime: .atDocumentStart, forMainFrameOnly: true))
+      WKUserScript(source: Bridge.script(server: webApp.server, version: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""), injectionTime: .atDocumentStart, forMainFrameOnly: true))
     webView = WKWebView(frame: .zero, configuration: config)
     webView.navigationDelegate = self
     webView.uiDelegate = self

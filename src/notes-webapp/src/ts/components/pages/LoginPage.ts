@@ -4,11 +4,9 @@ import { LoginApiOutput } from "../../auto/api-types";
 import { Auth } from "../../utils/Auth";
 import { Endpoints } from "../../utils/navigation/Endpoints";
 import { Routing } from "../../utils/navigation/Routing";
+import { VersionInfo } from "../../utils/VersionInfo";
 import { logo } from "../Logo";
 import { AbstractPage } from "./AbstractPage";
-
-/** Fetched once: logging out recreates the page. */
-let version: string | undefined;
 
 export class LoginPage extends AbstractPage {
   private login = "";
@@ -25,11 +23,7 @@ export class LoginPage extends AbstractPage {
   private code = "";
 
   oninit() {
-    if (version === undefined) {
-      ApiEndpoints.Version.call({})
-        .then((output) => (version = output.version + " (" + output.revision + ")"))
-        .catch(() => undefined);
-    }
+    VersionInfo.load();
   }
 
   getPageTitle(): string {
@@ -43,7 +37,7 @@ export class LoginPage extends AbstractPage {
         // Keyed: switching steps creates the fields anew, so that the code field doesn't reuse the password's.
         [this.challenge ? m.fragment({ key: "code" }, this.codeFields()) : m.fragment({ key: "password" }, this.passwordFields())],
         this.error ? m(".errormessage", { role: "alert" }, this.error) : null,
-        version ? m("p.loginversion", "Version " + version) : null,
+        VersionInfo.text() ? m("p.loginversion", VersionInfo.text()) : null,
       ]));
   }
 

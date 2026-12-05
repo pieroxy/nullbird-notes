@@ -18,8 +18,10 @@ final class Bridge {
 
   private Bridge() {}
 
-  static byte[] script(String server) {
-    String js = "window.NullbirdNative = Object.freeze({ platform: \"android\", serverUrl: " + quote(server) + " });\n";
+  /** @param version the app's own (its versionName), shown with the web app's. */
+  static byte[] script(String server, String version) {
+    String js = "window.NullbirdNative = Object.freeze({ platform: \"android\", serverUrl: " + quote(server)
+        + ", appVersion: " + quote(version) + " });\n";
     return js.getBytes(StandardCharsets.UTF_8);
   }
 
@@ -32,7 +34,7 @@ final class Bridge {
     return html.substring(0, at) + TAG + html.substring(at);
   }
 
-  /** A JavaScript string literal: the server's address, checked already, but escaped anyway. */
+  /** A JavaScript string literal: the server's address, checked already, or the app's version, escaped anyway. */
   private static String quote(String text) {
     StringBuilder out = new StringBuilder("\"");
     for (int i = 0; i < text.length(); i++) {

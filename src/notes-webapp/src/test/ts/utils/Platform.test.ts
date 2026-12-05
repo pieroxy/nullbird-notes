@@ -27,6 +27,17 @@ describe("Platform", () => {
     expect([platform.canExport(), platform.canImport(), platform.canUploadFonts(), platform.usesServiceWorker()]).toEqual([false, false, false, false]);
   });
 
+  test("the version shown: the app's, or just its name for an app that doesn't say it, or Web", () => {
+    expect(load(undefined).appVersion()).toBe("Web");
+    expect(load({ platform: "ios", serverUrl: "https://a.b", appVersion: "1.1.0" }).appVersion()).toBe("iOS 1.1.0");
+    expect(load({ platform: "android", serverUrl: "https://a.b", appVersion: "1.0.0" }).appVersion()).toBe("Android 1.0.0");
+    expect(load({ platform: "android", serverUrl: "https://a.b" }).appVersion()).toBe("Android");
+    for (const appVersion of [3, "", "1.0 <b>", "x".repeat(41)]) {
+      const platform = load({ platform: "ios", serverUrl: "https://a.b", appVersion });
+      expect([platform.isNative(), platform.appVersion()]).toEqual([true, "iOS"]);
+    }
+  });
+
   test("anything invalid is taken for a browser", () => {
     for (const said of ["ios", { platform: "windows", serverUrl: "https://a.b" }, { platform: "android", serverUrl: "http://a.b" },
       { platform: "android", serverUrl: "https://a.b/" }, { platform: "android" }]) {

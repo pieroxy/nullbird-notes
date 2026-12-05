@@ -22,7 +22,7 @@ public class BridgeTest {
 
   @Test
   public void itDefinesWhatPlatformTsReads() {
-    assertEquals("window.NullbirdNative = Object.freeze({ platform: \"android\", serverUrl: \"https:\\/\\/notes.example.com:8443\" });\n",
-        new String(Bridge.script("https://notes.example.com:8443"), StandardCharsets.UTF_8));
+    assertEquals("window.NullbirdNative = Object.freeze({ platform: \"android\", serverUrl: \"https:\\/\\/notes.example.com:8443\", appVersion: \"1.0.0\" });\n",
+        new String(Bridge.script("https://notes.example.com:8443", "1.0.0"), StandardCharsets.UTF_8));
   }
 }

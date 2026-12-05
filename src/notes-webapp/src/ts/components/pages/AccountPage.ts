@@ -1,10 +1,10 @@
 import m from "mithril";
-import { ApiEndpoints } from "../../auto/ApiEndpoints";
 import { NoteDefaults } from "../../auto/api-types";
 import { session } from "../../sync/Session";
 import { Auth } from "../../utils/Auth";
 import { Endpoints } from "../../utils/navigation/Endpoints";
 import { Routing } from "../../utils/navigation/Routing";
+import { VersionInfo } from "../../utils/VersionInfo";
 import { NO_FILTER, saveFilter } from "../../utils/TagFilter";
 import { Platform } from "../../utils/Platform";
 import { EMOJI_HELPER, loadChoice, saveChoice, Setting, SPACING, TEXT_PIXELS, TEXT_SIZE } from "../../utils/Appearance";
@@ -19,9 +19,6 @@ export interface AccountPageAttrs {
   /** From the route: /account/:section. Absent at /account. */
   section?: string;
 }
-
-/** Fetched once: moving between sections recreates the page. */
-let version: string | undefined;
 
 /**
  * The user's account: who's logged in and logging out, then its sections, each at
@@ -41,11 +38,7 @@ export class AccountPage extends AbstractPage<AccountPageAttrs> {
   oninit() {
     const username = Auth.getUsername();
     if (username) void session.open(username);
-    if (version === undefined) {
-      ApiEndpoints.Version.call({})
-        .then((output) => (version = output.version + " (" + output.revision + ")"))
-        .catch(() => undefined);
-    }
+    VersionInfo.load();
   }
 
   getPageTitle(): string {
@@ -64,7 +57,7 @@ export class AccountPage extends AbstractPage<AccountPageAttrs> {
         m("p.muted", "Logging out removes your notes from this device. They stay on the server."),
         m("button.secondary", { type: "button", disabled: this.loggingOut, onclick: () => void this.logout() }, "Log out"),
       ],
-      navFooter: version ? m("p.accountversion", "Version " + version) : null,
+      navFooter: VersionInfo.text() ? m("p.accountversion", VersionInfo.text()) : null,
     });
   }
 

@@ -3,8 +3,8 @@ import XCTest
 
 final class BridgeAndHeadersTests: XCTestCase {
   func testTheBridgeDefinesWhatPlatformTsReads() {
-    XCTAssertEqual(Bridge.script(server: "https://notes.example.com:8443"),
-                   "window.NullbirdNative = Object.freeze({ platform: \"ios\", serverUrl: \"https:\\/\\/notes.example.com:8443\" });\n")
+    XCTAssertEqual(Bridge.script(server: "https://notes.example.com:8443", version: "1.1.0"),
+                   "window.NullbirdNative = Object.freeze({ platform: \"ios\", serverUrl: \"https:\\/\\/notes.example.com:8443\", appVersion: \"1.1.0\" });\n")
   }
 
   func testWhatGoesToTheServer() {
