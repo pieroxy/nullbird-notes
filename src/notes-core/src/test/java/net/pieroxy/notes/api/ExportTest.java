@@ -70,7 +70,7 @@ public class ExportTest {
     push(alice, "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "Alice's note\n");
     push(bob, "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", "Bob's note\n");
 
-    HttpResponse<byte[]> response = alice.rawBytes("/export");
+    HttpResponse<byte[]> response = alice.rawBytes("/export?user=alice");
 
     assertEquals(200, response.statusCode());
     assertEquals("application/zip", response.headers().firstValue("Content-Type").orElse(""));

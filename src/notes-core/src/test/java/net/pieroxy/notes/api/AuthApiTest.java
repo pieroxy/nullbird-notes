@@ -20,6 +20,9 @@ import java.util.Set;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 public class AuthApiTest {
@@ -47,7 +50,7 @@ public class AuthApiTest {
     TestServer.Client laptop = server.client().login("alice", "alice-password");
 
     TestServer.Client sameLaptop = restart().client(laptop);
-    assertTrue(sameLaptop.get("Session", "{}").result().get("authenticated").getAsBoolean());
+    assertTrue(sameLaptop.loggedIn());
     assertEquals(200, sameLaptop.get("ServerInfo", "{}").status());
   }
 
@@ -58,12 +61,12 @@ public class AuthApiTest {
     String cookieBefore = laptop.sessionCookie();
     TestServer.Client copy = server.client();
     copy.setSessionCookie(cookieBefore);
-    assertTrue(copy.get("Session", "{}").result().get("authenticated").getAsBoolean());
+    assertTrue(copy.loggedIn());
     laptop.post("Logout", "{}").result();
 
     TestServer.Client sameLaptop = restart().client(laptop);
     sameLaptop.setSessionCookie(cookieBefore);
-    assertFalse(sameLaptop.get("Session", "{}").result().get("authenticated").getAsBoolean());
+    assertFalse(sameLaptop.loggedIn());
     assertEquals(401, sameLaptop.get("ServerInfo", "{}").status());
   }
 
@@ -88,15 +91,15 @@ public class AuthApiTest {
     TestServer.Client alice = server.client();
     JsonObject login = alice.post("Login", "{\"login\":\"alice\",\"password\":\"alice-password\"}").result();
     assertTrue(login.get("admin").getAsBoolean());
-    assertTrue(alice.get("Session", "{}").result().get("admin").getAsBoolean());
+    assertTrue(alice.sessionAccount().get("admin").getAsBoolean());
 
     TestServer.Client bob = server.client();
     assertFalse(bob.post("Login", "{\"login\":\"bob\",\"password\":\"bob-password\"}").result().get("admin").getAsBoolean());
-    assertFalse(bob.get("Session", "{}").result().get("admin").getAsBoolean());
+    assertFalse(bob.sessionAccount().get("admin").getAsBoolean());
 
     JsonObject refused = server.client().post("Login", "{\"login\":\"alice\",\"password\":\"wrong\"}").result();
     assertFalse(refused.get("admin").getAsBoolean());
-    assertFalse(server.client().get("Session", "{}").result().get("admin").getAsBoolean());
+    assertEquals(0, server.client().get("Session", "{}").result().getAsJsonArray("accounts").size());
   }
 
   @Test
@@ -111,8 +114,8 @@ public class AuthApiTest {
     Files.writeString(credentials.toPath(), json.replace("\"admin\":true", "\"admin\":false"), StandardCharsets.UTF_8);
     credentials.setLastModified(before + 2000);
 
-    JsonObject session = alice.get("Session", "{}").result();
-    assertTrue(session.get("authenticated").getAsBoolean());
+    JsonObject session = alice.sessionAccount();
+    assertNotNull(session);
     assertFalse(session.get("admin").getAsBoolean());
   }
 
@@ -173,8 +176,80 @@ public class AuthApiTest {
     assertTrue(credentials.setLastModified(credentials.lastModified() + 2000));
 
     assertEquals(401, bob.get("ServerInfo", "{}").status());
-    assertFalse(bob.get("Session", "{}").result().get("authenticated").getAsBoolean());
-    assertEquals(401, bob.rawBytes("/export").statusCode());
+    assertFalse(bob.loggedIn());
+    assertEquals(401, bob.rawBytes("/export?user=bob").statusCode());
     assertEquals(200, alice.get("ServerInfo", "{}").status());
   }
+
+  private static final Map<String, String> TWO_USERS = Map.of("alice", "alice-password", "bob", "bob-password");
+
+  @Test
+  public void twoAccountsOnOneDeviceEachCallForTheirOwn() throws Exception {
+    server = new TestServer(tmp.getRoot(), TWO_USERS);
+    TestServer.Client device = server.client().login("alice", "alice-password");
+    String aliceOnly = device.sessionCookie();
+    device.login("bob", "bob-password");
+
+    assertNotEquals("a login gives the session a new ID", aliceOnly, device.sessionCookie());
+    JsonArray accounts = device.get("Session", "{}").result().getAsJsonArray("accounts");
+    assertEquals(2, accounts.size());
+    assertEquals("alice", accounts.get(0).getAsJsonObject().get("username").getAsString());
+    assertEquals("bob", accounts.get(1).getAsJsonObject().get("username").getAsString());
+    assertEquals(200, device.asAccount("alice").get("ServerInfo", "{}").status());
+    assertEquals(200, device.asAccount("bob").get("ServerInfo", "{}").status());
+    assertEquals(200, device.asAccount("alice").rawBytes("/export?user=alice").statusCode());
+    assertEquals(401, device.rawBytes("/export").statusCode());
+
+    TestServer.Client stale = server.client();
+    stale.setSessionCookie(aliceOnly);
+    assertEquals(401, stale.asAccount("alice").get("ServerInfo", "{}").status());
+  }
+
+  @Test
+  public void anAccountNotLoggedInOnTheDeviceIsRefused() throws Exception {
+    server = new TestServer(tmp.getRoot(), TWO_USERS);
+    TestServer.Client alice = server.client().login("alice", "alice-password");
+
+    assertEquals(401, alice.asAccount("bob").get("ServerInfo", "{}").status());
+    assertEquals(401, alice.rawBytes("/export?user=bob").statusCode());
+  }
+
+  @Test
+  public void aCallNamingNoAccountIsRefused() throws Exception {
+    server = new TestServer(tmp.getRoot(), USERS);
+    TestServer.Client alice = server.client().login("alice", "alice-password");
+
+    assertEquals(400, alice.asAccount(null).get("ServerInfo", "{}").status());
+    assertEquals(400, alice.post("Logout", "{}").status());
+    alice.asAccount("alice");
+    assertTrue("still logged in", alice.loggedIn());
+  }
+
+  @Test
+  public void loggingOutOneAccountKeepsTheOtherAndTheCookie() throws Exception {
+    server = new TestServer(tmp.getRoot(), TWO_USERS);
+    TestServer.Client device = server.client().login("alice", "alice-password").login("bob", "bob-password");
+
+    device.asAccount("alice").post("Logout", "{}").result();
+    assertNotNull("the cookie stays", device.sessionCookie());
+    assertEquals(401, device.get("ServerInfo", "{}").status());
+    assertEquals(200, device.asAccount("bob").get("ServerInfo", "{}").status());
+
+    device.post("Logout", "{}").result();
+    assertNull("no account left: the cookie goes", device.sessionCookie());
+  }
+
+  @Test
+  public void aPasswordChangeLogsOutThatAccountOnlyOnTheOtherDevices() throws Exception {
+    server = new TestServer(tmp.getRoot(), TWO_USERS);
+    TestServer.Client phone = server.client().login("bob", "bob-password").login("alice", "alice-password");
+    TestServer.Client laptop = server.client().login("alice", "alice-password");
+
+    laptop.post("ChangePassword", "{\"currentPassword\":\"alice-password\",\"newPassword\":\"a much longer password\"}").result();
+
+    assertEquals(200, laptop.get("ServerInfo", "{}").status());
+    assertEquals(401, phone.asAccount("alice").get("ServerInfo", "{}").status());
+    assertEquals(200, phone.asAccount("bob").get("ServerInfo", "{}").status());
+  }
+
 }

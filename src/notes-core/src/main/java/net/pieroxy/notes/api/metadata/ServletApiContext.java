@@ -7,10 +7,13 @@ import net.pieroxy.notes.services.SessionService;
 
 /**
  * The session cookie is HttpOnly (out of reach of any script) and SameSite=Strict (never sent
- * along with a request initiated by another site).
+ * along with a request initiated by another site). The account a request is for comes in
+ * {@link #ACCOUNT_HEADER}.
  */
 public class ServletApiContext implements ApiContext {
   public static final String SESSION_COOKIE = "notes_session";
+  /** The account a request is for: its username (ASCII only, see UserCredential), as is. */
+  public static final String ACCOUNT_HEADER = "X-Notes-User";
 
   private final HttpServletRequest req;
   private final HttpServletResponse res;
@@ -33,6 +36,21 @@ public class ServletApiContext implements ApiContext {
   @Override
   public String getSessionId() {
     return sessionIdOf(req.getCookies());
+  }
+
+  @Override
+  public String getAccount() {
+    return accountOf(req);
+  }
+
+  /** @return the account {@code req} is for, from {@link #ACCOUNT_HEADER}; null if absent. */
+  public static String accountOf(HttpServletRequest req) {
+    return account(req.getHeader(ACCOUNT_HEADER));
+  }
+
+  /** @return {@code value}, as an account named by a request: null if null or empty. */
+  public static String account(String value) {
+    return value == null || value.isEmpty() ? null : value;
   }
 
   /** @return the session cookie's value among {@code cookies}, null if absent. */

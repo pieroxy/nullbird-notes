@@ -11,6 +11,12 @@ public interface ApiContext {
   /** @return the session cookie's value, or null if the request carries none. */
   String getSessionId();
 
+  /**
+   * @return the account the request is for, among those logged in on the session (see
+   * SessionService): the webapp says it with every call. Null if the request doesn't say.
+   */
+  String getAccount();
+
   void setSessionCookie(String sessionId, boolean secure);
 
   void clearSessionCookie(boolean secure);

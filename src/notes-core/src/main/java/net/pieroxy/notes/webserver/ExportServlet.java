@@ -30,7 +30,9 @@ public class ExportServlet extends HttpServlet {
 
   @Override
   protected void doGet(HttpServletRequest req, HttpServletResponse res) throws IOException {
-    SessionService.Session session = serviceProvider.getSessionService().use(ServletApiContext.sessionIdOf(req.getCookies()));
+    // A plain link, which can't send a header: the account comes as ?user=.
+    SessionService.Login session = serviceProvider.getSessionService().use(ServletApiContext.sessionIdOf(req.getCookies()),
+        ServletApiContext.account(req.getParameter("user")));
     if (session == null) {
       res.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Log in to export your notes.");
       return;

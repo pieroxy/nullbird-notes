@@ -92,7 +92,7 @@ public class AdminResetSecondFactorTest {
     assertFalse(listed("bob").get("totpFactor").getAsBoolean());
     String json = Files.readString(new File(tmp.getRoot(), "credentials.json").toPath(), StandardCharsets.UTF_8);
     for (JsonElement user : JsonParser.parseString(json).getAsJsonObject().getAsJsonArray("users")) assertFalse(user.getAsJsonObject().has("secondFactor"));
-    assertTrue("their session stays", bob.get("Session", "{}").result().get("authenticated").getAsBoolean());
+    assertTrue("their session stays", bob.loggedIn());
     assertTrue("the password alone logs in", server.client().post("Login", "{\"login\":\"bob\",\"password\":\"bob-password\"}").result().get("ok").getAsBoolean());
   }
 

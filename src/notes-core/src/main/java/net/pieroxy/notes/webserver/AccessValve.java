@@ -119,9 +119,15 @@ public class AccessValve extends ValveBase implements org.apache.catalina.Access
     return requestAttributesEnabled;
   }
 
-  /** The username when the request carries a valid session, null otherwise. */
+  /**
+   * The username when the request names an account logged in on its session: in the header, or as
+   * /export's ?user=. Null otherwise.
+   */
   private String sessionUser(Request request) {
-    SessionService.Session session = serviceProvider.getSessionService().get(ServletApiContext.sessionIdOf(request.getCookies()));
-    return session != null ? session.getUsername() : null;
+    String account = ServletApiContext.accountOf(request);
+    // Only there: getParameter would read a form's body.
+    if (account == null && "/export".equals(request.getRequestURI())) account = ServletApiContext.account(request.getParameter("user"));
+    SessionService.Login login = serviceProvider.getSessionService().get(ServletApiContext.sessionIdOf(request.getCookies()), account);
+    return login != null ? login.getUsername() : null;
   }
 }

@@ -1,6 +1,7 @@
 package net.pieroxy.notes.api;
 
 import com.google.gson.Gson;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import net.pieroxy.notes.api.metadata.ServletApiContext;
@@ -144,9 +145,9 @@ class TestServer implements AutoCloseable {
     return new Client(new CookieManager());
   }
 
-  /** The same device (same cookies) talking to this server, e.g. after a restart. */
+  /** The same device (same cookies, same account) talking to this server, e.g. after a restart. */
   Client client(Client device) {
-    return new Client(device.cookies);
+    return new Client(device.cookies).asAccount(device.account);
   }
 
   @Override
@@ -171,6 +172,8 @@ class TestServer implements AutoCloseable {
     private final HttpClient http;
     /** Null sends no build header. */
     private String build = BuildInfo.ID;
+    /** The account the calls are for (see ServletApiContext.ACCOUNT_HEADER): the last one logged in. Null sends none. */
+    private String account;
 
     private Client(CookieManager cookies) {
       this.cookies = cookies;
@@ -182,6 +185,13 @@ class TestServer implements AutoCloseable {
       input.addProperty("login", username);
       input.addProperty("password", password);
       if (!post("Login", input.toString()).result().get("ok").getAsBoolean()) throw new AssertionError("Login refused");
+      account = username;
+      return this;
+    }
+
+    /** Calls for {@code account} from now on, as a tab of the webapp switched to it would; null for no account at all. */
+    Client asAccount(String account) {
+      this.account = account;
       return this;
     }
 
@@ -215,13 +225,33 @@ class TestServer implements AutoCloseable {
           .thenApply(r -> new Response(r.statusCode(), r.body()));
     }
 
+    /** A login that succeeds (Login, LoginCode, LoginMethod) makes the calls that follow for its account, as the webapp does. */
     Response post(String endpoint, String input) throws Exception {
       HttpRequest request = withBuild(HttpRequest.newBuilder(URI.create(base() + endpoint)))
           .header("Content-Type", "application/json")
           .POST(HttpRequest.BodyPublishers.ofString(input))
           .build();
       HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
-      return new Response(response.statusCode(), response.body());
+      Response answer = new Response(response.statusCode(), response.body());
+      if (endpoint.startsWith("Login") && answer.status() == 200) {
+        JsonObject result = answer.json().getAsJsonObject("result");
+        if (result != null && result.has("ok") && result.get("ok").getAsBoolean()) account = result.get("username").getAsString();
+      }
+      return answer;
+    }
+
+    /** What SessionApi says of this client's account: null if it isn't logged in (any account, if the client names none). */
+    JsonObject sessionAccount() throws Exception {
+      for (JsonElement entry : get("Session", "{}").result().getAsJsonArray("accounts")) {
+        JsonObject found = entry.getAsJsonObject();
+        if (account == null || found.get("username").getAsString().equals(account)) return found;
+      }
+      return null;
+    }
+
+    /** Whether this client's account is logged in, as SessionApi says. */
+    boolean loggedIn() throws Exception {
+      return sessionAccount() != null;
     }
 
     /** Any path, e.g. a static file: the raw response, headers included. */
@@ -253,6 +283,7 @@ class TestServer implements AutoCloseable {
     }
 
     private HttpRequest.Builder withBuild(HttpRequest.Builder builder) {
+      if (account != null) builder.header(ServletApiContext.ACCOUNT_HEADER, account);
       return build == null ? builder : builder.header(ApiServlet.BUILD_HEADER, build);
     }
 

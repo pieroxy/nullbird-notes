@@ -194,7 +194,7 @@ public class TotpFactorApiTest {
   }
 
   private static boolean authenticated(TestServer.Client client) throws Exception {
-    return client.get("Session", "{}").result().get("authenticated").getAsBoolean();
+    return client.loggedIn();
   }
 
   @Test

@@ -55,7 +55,7 @@ public class ChangePasswordApi extends AbstractAuthenticatedEndpoint<ChangePassw
     }
 
     PasswordHash hash = PasswordHasher.hash(newPassword);
-    serviceProvider.getSessionService().expectPassword(input.getSessionId(), hash);
+    serviceProvider.getSessionService().expectPassword(input.getSessionId(), username, hash);
     serviceProvider.getSettingsService().setPassword(username, hash);
     serviceProvider.getSessionService().invalidateOthers(username, input.getSessionId());
     LOGGER.info("User \"" + username + "\" changed their password from " + client + ": logged out of their other sessions");

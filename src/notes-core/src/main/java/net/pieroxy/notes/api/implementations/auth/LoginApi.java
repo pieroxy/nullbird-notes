@@ -53,12 +53,13 @@ public class LoginApi extends AbstractApiEndpoint<LoginApiInput, LoginApiOutput>
   }
 
   /**
-   * Logs {@code user} in: a session, its cookie.
+   * Logs {@code user} in: into the browser's session if it has one, with the accounts already logged
+   * in there, else into a new one (see SessionService#login); its cookie.
    *
    * @param how for the log, appended: "" or e.g. " with a code by mail".
    */
   static LoginApiOutput openSession(IServiceProvider serviceProvider, UserCredential user, ApiContext context, String how) {
-    String sessionId = serviceProvider.getSessionService().create(user.getUsername(), context.getUserAgent());
+    String sessionId = serviceProvider.getSessionService().login(context.getSessionId(), user.getUsername(), context.getUserAgent());
     context.setSessionCookie(sessionId, serviceProvider.getSettingsService().isSessionCookieSecure());
     LOGGER.info("User \"" + user.getUsername() + "\" logged in from " + context.getRemoteAddr() + how);
     LoginApiOutput output = new LoginApiOutput();

@@ -40,7 +40,8 @@ public class FontServlet extends HttpServlet {
 
   @Override
   protected void doGet(HttpServletRequest req, HttpServletResponse res) throws IOException {
-    if (session(req) == null) {
+    // Fonts are everyone's: any account logged in will do, so that CSS can load them without a header.
+    if (serviceProvider.getSessionService().get(ServletApiContext.sessionIdOf(req.getCookies())) == null) {
       res.sendError(HttpServletResponse.SC_UNAUTHORIZED);
       return;
     }
@@ -66,7 +67,8 @@ public class FontServlet extends HttpServlet {
       answer(res, HttpServletResponse.SC_CONFLICT, ApiResponse.buildErrResult("This page is out of date: reload it to get the new version."));
       return;
     }
-    SessionService.Session session = session(req);
+    SessionService.Login session = serviceProvider.getSessionService().use(ServletApiContext.sessionIdOf(req.getCookies()),
+        ServletApiContext.accountOf(req));
     if (session == null) {
       answer(res, HttpServletResponse.SC_UNAUTHORIZED, ApiResponse.buildErrResult("Session expired."));
       return;
@@ -93,9 +95,6 @@ public class FontServlet extends HttpServlet {
     }
   }
 
-  private SessionService.Session session(HttpServletRequest req) {
-    return serviceProvider.getSessionService().use(ServletApiContext.sessionIdOf(req.getCookies()));
-  }
 
   private static void answer(HttpServletResponse res, int status, ApiResponse<?> response) throws IOException {
     res.setStatus(status);
