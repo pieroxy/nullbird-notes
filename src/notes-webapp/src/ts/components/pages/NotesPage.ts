@@ -192,7 +192,7 @@ export class NotesPage extends AbstractPage {
           // Next to the star, so that it stays in place when the formatting button comes and goes.
           engine && selected && !selected.deleted && this.canView(selected)
             ? (this.viewing.has(selected.id)
-              ? iconButton("pencil", "Edit (" + VIEW_SHORTCUT + ")", () => this.setViewing(selected.id, false), "viewtoggle")
+              ? iconButton("pencil", "Edit (" + VIEW_SHORTCUT + "), or Alt-click the text (⌥-click on a Mac)", () => this.setViewing(selected.id, false), "viewtoggle")
               : iconButton("eye", "View (" + VIEW_SHORTCUT + ")", () => this.setViewing(selected.id, true), "viewtoggle"))
             : null,
           engine ? this.starMenu(engine, selected && !selected.deleted ? selected : undefined) : null,

@@ -348,7 +348,7 @@ export class NoteEditor implements m.ClassComponent<NoteEditorAttrs> {
   private lastCurrent?: number;
   private lastInsertSeq?: number;
   private wasViewing = false;
-  /** Where the caret goes once the editor shows: where the view was double-clicked. */
+  /** Where the caret goes once the editor shows: where the view was clicked to edit (see MarkdownView.onEditAt). */
   private caretOnShow?: number;
   /** Switching between editor and view: what the one left showed at its top, for the other to show there too. */
   private anchor?: ScrollAnchor;
@@ -435,7 +435,7 @@ export class NoteEditor implements m.ClassComponent<NoteEditorAttrs> {
   }
 
   /**
-   * Shown, it gets the focus, unless a search is on and the view wasn't double-clicked: the search
+   * Shown, it gets the focus, unless a search is on and the view wasn't clicked to edit: the search
    * field keeps it, and a phone keeps its keyboard down.
    */
   private showOrHide(attrs: NoteEditorAttrs) {

@@ -25,7 +25,7 @@ export interface MarkdownViewAttrs {
   onToggleTask?: (marker: number) => void;
   /** A merge mark's remove button clicked: {@code lineStart}, its line's offset. None: read-only, no button. */
   onRemoveMergeMark?: (lineStart: number) => void;
-  /** Double-clicked: the source offset nearest to where. */
+  /** Alt-clicked with a mouse, double-tapped with a finger: the source offset nearest to where. */
   onEditAt?: (pos: number) => void;
 }
 
@@ -38,7 +38,7 @@ interface Context {
 /**
  * A note's Markdown, rendered: elements built from the parsed tree, never HTML from the text.
  * Blocks carry their source offset ({@code data-pos}), and texts that are the source verbatim
- * theirs ({@code data-text-pos}): for a double-click to find where it was in the source, and for
+ * theirs ({@code data-text-pos}): for a click to edit to find where it was in the source, and for
  * search matches to be marked. A match in what doesn't show as typed (a link's URL, an entity)
  * isn't marked; stepping to it scrolls to its block.
  */
@@ -46,6 +46,8 @@ export class MarkdownView implements m.ClassComponent<MarkdownViewAttrs> {
   private text?: string;
   private blocks: Block[] = [];
   private lastJump?: number;
+  /** The kind of the last pointer pressed: a double-click edits only from a finger, a mouse's selects a word. */
+  private pointerType = "mouse";
 
   /** At the editor's place, rather than on the current match, during a search too. */
   oncreate({ attrs, dom }: m.VnodeDOM<MarkdownViewAttrs>) {
@@ -82,8 +84,22 @@ export class MarkdownView implements m.ClassComponent<MarkdownViewAttrs> {
     }
     const ctx: Context = { attrs, matches: attrs.find?.matches.slice(0, MAX_MATCHES) ?? [], current: attrs.find?.current ?? -1 };
     const onEditAt = attrs.onEditAt;
-    return m(".mdview" + (attrs.monospace ? ".monospace" : ""), { ondblclick: onEditAt ? (e: MouseEvent) => editAt(e, attrs.text, onEditAt) : undefined },
-      this.blocks.length ? this.blocks.map((block) => renderBlock(block, ctx)) : m("p.muted", "Empty note."));
+    return m(".mdview" + (attrs.monospace ? ".monospace" : ""), onEditAt ? {
+      onpointerdown: (e: PointerEvent & { redraw?: boolean }) => {
+        this.pointerType = e.pointerType;
+        e.redraw = false;
+      },
+      // Not followed, a link: Safari would download it on Option-click.
+      onclick: (e: MouseEvent) => {
+        if (!e.altKey || this.pointerType !== "mouse" || (e.target as Element).closest("input")) return;
+        e.preventDefault();
+        editAt(e, attrs.text, onEditAt);
+      },
+      ondblclick: (e: MouseEvent) => {
+        if (this.pointerType === "mouse" || (e.target as Element).closest("a, input")) return;
+        editAt(e, attrs.text, onEditAt);
+      },
+    } : {}, this.blocks.length ? this.blocks.map((block) => renderBlock(block, ctx)) : m("p.muted", "Empty note."));
   }
 }
 
@@ -123,19 +139,26 @@ function scrollToAnchor(view: HTMLElement, anchor: ScrollAnchor) {
 
 /** Below the last block, or in an empty note: at the end. */
 function editAt(e: MouseEvent, text: string, onEditAt: (pos: number) => void) {
-  const target = e.target as Element;
-  if (target.closest("a, input")) return;
-  const selection = window.getSelection();
-  const node = selection?.anchorNode;
-  if (node && node.nodeType === Node.TEXT_NODE) {
-    const piece = node.parentElement?.closest<HTMLElement>("[data-text-pos]");
-    if (piece && piece.firstChild === node) {
-      onEditAt(Number(piece.dataset.textPos) + selection!.anchorOffset);
+  const caret = caretAt(e.clientX, e.clientY);
+  if (caret && caret.node.nodeType === Node.TEXT_NODE) {
+    const piece = caret.node.parentElement?.closest<HTMLElement>("[data-text-pos]");
+    if (piece && piece.firstChild === caret.node) {
+      onEditAt(Number(piece.dataset.textPos) + caret.offset);
       return;
     }
   }
-  const block = target.closest<HTMLElement>("[data-pos]");
+  const block = (e.target as Element).closest<HTMLElement>("[data-pos]");
   onEditAt(block ? Number(block.dataset.pos) : text.length);
+}
+
+/** The text position under a point: caretPositionFromPoint is the standard one, caretRangeFromPoint older Safaris'. */
+function caretAt(x: number, y: number): { node: Node; offset: number } | undefined {
+  if (document.caretPositionFromPoint) {
+    const position = document.caretPositionFromPoint(x, y);
+    return position ? { node: position.offsetNode, offset: position.offset } : undefined;
+  }
+  const range = document.caretRangeFromPoint?.(x, y);
+  return range ? { node: range.startContainer, offset: range.startOffset } : undefined;
 }
 
 function renderBlock(block: Block, ctx: Context): m.Children {
