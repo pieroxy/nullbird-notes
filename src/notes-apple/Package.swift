@@ -5,7 +5,7 @@ import PackageDescription
 
 let package = Package(
   name: "NotesCore",
-  platforms: [.macOS(.v13), .iOS("16.4")],
+  platforms: [.macOS(.v13), .iOS(.v17)],
   products: [.library(name: "NotesCore", targets: ["NotesCore"])],
   dependencies: [
     // CryptoKit's API, where there's no CryptoKit: Linux.

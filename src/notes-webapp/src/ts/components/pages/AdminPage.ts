@@ -20,7 +20,7 @@ export interface AdminPageAttrs {
 
 /**
  * Administration, for admins only (see AuthenticatedPageResolver): its sections, each at
- * /admin/:section (see sectionedPage). Opens the user's notes as My Account does, so the sync goes on.
+ * /admin/:section (see sectionedPage). Opens the user's notes as Settings does, so the sync goes on.
  */
 export class AdminPage extends AbstractPage<AdminPageAttrs> {
   private username?: string;

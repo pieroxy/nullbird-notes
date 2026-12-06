@@ -5,7 +5,7 @@ import { chooseFont, FONT_SLOTS, FontSlot, loadFont, refreshFonts } from "../uti
 import { Endpoints } from "../utils/navigation/Endpoints";
 
 /**
- * My Account's choice of fonts, among those installed (see Fonts.ts): for the interface, the
+ * The choice of fonts in Settings, among those installed (see Fonts.ts): for the interface, the
  * notes, and fixed-width text. Each shows a sample in the font in use.
  */
 export class FontChoices implements m.ClassComponent {

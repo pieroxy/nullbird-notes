@@ -7,6 +7,7 @@ import { Routing } from "../../utils/navigation/Routing";
 import { VersionInfo } from "../../utils/VersionInfo";
 import { NO_FILTER, saveFilter } from "../../utils/TagFilter";
 import { Platform } from "../../utils/Platform";
+import { NativeServers } from "../../utils/NativeServers";
 import { EMOJI_HELPER, loadChoice, saveChoice, Setting, SPACING, TEXT_PIXELS, TEXT_SIZE } from "../../utils/Appearance";
 import { ChangePasswordForm } from "../ChangePasswordForm";
 import { FontChoices } from "../FontChoices";
@@ -21,7 +22,7 @@ export interface AccountPageAttrs {
 }
 
 /**
- * The user's account: who's logged in and logging out, then its sections, each at
+ * Settings: who's logged in and logging out, then the sections, each at
  * /account/:section (see sectionedPage). Opens the user's notes (see NotesSession) if they aren't
  * yet: the sync goes on, and logging out knows what isn't synced.
  */
@@ -34,6 +35,7 @@ export class AccountPage extends AbstractPage<AccountPageAttrs> {
     ...(Platform.canExport() || Platform.canImport() ? [{ id: "data", title: "Your notes", render: () => this.data() }] : []),
     { id: "security", title: "Security", render: () => this.security() },
     { id: "accounts", title: "Accounts", render: () => this.accounts() },
+    ...(NativeServers.available() ? [{ id: "servers", title: "Servers", render: () => this.servers() }] : []),
   ];
 
   oninit() {
@@ -43,13 +45,13 @@ export class AccountPage extends AbstractPage<AccountPageAttrs> {
   }
 
   getPageTitle(): string {
-    return "My Account - Notes";
+    return "Settings - Notes";
   }
 
   render({ attrs }: m.Vnode<AccountPageAttrs>): m.Children {
     return sectionedPage({
       route: Endpoints.ACCOUNT,
-      title: "My Account",
+      title: "Settings",
       sections: this.sections,
       section: attrs.section,
       className: "accountpage",
@@ -166,6 +168,28 @@ export class AccountPage extends AbstractPage<AccountPageAttrs> {
       ]),
       Auth.isOffline() ? m("p.muted", "Offline: the other accounts of this browser show once the server is back.") : null,
       m("button", { type: "button", disabled: Auth.isOffline(), onclick: () => Routing.goToScreen(Endpoints.LOGIN) }, "Add an account"),
+    ];
+  }
+
+  /**
+   * The native app's servers (see NativeServers): each with its own accounts and its own notes on
+   * the device. Adding and removing are the app's own screens; switching shows the other server's
+   * web app in place of this one.
+   */
+  private servers(): m.Children {
+    const servers = NativeServers.list();
+    const accounts = (names: string[]) => (names.length ? names.join(", ") : "Not logged in");
+    return [
+      m("h2", "Servers"),
+      m("p.muted", "The servers in this app. Each one keeps its own accounts and its own notes on this device."),
+      servers === undefined ? m("p.muted", "…") : m("ul.accountlist.serverlist", servers.map((server) => m("li", { key: server.url }, [
+        m(".servername", [m("strong", server.name), m("span.muted", server.current ? "This server · " + accounts(server.accounts) : accounts(server.accounts))]),
+        m(".serveractions", [
+          server.current ? null : m("button.secondary", { type: "button", onclick: () => NativeServers.switchTo(server.url) }, "Switch"),
+          m("button.secondary", { type: "button", onclick: () => void NativeServers.remove(server.url) }, "Remove"),
+        ]),
+      ]))),
+      m("button", { type: "button", onclick: () => void NativeServers.add() }, "Add a server"),
     ];
   }
 

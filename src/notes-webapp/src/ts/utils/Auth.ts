@@ -3,6 +3,7 @@ import { ApiEndpoints } from "../auto/ApiEndpoints";
 import { SessionAccount } from "../auto/api-types";
 import { Api, ApiError, ApiErrorKind } from "./api/Api";
 import { Endpoints } from "./navigation/Endpoints";
+import { NativeServers } from "./NativeServers";
 import { TabAccount } from "./TabAccount";
 
 export enum AuthStatus {
@@ -72,6 +73,12 @@ export class Auth {
     return Auth.accounts;
   }
 
+  /** Tells the native app, if it can be told, for its list of servers (see NativeServers). */
+  private static setAccounts(accounts: SessionAccount[]) {
+    Auth.accounts = accounts;
+    NativeServers.reportAccounts(accounts.map((account) => account.username));
+  }
+
   /** The tab's account, logged in as the server said. */
   private static setLoggedIn(username: string, admin: boolean) {
     Auth.username = username;
@@ -85,7 +92,7 @@ export class Auth {
    * Another: the page reloads for it (see switchTo).
    */
   static loggedIn(username: string, admin: boolean) {
-    if (!Auth.accounts.some((account) => account.username === username)) Auth.accounts = [...Auth.accounts, { username, admin }];
+    if (!Auth.accounts.some((account) => account.username === username)) Auth.setAccounts([...Auth.accounts, { username, admin }]);
     if (username === TabAccount.get() && Auth.username !== undefined) {
       Auth.setLoggedIn(username, admin);
       return;
@@ -125,7 +132,7 @@ export class Auth {
     }
     TabAccount.set(null);
     Auth.clearSession();
-    Auth.accounts = Auth.accounts.filter((account) => account.username !== username);
+    Auth.setAccounts(Auth.accounts.filter((account) => account.username !== username));
     return Auth.accounts;
   }
 
@@ -136,7 +143,7 @@ export class Auth {
     ApiEndpoints.Session.call({}, { signal: timeout.signal })
       .then((output) => {
         Auth.unreachable = false;
-        Auth.accounts = output.accounts;
+        Auth.setAccounts(output.accounts);
         const tab = TabAccount.get();
         const own = output.accounts.find((account) => account.username === tab);
         if (own) {

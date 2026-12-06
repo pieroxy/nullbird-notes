@@ -189,7 +189,7 @@ export class UserDetail implements m.ClassComponent<UserDetailAttrs> {
         m("dt", "Two-step verification"), m("dd", secondFactor(user)),
       ]),
       self ? m("p.muted", [
-        "This is you. Change your password and two-step verification in ", m(m.route.Link, { href: Endpoints.ACCOUNT + "/security" }, "My Account"),
+        "This is you. Change your password and two-step verification in ", m(m.route.Link, { href: Endpoints.ACCOUNT + "/security" }, "Settings"),
         ". Only another admin can change your admin rights.",
       ]) : [
         m("h3", "Admin"),
@@ -205,7 +205,7 @@ export class UserDetail implements m.ClassComponent<UserDetailAttrs> {
         user.totpFactor || user.mailFactor ? [
           m("h3", "Two-step verification"),
           m("p.muted", "For a lost phone or mailbox: turns it off, so that their password alone logs them in. "
-            + "They stay logged in, are told by mail if they have an address, and can set it up again in My Account."),
+            + "They stay logged in, are told by mail if they have an address, and can set it up again in Settings."),
           m("button.secondary", { type: "button", disabled: this.busy, onclick: () => this.resetSecondFactor(user) }, "Reset 2FA"),
         ] : null,
       ],

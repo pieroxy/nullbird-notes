@@ -1,11 +1,11 @@
 import { ApiEndpoints } from "../auto/ApiEndpoints";
 import { Platform } from "./Platform";
 
-/** Fetched once, shared by the pages that show it (login, My Account). */
+/** Fetched once, shared by the pages that show it (login, Settings). */
 let text: string | undefined;
 let asking = false;
 
-/** The version shown at the bottom of the login page and My Account: the server's, and what runs the web app. */
+/** The version shown at the bottom of the login page and Settings: the server's, and what runs the web app. */
 export const VersionInfo = {
   /** Asks the server, once: on a page's oninit. Asked again by the next page if it failed. */
   load(): void {

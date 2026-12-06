@@ -12,6 +12,11 @@ export interface NativeInfo {
   serverUrl: string;
   /** The app's own version (1.1.0): absent from the apps that predate it, which run the latest web app all the same. */
   appVersion?: string;
+  /**
+   * Asks the app for something (see NativeServers): a Promise of its answer, rejected if the app
+   * refused. Absent from the apps that can't be asked anything: they know only one server.
+   */
+  call?: (name: string, args?: unknown) => Promise<unknown>;
 }
 
 interface NativeWindow {
@@ -20,14 +25,15 @@ interface NativeWindow {
 
 /** What the native app said, if it said something valid: anything else is taken for a browser. */
 function readNative(): NativeInfo | undefined {
-  const said = (window as NativeWindow).NullbirdNative;
+  // No window: the unit tests, in Node.
+  const said = typeof window === "undefined" ? undefined : (window as NativeWindow).NullbirdNative;
   if (!said || typeof said !== "object") return undefined;
-  const { platform, serverUrl, appVersion } = said as Partial<NativeInfo>;
+  const { platform, serverUrl, appVersion, call } = said as Partial<NativeInfo>;
   if (platform !== "ios" && platform !== "android") return undefined;
   if (typeof serverUrl !== "string" || !/^https:\/\/[^/?#]+$/.test(serverUrl)) return undefined;
   // Shown, not relied on: an invalid one is left out, the app is still the app.
   const version = typeof appVersion === "string" && /^[\w.+-]{1,40}$/.test(appVersion) ? appVersion : undefined;
-  return { platform, serverUrl, appVersion: version };
+  return { platform, serverUrl, appVersion: version, call: typeof call === "function" ? call : undefined };
 }
 
 const native = readNative();
@@ -68,6 +74,22 @@ export const Platform = {
   /** Picking font files to install, likewise. */
   canUploadFonts(): boolean {
     return native === undefined;
+  },
+
+  /** Several servers, each with its own notes on the device: in the apps that can be asked (see NativeServers). */
+  canSwitchServers(): boolean {
+    return native?.call !== undefined;
+  },
+
+  /** Asks the app (see NativeInfo.call): rejected where it can't be asked, or refuses. */
+  nativeCall(name: string, args?: unknown): Promise<unknown> {
+    const call = native?.call;
+    if (!call) return Promise.reject(new Error("Not in an app that can be asked."));
+    try {
+      return Promise.resolve(call(name, args));
+    } catch (e) {
+      return Promise.reject(e);
+    }
   },
 
   /** The service worker keeps the app on the device: the apps do that themselves. */

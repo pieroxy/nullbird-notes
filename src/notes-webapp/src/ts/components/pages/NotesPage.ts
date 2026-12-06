@@ -215,7 +215,7 @@ export class NotesPage extends AbstractPage {
               }, ".danger"),
               m(".menuseparator"),
             ] : null,
-            menuItem("circle-user", "My Account", () => Routing.goToScreen(Endpoints.ACCOUNT)),
+            menuItem("circle-user", "Settings", () => Routing.goToScreen(Endpoints.ACCOUNT)),
             Auth.isAdmin() ? menuItem("shield", "Administration", () => Routing.goToScreen(Endpoints.ADMIN)) : null,
           ]),
         ]),

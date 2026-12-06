@@ -1,41 +1,70 @@
 import Foundation
 import WebKit
 
-/// The store and the web app in use, for every screen.
+/// The servers, and the web app of the one in use, for every screen.
 @MainActor
 final class AppState {
   static let shared = AppState()
 
-  let store: WebAppStore
-  private var current: WebApp?
+  let servers: ServerStore
+  private var current: (id: UUID, webApp: WebApp)?
 
   private init() {
     let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-    store = WebAppStore(root: support.appendingPathComponent("webapp"), fetcher: URLSessionFetcher())
+    servers = ServerStore(root: support.appendingPathComponent("webapp"), fetcher: URLSessionFetcher())
   }
 
-  /// The web app in use, or nil: no server set up yet.
-  var webApp: WebApp? {
-    if current == nil, let installed = store.installed() {
-      current = WebApp(installed: installed, store: store)
+  /// The server in use and its web app, or nil: no server set up yet.
+  var active: (server: ServerStore.Server, webApp: WebApp)? {
+    guard let server = servers.current() else { return nil }
+    if current?.id != server.id {
+      guard let installed = servers.store(for: server.id).installed() else { return nil }
+      current = (server.id, WebApp(installed: installed, store: servers.store(for: server.id)))
     }
-    return current
+    return (server, current!.webApp)
   }
 
-  /// Installs `copy` for `server`, in place of what was there.
-  func install(server: String, copy: WebAppCopy) throws {
-    try store.use(server: server, copy: copy)
-    current = nil
+  /// Where the server's webview keeps the notes on the device, its settings and its tab's account:
+  /// each server its own, so that they never mix (the page's origin, nullbird-notes://app, is the same
+  /// for all).
+  func dataStore(for server: ServerStore.Server) -> WKWebsiteDataStore {
+    server.defaultDataStore ? .default() : WKWebsiteDataStore(forIdentifier: server.id)
   }
 
-  /// Forgets the server: its web app, the webview's data (notes on the device), and the session
-  /// cookie, kept by the proxy's URLSession.
-  func forgetServer() async {
+  /// Unlists the server, deletes its web app and its session cookie (kept by the proxy's URLSession).
+  /// The one in use: the next one takes its place (see ServerStore.remove). Its webview data is left
+  /// to `eraseData`, once no webview uses it.
+  func remove(_ id: UUID) -> ServerStore.Server? {
+    guard let server = servers.remove(id) else { return nil }
+    if current?.id == id { current = nil }
+    if let url = URL(string: server.url) {
+      for cookie in HTTPCookieStorage.shared.cookies(for: url) ?? [] { HTTPCookieStorage.shared.deleteCookie(cookie) }
+    }
+    return server
+  }
+
+  /// Deletes the notes the removed server left on the device. If its store is still in use (its
+  /// webview not quite gone), `eraseLeftovers` deletes it at the next launch.
+  func eraseData(of server: ServerStore.Server) async {
+    if server.defaultDataStore {
+      await eraseDefaultDataStore()
+    } else {
+      try? await WKWebsiteDataStore.remove(forIdentifier: server.id)
+    }
+  }
+
+  /// The data stores of servers no longer listed: those `eraseData` couldn't delete.
+  func eraseLeftovers() async {
+    let listed = servers.servers()
+    let ids = Set(listed.filter { !$0.defaultDataStore }.map(\.id))
+    for id in await WKWebsiteDataStore.allDataStoreIdentifiers where !ids.contains(id) {
+      try? await WKWebsiteDataStore.remove(forIdentifier: id)
+    }
+    if !listed.contains(where: \.defaultDataStore) { await eraseDefaultDataStore() }
+  }
+
+  private func eraseDefaultDataStore() async {
     let dataStore = WKWebsiteDataStore.default()
     await dataStore.removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast)
-    HTTPCookieStorage.shared.removeCookies(since: .distantPast)
-    URLCache.shared.removeAllCachedResponses()
-    store.clear()
-    current = nil
   }
 }

@@ -1,18 +1,36 @@
 import UIKit
 
-/// Asks for the server's address, checks it's a Notes server, and downloads its web app.
+/// Asks for the server's address, checks it's a Notes server, and downloads its web app: the first
+/// server, which the app then shows, or another one, added to the list (in a sheet, with Cancel).
 final class SetupViewController: UIViewController, UITextFieldDelegate {
-  /// Called once the web app is installed.
-  var onInstalled: (() -> Void)?
+  /// Called once the server is added (true), or the sheet cancelled (false).
+  var onFinished: ((Bool) -> Void)?
+
+  private let adding: Bool
+  private var task: Task<Void, Never>?
+  private var cancelled = false
 
   private let address = UITextField()
   private let connect = UIButton(configuration: .filled())
   private let spinner = UIActivityIndicatorView(style: .medium)
   private let status = UILabel()
 
+  init(adding: Bool) {
+    self.adding = adding
+    super.init(nibName: nil, bundle: nil)
+  }
+
+  required init?(coder: NSCoder) {
+    fatalError("Not from a storyboard")
+  }
+
   override func viewDidLoad() {
     super.viewDidLoad()
     view.backgroundColor = .systemBackground
+    if adding {
+      title = "Add a server"
+      navigationItem.leftBarButtonItem = UIBarButtonItem(systemItem: .cancel, primaryAction: UIAction { [weak self] _ in self?.cancel() })
+    }
 
     let icon = UIImageView(image: UIImage(named: "Logo"))
     icon.contentMode = .scaleAspectFit
@@ -27,7 +45,8 @@ final class SetupViewController: UIViewController, UITextFieldDelegate {
     title.adjustsFontForContentSizeCategory = true
 
     let intro = UILabel()
-    intro.text = "Enter the address of your Notes server."
+    intro.text = adding ? "Enter the address of another Notes server. Each one keeps its own notes on this device."
+      : "Enter the address of your Notes server."
     intro.font = .preferredFont(forTextStyle: .body)
     intro.textColor = .secondaryLabel
     intro.numberOfLines = 0
@@ -44,7 +63,7 @@ final class SetupViewController: UIViewController, UITextFieldDelegate {
     address.clearButtonMode = .whileEditing
     address.delegate = self
 
-    connect.configuration?.title = "Connect"
+    connect.configuration?.title = adding ? "Add" : "Connect"
     connect.addAction(UIAction { [weak self] _ in self?.start() }, for: .primaryActionTriggered)
 
     status.numberOfLines = 0
@@ -88,19 +107,35 @@ final class SetupViewController: UIViewController, UITextFieldDelegate {
       return show(error.localizedDescription, working: false)
     }
     address.text = server
+    let servers = AppState.shared.servers
+    let new: ServerStore.NewServer
+    do {
+      new = try servers.begin(url: server)
+    } catch {
+      return show(Self.message(for: error), working: false)
+    }
     show("Connecting…", working: true)
-    let state = AppState.shared
-    Task { @MainActor in
+    task = Task { @MainActor in
       do {
-        let manifest = try await state.store.fetchManifest(server: server)
+        let manifest = try await new.store.fetchManifest(server: server)
+        if cancelled { return servers.discard(new) }
         show("Downloading the app…", working: true)
-        let copy = try await state.store.download(server: server, manifest: manifest)
-        try state.install(server: server, copy: copy)
-        onInstalled?()
+        let copy = try await new.store.download(server: server, manifest: manifest)
+        if cancelled { return servers.discard(new) }
+        try servers.add(new, copy: copy, makeCurrent: !adding)
+        onFinished?(true)
       } catch {
-        show(Self.message(for: error), working: false)
+        servers.discard(new)
+        if !cancelled { show(Self.message(for: error), working: false) }
       }
     }
+  }
+
+  /// Stops the download, if one is under way: its files are deleted once it stops.
+  private func cancel() {
+    cancelled = true
+    task?.cancel()
+    onFinished?(false)
   }
 
   private func show(_ message: String, working: Bool) {
@@ -112,6 +147,8 @@ final class SetupViewController: UIViewController, UITextFieldDelegate {
 
   static func message(for error: Error) -> String {
     switch error {
+    case let duplicate as ServerStore.Duplicate:
+      return duplicate.errorDescription ?? ""
     case is AppManifest.Invalid, is FetchError:
       return "This doesn't look like a Nullbird Notes server, or it's too old for the app."
     case is WebAppStore.CorruptDownload:

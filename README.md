@@ -189,7 +189,7 @@ lost, on the devices too.
 
 ## Export and import
 
-In My Account > Your notes, each user can export their notes as a .zip file laid out as
+In Settings > Your notes, each user can export their notes as a .zip file laid out as
 Simplenote's export, and import one: this app's or Simplenote's, the .zip file or the
 `source/notes.json` in it (up to 64 MB, 100,000 notes).
 
@@ -208,7 +208,7 @@ nothing the second time. The logs get a line per note of the file, with its ID t
 
 ## Appearance and fonts
 
-In My Account > Appearance, each user chooses the text size, the spacing, and the fonts: for the
+In Settings > Appearance, each user chooses the text size, the spacing, and the fonts: for the
 interface, the notes, and fixed-width text. These are kept per device, not per account: a phone and
 a desktop each have their own.
 

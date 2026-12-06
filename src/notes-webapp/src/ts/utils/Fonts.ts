@@ -3,7 +3,7 @@ import { ApiEndpoints } from "../auto/ApiEndpoints";
 import { AccountStorage } from "./AccountStorage";
 
 /**
- * The fonts chosen in My Account among those the admin installed (see FontService): one for the
+ * The fonts chosen in Settings among those the admin installed (see FontService): one for the
  * interface, one for the notes, one for fixed-width text. Kept per device, as the rest of the
  * appearance, and so are their files, to work offline: in the Cache Storage, from which the service
  * worker serves them (see sw.js), and only while chosen.

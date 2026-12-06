@@ -127,7 +127,7 @@ const plugin = ViewPlugin.fromClass(class {
   }
 }, { decorations: (value) => value.decorations });
 
-/** style.scss's: the font chosen in My Account, or the default. */
+/** style.scss's: the font chosen in Settings, or the default. */
 const MONO = "var(--font-mono)";
 
 /** In the editor's shadow root, as its theme: the page's CSS variables apply there. */

@@ -20,11 +20,11 @@ cookie.
 | Loading on iOS | Custom scheme `nullbird-notes://app/`: files from the local copy, everything else proxied to the server. |
 | Loading on Android | The server's own `https://` origin: files in the manifest answered from the local copy, everything else goes to the network untouched. |
 | Updates | Downloaded in the background. The switch happens through the existing build check (409 → "Reload"). |
-| Changing server | A native settings entry. |
+| Several servers | A list in the app, each server with its own web app copy and its own data (see below). Web app: Settings › Servers; app: the settings shortcut. |
 | Plain `http://` | Never, local network included. |
 | Export, import, installing fonts | Not in v1: hidden by the web app on native. |
 | Service worker | Not registered on native: the apps keep the files themselves. |
-| Bridge | `window.NullbirdNative = { platform, serverUrl }`, defined before the page's script runs. |
+| Bridge | `window.NullbirdNative = { platform, serverUrl, appVersion, call }`, defined before the page's script runs. |
 
 ## The server side
 
@@ -78,6 +78,23 @@ window.NullbirdNative = { platform: "ios", serverUrl: "https://notes.example.com
 - `platform`: `"ios"` or `"android"`.
 - `serverUrl`: exactly `https://host` or `https://host:port`, with no path and no trailing slash
   (`^https://[^/?#]+$`).
+- `appVersion` (optional): the app's version, shown next to the web app's.
+- `call(name, args)` (optional): asks the app for something, and returns a Promise of its answer,
+  rejected if the app refuses. Each platform defines it over its own channel (iOS: a
+  `WKScriptMessageHandlerWithReply` named `nullbird`; Android: a `@JavascriptInterface`), so the web
+  app sees one bridge. It must not rely on `this`: the web app calls it unbound. Without it, the
+  web app knows one server only.
+
+| Call | Arguments | Answer |
+|---|---|---|
+| `servers` | | `[{ url, accounts, current }]`: the servers, `current` for the page's own |
+| `addServer` | | `true` if added, `false` if cancelled. The app's own setup screen, in a sheet with Cancel |
+| `switchServer` | `{ url }` | The app shows that server's web app in place of the page |
+| `removeServer` | `{ url }` | `true` if removed, `false` if cancelled. The app asks first. The page's own server: the app shows the next one, or its setup |
+| `reportAccounts` | `{ accounts: [username] }` | The accounts logged in on the page's server, sent whenever they change, for the app to show |
+
+The app answers only the app's own page, in the main frame, and checks every argument (an address
+as `ServerAddress` makes it, usernames as the server allows them).
 
 If the object is missing, or not exactly in that shape, the web app assumes it's in a browser. It's
 read once, when the script loads.
@@ -93,6 +110,7 @@ The web app's code asks what it can do, never which platform it's on:
 | `canImport()` | true | false | Account › Your notes (hidden entirely on native) |
 | `canUploadFonts()` | true | false | Admin › Fonts: install and change hidden, delete kept |
 | `usesServiceWorker()` | true | false | Service worker registration |
+| `canSwitchServers()` | false | when `call` is there | Settings › Servers, the servers on the login page |
 
 When an app learns to do one of these things, only its flag changes. Later, flags could be read from
 the object (for example, `NullbirdNative.canExport`) rather than hardcoded to false.
@@ -126,15 +144,26 @@ The steps are the same on both platforms. Only the loading mechanism differs (se
 
 The app also switches when it's opened and a newer copy is ready.
 
-### Changing server
+### Several servers
 
-From the native settings entry, the app:
+The app keeps a list of servers, and shows one at a time. The same server (its normalized address)
+is never listed twice. Each server has:
 
-1. clears the webview's website data (local storage, IndexedDB, cookies), plus on iOS the proxy's own
-   cookie store, because the notes on the device belong to the previous server's account. Unsynced
-   changes are lost: say so before confirming;
-2. deletes the downloaded copies;
-3. starts over at the first launch.
+- its own copy of the web app, in its own folder, updated on its own;
+- its own webview data (IndexedDB, local storage, the tab's account): the page's origin is the same
+  for every server, so on iOS each server has its own `WKWebsiteDataStore(forIdentifier:)` (iOS 17).
+  The server set up before this existed keeps the default store, where its notes are;
+- the accounts its web app last reported, shown in the lists.
+
+Adding a server goes through the setup screen (address, probe, download) without switching to it.
+Switching replaces the webview with the other server's. Removing one, after confirmation, deletes
+its copy, its data store and its session cookie: unsynced changes are lost. Removing the one shown
+switches to the next, or back to the setup when none is left. A data store still in use when it's
+removed is deleted at the next launch.
+
+The web app lists the servers in Settings › Servers, and on the login page (logged out, or the server
+down, Settings can't be reached). The app's settings shortcut lists them too, natively: the way out
+when a server's page won't open.
 
 ### Leaving the web app
 
@@ -164,7 +193,11 @@ Bridge: a `WKUserScript` injected at `.atDocumentStart`, main frame only, that d
 `window.NullbirdNative`. The CSP doesn't apply to user scripts.
 
 The origin `nullbird-notes://app` must never change: local storage and IndexedDB, including unsynced
-changes, belong to it.
+changes, belong to it. Each server gets its own data store instead (see Several servers).
+
+The proxy's cookies are in the shared `HTTPCookieStorage`, by the server's domain: each server's
+session is its own. Cookies don't tell ports apart, though: two servers on the same host, on two
+ports, share their cookies.
 
 ## Android: the server's own origin
 

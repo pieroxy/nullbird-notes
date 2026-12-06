@@ -60,7 +60,7 @@ const SAMPLE = "The quick brown fox jumps over the lazy dog";
 
 /**
  * Administration's fonts: those installed, and installing or changing one, from one to four files,
- * each a style (see FontService). Users then choose among them in My Account.
+ * each a style (see FontService). Users then choose among them in Settings.
  */
 export class FontsSection implements m.ClassComponent {
   private fonts?: FontFamily[];
@@ -79,7 +79,7 @@ export class FontsSection implements m.ClassComponent {
   view(): m.Children {
     return [
       m("h2", "Fonts"),
-      m("p", "Fonts users can choose for the interface, their notes or fixed-width text, in My Account. "
+      m("p", "Fonts users can choose for the interface, their notes or fixed-width text, in Settings. "
         + "A font is one to four files: regular, bold, italic, bold italic. The browser makes up the styles missing, not as well."),
       m("p.muted", "WOFF2, WOFF, TTF or OTF files, 5 MB each at most. A variable font covers every weight in one file: "
         + "then one file for regular and one for italic are all it takes. Install only fonts whose licence allows it."),

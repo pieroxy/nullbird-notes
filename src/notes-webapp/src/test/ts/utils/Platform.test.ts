@@ -38,6 +38,22 @@ describe("Platform", () => {
     }
   });
 
+  test("servers: only in an app that can be asked", async () => {
+    expect(load(undefined).canSwitchServers()).toBe(false);
+    expect(load({ platform: "ios", serverUrl: "https://a.b" }).canSwitchServers()).toBe(false);
+    expect(load({ platform: "ios", serverUrl: "https://a.b", call: "servers" }).canSwitchServers()).toBe(false);
+    await expect(load(undefined).nativeCall("servers")).rejects.toThrow();
+
+    const call = jest.fn((name: string) => (name === "servers" ? Promise.resolve([]) : Promise.reject(new Error("Unknown call."))));
+    const platform = load({ platform: "ios", serverUrl: "https://a.b", call });
+    expect(platform.canSwitchServers()).toBe(true);
+    await expect(platform.nativeCall("servers")).resolves.toEqual([]);
+    await expect(platform.nativeCall("switchServer", { url: "https://c.d" })).rejects.toThrow("Unknown call.");
+    expect(call).toHaveBeenLastCalledWith("switchServer", { url: "https://c.d" });
+    const throwing = load({ platform: "ios", serverUrl: "https://a.b", call: () => { throw new Error("Gone."); } });
+    await expect(throwing.nativeCall("servers")).rejects.toThrow("Gone.");
+  });
+
   test("anything invalid is taken for a browser", () => {
     for (const said of ["ios", { platform: "windows", serverUrl: "https://a.b" }, { platform: "android", serverUrl: "http://a.b" },
       { platform: "android", serverUrl: "https://a.b/" }, { platform: "android" }]) {

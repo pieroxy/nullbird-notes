@@ -3,8 +3,23 @@ import XCTest
 
 final class BridgeAndHeadersTests: XCTestCase {
   func testTheBridgeDefinesWhatPlatformTsReads() {
-    XCTAssertEqual(Bridge.script(server: "https://notes.example.com:8443", version: "1.1.0"),
-                   "window.NullbirdNative = Object.freeze({ platform: \"ios\", serverUrl: \"https:\\/\\/notes.example.com:8443\", appVersion: \"1.1.0\" });\n")
+    let script = Bridge.script(server: "https://notes.example.com:8443", version: "1.1.0")
+    XCTAssertTrue(script.contains("platform: \"ios\",\n"))
+    XCTAssertTrue(script.contains("serverUrl: \"https:\\/\\/notes.example.com:8443\",\n"))
+    XCTAssertTrue(script.contains("appVersion: \"1.1.0\",\n"))
+    XCTAssertTrue(script.contains("var handler = window.webkit.messageHandlers.nullbird;"))
+    XCTAssertTrue(script.contains("call: function (name, args) { return handler.postMessage({ name: name, args: args === undefined ? null : args }); }"))
+    XCTAssertTrue(script.hasPrefix("(function () {\n"))
+    XCTAssertTrue(script.hasSuffix("})();\n"))
+  }
+
+  func testTheServerListMarksTheOneInUse() {
+    let a = ServerStore.Server(id: UUID(), url: "https://a.example.com", accounts: ["alice", "bob"], defaultDataStore: true)
+    let b = ServerStore.Server(id: UUID(), url: "https://b.example.com", accounts: [], defaultDataStore: false)
+    let list = Bridge.serverList([a, b], current: b.id)
+    XCTAssertEqual(list.map { $0["url"] as? String }, ["https://a.example.com", "https://b.example.com"])
+    XCTAssertEqual(list.map { $0["accounts"] as? [String] }, [["alice", "bob"], []])
+    XCTAssertEqual(list.map { $0["current"] as? Bool }, [false, true])
   }
 
   func testWhatGoesToTheServer() {

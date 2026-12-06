@@ -3,6 +3,7 @@ import { ApiEndpoints } from "../../auto/ApiEndpoints";
 import { LoginApiOutput } from "../../auto/api-types";
 import { Auth, AuthStatus } from "../../utils/Auth";
 import { Endpoints } from "../../utils/navigation/Endpoints";
+import { NativeServers } from "../../utils/NativeServers";
 import { Routing } from "../../utils/navigation/Routing";
 import { VersionInfo } from "../../utils/VersionInfo";
 import { logo } from "../Logo";
@@ -40,6 +41,7 @@ export class LoginPage extends AbstractPage {
         [this.challenge ? m.fragment({ key: "code" }, this.codeFields()) : m.fragment({ key: "password" }, this.passwordFields())],
         this.error ? m(".errormessage", { role: "alert" }, this.error) : null,
         this.challenge ? null : this.others(),
+        this.challenge ? null : this.servers(),
         VersionInfo.text() ? m("p.loginversion", VersionInfo.text()) : null,
       ]));
   }
@@ -57,6 +59,24 @@ export class LoginPage extends AbstractPage {
         "Continue as " + account.username)),
       current ? m("button.link", { type: "button", disabled: this.submitting, onclick: () => Routing.goToScreen(Endpoints.HOME) },
         "Back to " + current + "'s notes") : null,
+    ]);
+  }
+
+  /**
+   * In the native app, the server this page logs in to, and the way to the others: logged out, or
+   * the server down, Settings › Servers can't be reached (the page itself is on the device).
+   */
+  private servers(): m.Children {
+    if (!NativeServers.available()) return null;
+    const servers = NativeServers.list() ?? [];
+    const current = servers.find((server) => server.current);
+    return m(".loginservers", [
+      current ? m("p.muted", ["On ", m("strong", current.name)]) : null,
+      m(".loginlinks", [
+        ...servers.filter((server) => !server.current).map((server) =>
+          m("button.link", { type: "button", disabled: this.submitting, onclick: () => NativeServers.switchTo(server.url) }, "Go to " + server.name)),
+        m("button.link", { type: "button", disabled: this.submitting, onclick: () => void NativeServers.add() }, "Add a server"),
+      ]),
     ]);
   }
 

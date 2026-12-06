@@ -30,7 +30,7 @@ export interface SectionedPageAttrs {
 }
 
 /**
- * A page made of sections (My Account, Administration), each at its own route. Wide screens show
+ * A page made of sections (Settings, Administration), each at its own route. Wide screens show
  * the list of sections beside the one open (the page's own route opens the first); narrow ones, one
  * at a time: the list at the page's route, a section at its own. Every element is always rendered;
  * which ones show depends on the screen width and .insection (see style.scss).

@@ -1,15 +1,22 @@
 import UIKit
 import WebKit
 
-/// The web app, in a webview at nullbird-notes://app/ (see SchemeHandler), told it's in the app
-/// (see Bridge). Anything outside it opens in the browser.
+/// A server's web app, in a webview at nullbird-notes://app/ (see SchemeHandler) with the server's
+/// own data store (see AppState), told it's in the app (see Bridge), and answering its calls (see
+/// BridgeCall). Anything outside it opens in the browser.
 final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDelegate {
+  let serverID: UUID
+  weak var navigator: ServerNavigator?
+
+  private let server: ServerStore.Server
   private let webApp: WebApp
   private let handler: SchemeHandler
   private var webView: WKWebView!
   private var webViewBottom: NSLayoutConstraint!
 
-  init(webApp: WebApp) {
+  init(server: ServerStore.Server, webApp: WebApp) {
+    self.server = server
+    serverID = server.id
     self.webApp = webApp
     handler = SchemeHandler(webApp: webApp)
     super.init(nibName: nil, bundle: nil)
@@ -25,8 +32,9 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
 
   override func loadView() {
     let config = WKWebViewConfiguration()
-    config.websiteDataStore = .default()
+    config.websiteDataStore = AppState.shared.dataStore(for: server)
     config.setURLSchemeHandler(handler, forURLScheme: Routes.scheme)
+    config.userContentController.addScriptMessageHandler(ScriptCalls(self), contentWorld: .page, name: Bridge.handlerName)
     config.userContentController.addUserScript(
       WKUserScript(source: Bridge.script(server: webApp.server, version: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""), injectionTime: .atDocumentStart, forMainFrameOnly: true))
     webView = WKWebView(frame: .zero, configuration: config)
@@ -100,6 +108,41 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     webView.load(URLRequest(url: Routes.start))
   }
 
+  // MARK: The web app's calls (see BridgeCall)
+
+  /// Only the app's own page, in this webview's main frame: no other frame or origin is answered.
+  fileprivate func receive(_ message: WKScriptMessage, reply: @escaping (Any?, String?) -> Void) {
+    let origin = message.frameInfo.securityOrigin
+    guard message.webView === webView, message.frameInfo.isMainFrame, origin.protocol == Routes.scheme, origin.host == Routes.host else {
+      return reply(nil, "Not allowed.")
+    }
+    let call: BridgeCall
+    do {
+      call = try BridgeCall.parse(message.body)
+    } catch {
+      return reply(nil, String(describing: error))
+    }
+    let servers = AppState.shared.servers
+    switch call {
+    case .servers:
+      reply(Bridge.serverList(servers.servers(), current: serverID), nil)
+    case .addServer:
+      guard let navigator else { return reply(false, nil) }
+      navigator.addServer(from: self) { added in reply(added, nil) }
+    case .switchServer(let url):
+      guard let target = servers.server(url: url) else { return reply(nil, "No such server.") }
+      reply(true, nil)
+      // Answered first: this page goes away.
+      if target.id != serverID { DispatchQueue.main.async { [weak self] in self?.navigator?.switchTo(target.id) } }
+    case .removeServer(let url):
+      guard let target = servers.server(url: url), let navigator else { return reply(nil, "No such server.") }
+      navigator.confirmRemoval(of: target.id, from: self) { removed in reply(removed, nil) }
+    case .reportAccounts(let accounts):
+      servers.setAccounts(serverID, accounts)
+      reply(nil, nil)
+    }
+  }
+
   // MARK: WKUIDelegate
 
   /// target=_blank links and window.open: in the browser.
@@ -114,5 +157,22 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     let target = webApp.routes.serverURL(for: url) ?? url
     guard ["https", "http", "mailto", "tel"].contains(target.scheme?.lowercased() ?? "") else { return }
     UIApplication.shared.open(target)
+  }
+}
+
+/// The message handler: the webview's configuration keeps it, so it keeps its controller weakly.
+private final class ScriptCalls: NSObject, WKScriptMessageHandlerWithReply {
+  private weak var controller: WebViewController?
+
+  init(_ controller: WebViewController) {
+    self.controller = controller
+  }
+
+  func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage,
+                             replyHandler: @escaping (Any?, String?) -> Void) {
+    Task { @MainActor in
+      guard let controller else { return replyHandler(nil, "Gone.") }
+      controller.receive(message, reply: replyHandler)
+    }
   }
 }

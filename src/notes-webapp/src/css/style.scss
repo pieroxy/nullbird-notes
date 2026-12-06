@@ -242,6 +242,15 @@ button {
     gap: 8px 16px;
   }
 
+  .loginservers {
+    margin-top: 8px;
+    text-align: center;
+
+    p {
+      margin: 0 0 4px;
+    }
+  }
+
   .loginversion {
     margin: 8px 0 0;
     color: var(--text-muted);
@@ -2579,6 +2588,21 @@ button.link {
       min-height: 48px;
       padding: calc(6px * var(--space-scale)) 0;
       border-bottom: 1px solid var(--border);
+    }
+  }
+
+  .serverlist {
+    .servername {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+
+    .serveractions {
+      display: flex;
+      flex-shrink: 0;
+      gap: 8px;
     }
   }
 

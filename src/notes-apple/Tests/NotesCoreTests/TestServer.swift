@@ -12,8 +12,11 @@ final class TestServer: Fetcher, @unchecked Sendable {
   private var _build = ""
   private var _down = false
   var manifestOverride: String?
+  /// Where it answers: TestServer.address unless said otherwise.
+  let address: String
 
-  init(build: String) {
+  init(build: String, address: String = TestServer.address) {
+    self.address = address
     setBuild(build)
   }
 
@@ -58,8 +61,8 @@ final class TestServer: Fetcher, @unchecked Sendable {
     lock.lock()
     _fetched.append(text)
     lock.unlock()
-    guard text.hasPrefix(Self.address + "/") else { throw FetchError.status(404) }
-    let path = String(text.dropFirst(Self.address.count + 1))
+    guard text.hasPrefix(address + "/") else { throw FetchError.status(404) }
+    let path = String(text.dropFirst(address.count + 1))
     if path == "app/manifest.json" { return Data(manifest().utf8) }
     lock.lock()
     defer { lock.unlock() }
