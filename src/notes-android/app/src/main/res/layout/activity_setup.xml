@@ -20,6 +20,7 @@
             android:src="@mipmap/ic_launcher" />
 
         <TextView
+            android:id="@+id/title"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="center_horizontal"
@@ -27,6 +28,7 @@
             android:textAppearance="@android:style/TextAppearance.Material.Headline" />
 
         <TextView
+            android:id="@+id/intro"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
@@ -51,6 +53,14 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             android:text="@string/setup_connect" />
+
+        <Button
+            android:id="@+id/cancel"
+            style="@android:style/Widget.Material.Button.Borderless.Colored"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@android:string/cancel"
+            android:visibility="gone" />
 
         <ProgressBar
             android:id="@+id/progress"

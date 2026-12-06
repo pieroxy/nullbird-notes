@@ -18,12 +18,22 @@ import java.net.SocketTimeoutException;
 import java.net.UnknownHostException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import javax.net.ssl.SSLException;
 
-/** Asks for the server's address, checks it's a Notes server, and downloads its web app. */
+/**
+ * Asks for the server's address, checks it's a Notes server, and downloads its web app: the first
+ * server, which the app then shows, or another one ({@link #EXTRA_ADDING}), added to the list, its
+ * result {@code RESULT_OK} if it was, with a Cancel button.
+ */
 public final class SetupActivity extends Activity {
+  static final String EXTRA_ADDING = "adding";
+
   private final ExecutorService executor = Executors.newSingleThreadExecutor();
+  /** Cancelled, or gone: a download under way is deleted once it ends. */
+  private final AtomicBoolean cancelled = new AtomicBoolean();
+  private boolean adding;
   private final Handler main = new Handler(Looper.getMainLooper());
   private EditText address;
   private Button connect;
@@ -40,6 +50,15 @@ public final class SetupActivity extends Activity {
     connect = findViewById(R.id.connect);
     progress = findViewById(R.id.progress);
     status = findViewById(R.id.status);
+    adding = getIntent().getBooleanExtra(EXTRA_ADDING, false);
+    if (adding) {
+      ((TextView) findViewById(R.id.title)).setText(R.string.add_title);
+      ((TextView) findViewById(R.id.intro)).setText(R.string.add_intro);
+      connect.setText(R.string.add_confirm);
+      View cancel = findViewById(R.id.cancel);
+      cancel.setVisibility(View.VISIBLE);
+      cancel.setOnClickListener(v -> finish());
+    }
     connect.setOnClickListener(v -> start());
     address.setOnEditorActionListener((v, actionId, event) -> {
       boolean enter = event != null && event.getKeyCode() == KeyEvent.KEYCODE_ENTER && event.getAction() == KeyEvent.ACTION_DOWN;
@@ -60,17 +79,33 @@ public final class SetupActivity extends Activity {
       return;
     }
     address.setText(server);
+    ServerStore servers = NotesApp.of(this).servers();
+    ServerStore.NewServer added;
+    try {
+      added = servers.begin(server);
+    } catch (ServerStore.DuplicateException e) {
+      show(getString(R.string.setup_duplicate), false);
+      return;
+    }
     show(getString(R.string.setup_connecting), true);
-    NotesApp app = NotesApp.of(this);
+    boolean makeCurrent = !adding;
     executor.execute(() -> {
       String error;
       try {
-        AppManifest manifest = app.store().fetchManifest(server);
+        AppManifest manifest = added.store.fetchManifest(server);
         main.post(() -> show(getString(R.string.setup_downloading), true));
-        WebAppCopy copy = app.store().download(server, manifest);
-        app.install(server, copy);
+        WebAppCopy copy = added.store.download(server, manifest);
+        synchronized (cancelled) {
+          if (cancelled.get()) {
+            servers.discard(added);
+            return;
+          }
+          servers.add(added, copy, makeCurrent);
+        }
         main.post(this::done);
         return;
+      } catch (ServerStore.DuplicateException e) {
+        error = getString(R.string.setup_duplicate);
       } catch (AppManifest.InvalidManifestException | Fetcher.NotFoundException e) {
         error = getString(R.string.setup_not_notes);
       } catch (SSLException e) {
@@ -82,6 +117,7 @@ public final class SetupActivity extends Activity {
       } catch (IOException e) {
         error = getString(R.string.setup_failed, String.valueOf(e.getMessage()));
       }
+      servers.discard(added);
       String message = error;
       main.post(() -> show(message, false));
     });
@@ -89,7 +125,11 @@ public final class SetupActivity extends Activity {
 
   private void done() {
     if (destroyed) return;
-    startActivity(MainActivity.restart(this));
+    if (adding) {
+      setResult(RESULT_OK);
+    } else {
+      startActivity(MainActivity.restart(this));
+    }
     finish();
   }
 
@@ -105,6 +145,10 @@ public final class SetupActivity extends Activity {
   @Override
   protected void onDestroy() {
     destroyed = true;
+    // Added already, or not to be: Cancel, Back, or the screen gone.
+    synchronized (cancelled) {
+      cancelled.set(true);
+    }
     executor.shutdown();
     super.onDestroy();
   }

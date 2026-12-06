@@ -23,8 +23,15 @@ class TestServer implements Fetcher {
   final List<String> fetched = new ArrayList<>();
   String build;
   boolean down;
+  /** Where it answers: ADDRESS unless said otherwise. */
+  final String address;
 
   TestServer(String build) {
+    this(build, ADDRESS);
+  }
+
+  TestServer(String build, String address) {
+    this.address = address;
     setBuild(build);
   }
 
@@ -64,8 +71,8 @@ class TestServer implements Fetcher {
   public InputStream open(String url) throws IOException {
     if (down) throw new java.net.ConnectException("down");
     fetched.add(url);
-    if (!url.startsWith(ADDRESS + "/")) throw new NotFoundException(url);
-    String path = url.substring(ADDRESS.length() + 1);
+    if (!url.startsWith(address + "/")) throw new NotFoundException(url);
+    String path = url.substring(address.length() + 1);
     if (path.equals("app/manifest.json")) return new ByteArrayInputStream(manifest().getBytes(StandardCharsets.UTF_8));
     byte[] content = tampered.containsKey(path) ? tampered.get(path) : files.get(path);
     if (content == null) throw new NotFoundException(url);

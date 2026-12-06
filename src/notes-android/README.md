@@ -18,15 +18,20 @@ committed). The APK is `app/build/outputs/apk/debug/app-debug.apk`.
 
 All in `app/src/main/java/net/pieroxy/notes/android/`:
 
-- `SetupActivity`: asks for the server's address (`ServerAddress`), downloads its web app.
-- `MainActivity`: the webview. It answers the manifest's files from the device (`Routes`), adds the
-  bridge (`Bridge`), and opens anything else in the browser.
-- `WebApp`: the copy in use, and its updates: downloaded in the background, used at the next page
-  load.
-- `WebAppStore`: the copies on the device, each file checked against the manifest (`AppManifest`).
-- `SettingsActivity`: the server, and changing it. Opened from a launcher shortcut.
+- `SetupActivity`: asks for a server's address (`ServerAddress`), downloads its web app: the first
+  server, or another one (with Cancel).
+- `MainActivity`: the webview of the server in use. It answers the manifest's files from the device
+  (`Routes`), adds the bridge (`Bridge`) and answers its calls (`BridgeCall`), and opens anything
+  else in the browser.
+- `ServerStore`: the servers, the one in use, each with its own folder.
+- `WebApp`: a server's copy in use, and its updates: downloaded in the background, used at the next
+  page load.
+- `WebAppStore`: a server's copies on the device, each file checked against the manifest
+  (`AppManifest`).
+- `OriginEraser`: what a removed server leaves in the webview, deleted.
+- `SettingsActivity`: the servers, opened, added, removed. Opened from a launcher shortcut.
 
-Only `MainActivity`, `SetupActivity`, `SettingsActivity` and `NotesApp` use Android: the rest is plain
+Only `MainActivity`, `SetupActivity`, `SettingsActivity`, `OriginEraser` and `NotesApp` use Android: the rest is plain
 Java, tested by the unit tests in `app/src/test`.
 
 ## Testing against a local server

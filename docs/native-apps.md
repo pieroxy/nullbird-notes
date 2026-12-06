@@ -81,8 +81,8 @@ window.NullbirdNative = { platform: "ios", serverUrl: "https://notes.example.com
 - `appVersion` (optional): the app's version, shown next to the web app's.
 - `call(name, args)` (optional): asks the app for something, and returns a Promise of its answer,
   rejected if the app refuses. Each platform defines it over its own channel (iOS: a
-  `WKScriptMessageHandlerWithReply` named `nullbird`; Android: a `@JavascriptInterface`), so the web
-  app sees one bridge. It must not rely on `this`: the web app calls it unbound. Without it, the
+  `WKScriptMessageHandlerWithReply` named `nullbird`; Android: a message channel, see below), so the
+  web app sees one bridge. It must not rely on `this`: the web app calls it unbound. Without it, the
   web app knows one server only.
 
 | Call | Arguments | Answer |
@@ -150,9 +150,10 @@ The app keeps a list of servers, and shows one at a time. The same server (its n
 is never listed twice. Each server has:
 
 - its own copy of the web app, in its own folder, updated on its own;
-- its own webview data (IndexedDB, local storage, the tab's account): the page's origin is the same
-  for every server, so on iOS each server has its own `WKWebsiteDataStore(forIdentifier:)` (iOS 17).
-  The server set up before this existed keeps the default store, where its notes are;
+- its own webview data (IndexedDB, local storage, the tab's account). On iOS the page's origin is the
+  same for every server, so each server has its own `WKWebsiteDataStore(forIdentifier:)` (iOS 17);
+  the server set up before this existed keeps the default store, where its notes are. On Android
+  each server is its own origin already;
 - the accounts its web app last reported, shown in the lists.
 
 Adding a server goes through the setup screen (address, probe, download) without switching to it.
@@ -215,11 +216,21 @@ page's first script, and answers `/nullbird-native.js` itself (the server has no
 allows the server's own scripts, not inline ones, so it has to be a file. This needs no library and
 works with any WebView, where `addDocumentStartJavaScript` (androidx.webkit) needs a recent one.
 
+`call` goes through a message channel (`createWebMessageChannel`): once the page has loaded, the app
+posts it one port with `postWebMessage`, to the server's origin only. The script takes it only from
+the app (a message with no source window), and calls made before wait for it. A
+`@JavascriptInterface` would be offered to every frame, whatever its origin.
+
+Removing a server: `WebStorage.deleteOrigin` deletes IndexedDB but not local storage, so the app
+first loads a page of its own (`/nullbird-erase`, never on the network) on that origin, in a webview
+never shown, which clears local storage. Cookies are set again, expired: CookieManager can't delete
+one site's.
+
 The web app needs Chrome 111 (see `compat.js`), so the app checks the WebView's version first, and asks
 the user to update Android System WebView if it's older.
 
 Settings: the web app has the whole screen, so the settings are a launcher shortcut (long press on the
-app's icon › Settings): the server, the build, and "Change server".
+app's icon › Settings): the servers (open, add, remove) and the build.
 
 The code is in `src/notes-android` (see its README).
 

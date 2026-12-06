@@ -2,14 +2,21 @@ package net.pieroxy.notes.android;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageInfo;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.ViewGroup;
+import android.webkit.CookieManager;
 import android.webkit.RenderProcessGoneDetail;
+import android.webkit.WebMessage;
+import android.webkit.WebMessagePort;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
@@ -30,11 +37,22 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-/** The web app, in a webview at the server's address, with its files from the device. */
+/**
+ * The web app of the server in use, in a webview at the server's address, with its files from the
+ * device, and answering its calls (see Bridge, BridgeCall).
+ */
 public final class MainActivity extends Activity {
   /** The oldest Chrome the web app runs on (see compat.js in the web app): WebView is Chrome. */
   private static final int MIN_WEBVIEW = 111;
+  private static final int ADD_SERVER = 1;
+  private final Handler main = new Handler(Looper.getMainLooper());
   private WebView webView;
+  private WebApp webApp;
+  /** The server shown: the one in use when the page opened. */
+  private String serverId;
+  /** The addServer call waiting for the setup screen's answer. */
+  private WebMessagePort addPort;
+  private long addCall;
   /** Back goes back in the web app while it can, then leaves it (see {@link #updateBack}). */
   private Object backCallback;
   private boolean backRegistered;
@@ -42,12 +60,14 @@ public final class MainActivity extends Activity {
   @Override
   protected void onCreate(Bundle savedInstanceState) {
     super.onCreate(savedInstanceState);
-    WebApp webApp = NotesApp.of(this).webApp();
+    NotesApp app = NotesApp.of(this);
+    webApp = app.webApp();
     if (webApp == null) {
       startActivity(new Intent(this, SetupActivity.class));
       finish();
       return;
     }
+    serverId = app.servers().current().id;
     if (webViewMajorVersion() < MIN_WEBVIEW) {
       TextView message = new TextView(this);
       int padding = Math.round(24 * getResources().getDisplayMetrics().density);
@@ -97,8 +117,132 @@ public final class MainActivity extends Activity {
   @Override
   protected void onResume() {
     super.onResume();
-    WebApp webApp = NotesApp.of(this).webApp();
     if (webView != null && webApp != null) webApp.checkForUpdate();
+  }
+
+  /**
+   * The webview writes its cookies to disk now and then: a login just made would be lost if the app
+   * were killed in the background before.
+   */
+  @Override
+  protected void onPause() {
+    super.onPause();
+    CookieManager.getInstance().flush();
+  }
+
+  /**
+   * Another server became the one in use (switched to, or this one removed, here or in the
+   * settings): the activity starts over with it.
+   */
+  @Override
+  protected void onRestart() {
+    super.onRestart();
+    ServerStore.Server current = NotesApp.of(this).servers().current();
+    if (serverId != null && (current == null || !current.id.equals(serverId))) recreate();
+  }
+
+  // The web app's calls (see Bridge)
+
+  /**
+   * Gives the page its end of a message channel, to the server's origin only: a page on another
+   * origin, or a frame, never gets it.
+   */
+  private void openChannel(WebView view) {
+    WebMessagePort[] channel = view.createWebMessageChannel();
+    channel[0].setWebMessageCallback(new WebMessagePort.WebMessageCallback() {
+      @Override
+      public void onMessage(WebMessagePort port, WebMessage message) {
+        receive(port, message.getData());
+      }
+    }, main);
+    view.postWebMessage(new WebMessage(Bridge.CHANNEL, new WebMessagePort[]{channel[1]}), Uri.parse(webApp.server));
+  }
+
+  private void receive(WebMessagePort port, String message) {
+    BridgeCall call;
+    try {
+      call = BridgeCall.parse(message);
+    } catch (BridgeCall.InvalidCallException e) {
+      if (e.id >= 0) port.postMessage(new WebMessage(Bridge.refusal(e.id, e.getMessage())));
+      return;
+    }
+    NotesApp app = NotesApp.of(this);
+    ServerStore servers = app.servers();
+    switch (call.kind) {
+      case SERVERS:
+        answer(port, call, Bridge.serverList(servers.servers(), serverId));
+        break;
+      case ADD_SERVER:
+        if (addPort != null) answer(addPort, addCall, false);
+        addPort = port;
+        addCall = call.id;
+        //noinspection deprecation
+        startActivityForResult(new Intent(this, SetupActivity.class).putExtra(SetupActivity.EXTRA_ADDING, true), ADD_SERVER);
+        break;
+      case SWITCH_SERVER: {
+        ServerStore.Server target = servers.serverAt(call.url);
+        if (target == null) {
+          port.postMessage(new WebMessage(Bridge.refusal(call.id, "No such server.")));
+          break;
+        }
+        answer(port, call, true);
+        // Answered first: this page goes away.
+        if (!target.id.equals(serverId) && servers.setCurrent(target.id)) main.post(this::recreate);
+        break;
+      }
+      case REMOVE_SERVER: {
+        ServerStore.Server target = servers.serverAt(call.url);
+        if (target == null) {
+          port.postMessage(new WebMessage(Bridge.refusal(call.id, "No such server.")));
+          break;
+        }
+        confirmRemoval(this, target, removed -> {
+          answer(port, call, removed);
+          if (removed && target.id.equals(serverId)) main.post(this::recreate);
+        });
+        break;
+      }
+      case REPORT_ACCOUNTS:
+        servers.setAccounts(serverId, call.accounts);
+        answer(port, call, null);
+        break;
+    }
+  }
+
+  private static void answer(WebMessagePort port, BridgeCall call, Object value) {
+    answer(port, call.id, value);
+  }
+
+  private static void answer(WebMessagePort port, long id, Object value) {
+    try {
+      port.postMessage(new WebMessage(Bridge.answer(id, value)));
+    } catch (IllegalStateException ignored) {
+      // The page is gone, and its port closed.
+    }
+  }
+
+  @Override
+  @SuppressWarnings("deprecation")
+  protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+    super.onActivityResult(requestCode, resultCode, data);
+    if (requestCode != ADD_SERVER || addPort == null) return;
+    answer(addPort, addCall, resultCode == RESULT_OK);
+    addPort = null;
+  }
+
+  interface Removal {
+    void done(boolean removed);
+  }
+
+  /** Asks the user, then removes the server (see NotesApp.remove). Here and in the settings. */
+  static void confirmRemoval(Activity activity, ServerStore.Server server, Removal done) {
+    new AlertDialog.Builder(activity)
+        .setTitle(activity.getString(R.string.remove_title, server.name()))
+        .setMessage(R.string.remove_message)
+        .setNegativeButton(android.R.string.cancel, (dialog, which) -> done.done(false))
+        .setOnCancelListener(dialog -> done.done(false))
+        .setPositiveButton(R.string.remove_confirm, (dialog, which) -> done.done(NotesApp.of(activity).remove(server.id) != null))
+        .show();
   }
 
   /** Before Android 13, and without predictive back: see {@link #updateBack} for the rest. */
@@ -184,6 +328,11 @@ public final class MainActivity extends Activity {
         // Nothing to open it with.
       }
       return true;
+    }
+
+    @Override
+    public void onPageFinished(WebView view, String url) {
+      if (view == webView && webApp.routes.isAppPage(url)) openChannel(view);
     }
 
     @Override

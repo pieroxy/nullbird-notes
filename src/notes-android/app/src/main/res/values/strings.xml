@@ -13,15 +13,23 @@
     <string name="setup_not_notes">This doesn\'t look like a Nullbird Notes server, or it\'s too old for the app.</string>
     <string name="setup_corrupt">The download was damaged. Try again.</string>
     <string name="setup_failed">Something went wrong: %1$s</string>
+    <string name="setup_duplicate">This server is in the app already.</string>
+    <string name="add_title">Add a server</string>
+    <string name="add_intro">Enter the address of another Notes server. Each one keeps its own notes on this device.</string>
+    <string name="add_confirm">Add</string>
 
     <string name="settings_title">Settings</string>
-    <string name="settings_server">Server</string>
+    <string name="settings_servers">Servers</string>
+    <string name="settings_help">Each server keeps its own notes on this device. Tap one to open it.</string>
     <string name="settings_build">Version %1$s</string>
     <string name="settings_open">Open my notes</string>
-    <string name="settings_change">Change server</string>
-    <string name="settings_change_title">Change server?</string>
-    <string name="settings_change_message">Your notes on this device will be removed, and you\'ll be logged out. Changes not yet synced with the server will be lost.</string>
-    <string name="settings_change_confirm">Change server</string>
+    <string name="settings_add">Add a server</string>
+    <string name="settings_in_use">In use</string>
+    <string name="settings_not_logged_in">Not logged in</string>
+    <string name="settings_remove">Remove</string>
+    <string name="remove_title">Remove %1$s?</string>
+    <string name="remove_message">Its notes will be removed from this device, and you\'ll be logged out of it. Changes not yet synced with the server will be lost.</string>
+    <string name="remove_confirm">Remove</string>
 
     <string name="webview_too_old">Notes needs Android System WebView %1$d or later. Update it from the Play Store, then open Notes again.</string>
 </resources>
