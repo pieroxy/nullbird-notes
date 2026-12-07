@@ -268,20 +268,18 @@ button {
   padding: 0 var(--safe-right) 0 var(--safe-left);
   background: linear-gradient(to right, var(--bg-pane) 50%, var(--bg) 50%);
 
+  // Each pane's own.
   .topbar {
     display: flex;
+    flex: none;
+    align-items: center;
+    gap: 4px;
     min-height: calc(var(--bar-height) + var(--safe-top));
+    padding: var(--safe-top) 8px 0;
     border-bottom: 1px solid var(--border);
     background: var(--bg);
 
-    .tagside, .listside, .noteside {
-      display: flex;
-      align-items: center;
-      gap: 4px;
-      padding: var(--safe-top) 8px 0;
-    }
-
-    .tagside {
+    &.tagside {
       border-right: 1px solid var(--border);
       background: var(--bg-pane);
     }
@@ -292,13 +290,13 @@ button {
       padding: 5px 8px;
     }
 
-    .listside {
+    &.listside {
       padding-left: 12px;
       border-right: 1px solid var(--border);
       background: var(--bg-pane);
     }
 
-    .noteside {
+    &.noteside {
       justify-content: flex-end;
       padding-left: 16px;
     }
@@ -307,7 +305,7 @@ button {
       flex: 1;
     }
 
-    .back, .tagsbutton, .done, .listopen {
+    .tagsbutton, .done, .listopen, .narrowonly {
       display: none;
     }
 
@@ -322,21 +320,36 @@ button {
     min-height: 0;
   }
 
-  // Each topbar side and its pane get the same width. A window too narrow for the widths set
-  // shrinks the tags first (their shrink factor dwarfs the list's), then the list.
-  .topbar .tagside, .tagpanel {
+  .pane {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+
+    > .tagpanel, > .notelist, > .editor {
+      flex: 1;
+      min-height: 0;
+    }
+  }
+
+  // A window too narrow for the widths set shrinks the tags first (their shrink factor dwarfs the
+  // list's), then the list.
+  .tagpane {
     flex: 0 1000 var(--tags-width, 200px);
     min-width: 140px;
   }
 
-  .topbar .listside, .notelist {
+  .listpane {
     flex: 0 1 var(--list-width, 300px);
     min-width: 220px;
   }
 
-  .topbar .noteside, .editor {
+  .notepane {
     flex: 1 1 0;
     min-width: 320px;
+  }
+
+  .scrim {
+    display: none;
   }
 
   .resizer {
@@ -1216,7 +1229,7 @@ body.resizing {
 @media (min-width: 701px) {
   .notespage {
     &.notags {
-      .tagside, .tagpanel, .tagsresizer {
+      .tagpane, .tagsresizer {
         display: none;
       }
 
@@ -1226,7 +1239,7 @@ body.resizing {
     }
 
     &.nolist {
-      .listside, .notelist, .listresizer {
+      .listpane, .listresizer {
         display: none;
       }
 
@@ -1234,7 +1247,7 @@ body.resizing {
         display: inline-flex;
       }
 
-      .noteside {
+      .topbar.noteside {
         justify-content: flex-start;
         padding-left: 8px;
       }
@@ -2466,50 +2479,108 @@ button.link {
 
 @media (max-width: 700px) {
   .notespage {
-    // One row: back, status, then the buttons. Its sides are only contents here: the bar is padded.
-    .topbar {
-      align-items: center;
-      gap: 4px;
-      padding: var(--safe-top) 8px 0;
+    // Layers (see NotesPage's drawer): the note, the list over it, the tags over the list. A drawer
+    // over another pane leaves a strip of it on the right, dimmed by the scrim. Off screen, a pane
+    // is hidden once it has slid away: out of reach of the keyboard's focus.
+    --peek: 56px;
+    --slide: 250ms ease;
 
-      .listside, .noteside {
-        display: contents;
+    .panes {
+      position: relative;
+      overflow: hidden;
+    }
+
+    .pane {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 0;
+      width: 100%;
+      min-width: 0;
+      visibility: hidden;
+      transition: transform var(--slide), width var(--slide), visibility 0s linear 250ms;
+    }
+
+    .notepane {
+      z-index: 1;
+      visibility: visible;
+    }
+
+    // Past the left edge by their shadow too.
+    .listpane, .tagpane {
+      transform: translateX(calc(-100% - 24px));
+      box-shadow: 0 0 16px rgb(0 0 0 / 35%);
+    }
+
+    .listpane {
+      z-index: 3;
+    }
+
+    .tagpane {
+      z-index: 5;
+      width: calc(100% - var(--peek));
+    }
+
+    &.onlist .listpane, &.ontags .listpane, &.ontags .tagpane {
+      visibility: visible;
+      transform: none;
+      transition: transform var(--slide), width var(--slide), visibility 0s;
+    }
+
+    // The list's width over a note, also while it's away: it doesn't change as it slides.
+    &.onnote .listpane, &.overnote .listpane {
+      width: calc(100% - var(--peek));
+    }
+
+    .scrim {
+      display: block;
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+      background: rgb(0 0 0 / 30%);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity var(--slide);
+    }
+
+    &.overnote .scrim, &.ontags .scrim {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    &.ontags .scrim {
+      z-index: 4;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .pane, .scrim {
+        transition: none;
+      }
+    }
+
+    .topbar {
+      &.tagside, &.listside, &.noteside {
+        padding: var(--safe-top) 8px 0;
+        border-right: none;
+        background: var(--bg);
       }
 
-      .listside > .spacer {
+      .tagsclose, .listclose, .notesearch {
         display: none;
       }
 
-      .back, .tagsbutton {
-        order: 1;
-      }
-
-      .tagsbutton {
+      .tagsbutton, .listopen {
         display: inline-flex;
       }
 
-      .tagside, .tagsclose, .listclose, .notesearch {
-        display: none;
+      .narrowonly {
+        display: contents;
       }
 
-      .noteside > .spacer {
-        order: 2;
-      }
-
-      .syncindicator {
-        order: 2;
-      }
-
-      .new {
-        order: 3;
-      }
-
-      .viewtoggle, .formattoggle, .emojipicker {
-        order: 4;
-      }
-
-      .noteside > .dropdown {
-        order: 5;
+      .done {
+        display: inline-flex;
+        color: var(--accent);
+        font-weight: 500;
       }
     }
 
@@ -2520,17 +2591,11 @@ button.link {
       }
     }
 
-    .tagpanel, .notelist, .editor, .topbar .noteside {
-      flex: 1;
-      min-width: 0;
-    }
-
     .resizer {
       display: none;
     }
 
     .tagpanel {
-      display: none;
       border-right: none;
     }
 
@@ -2539,60 +2604,6 @@ button.link {
 
       .filterstrip, .searchrow {
         display: flex;
-      }
-    }
-
-    // The tags over the list, with their own top bar.
-    &.tagging {
-      .topbar {
-        .listside, .noteside {
-          display: none;
-        }
-
-        .tagside {
-          display: flex;
-          flex: 1;
-          width: auto;
-          padding: 0;
-          border: none;
-          background: none;
-        }
-
-        .done {
-          display: inline-flex;
-          color: var(--accent);
-          font-weight: 500;
-        }
-      }
-
-      .tagpanel {
-        display: flex;
-      }
-
-      .notelist {
-        display: none;
-      }
-    }
-
-    .editor {
-      display: none;
-    }
-
-    &.editing {
-      .notelist {
-        display: none;
-      }
-
-      .editor {
-        display: flex;
-      }
-
-      .topbar .back {
-        display: inline-flex;
-      }
-
-      .topbar .tagsbutton {
-        display: none;
       }
     }
   }

@@ -42,14 +42,29 @@ const TAGS_SHORTCUT = "Ctrl+Shift+[";
 const LIST_SHORTCUT = "Ctrl+Shift+]";
 const VIEW_SHORTCUT = "Ctrl+Shift+E";
 
+/** What's under each pane's bar; each keyed, as the bars are. */
+interface PaneContents {
+  tags: m.Children;
+  list: m.Children;
+  note: m.Children;
+}
+
 /**
  * The tags, the note list filtered on them and the search, then the selected note. On wide screens,
- * the tags and the list can be closed and resized. On narrow ones, one at a time: the list or the
- * note, or the tags over the list.
+ * the tags and the list can be closed and resized. On narrow ones, one at a time: the note, or the
+ * list over it, or the tags over the list (see drawer).
  * Opens the user's notes (see NotesSession) if they aren't yet.
  */
-export class NotesPage extends AbstractPage {
+export interface NotesPageAttrs {
+  /** From the route: /note/:id. Absent at /. */
+  id?: string;
+}
+
+export class NotesPage extends AbstractPage<NotesPageAttrs> {
+  /** The route's note, but set at once: the route follows a little later (see select). */
   private selectedId?: string;
+  /** The route's note as last seen, to tell its changes (Back, Forward) from select's. */
+  private routeId?: string;
   private filter: TagFilter = NO_FILTER;
   private tagSearch = "";
   /** Not kept across reloads, unlike the tag filter: a search is a quick lookup. */
@@ -63,8 +78,8 @@ export class NotesPage extends AbstractPage {
   private jump = 0;
   /** Its match count, for stepping from outside its render. */
   private matchCount = 0;
-  /** Narrow screens: the tags shown instead of the list. */
-  private showTags = false;
+  /** Narrow screens: the pane shown over the open note, or over the list for the tags. */
+  private drawer?: "list" | "tags";
   private layout: PaneLayout = loadLayout();
   /** The open note's publish panel shown. */
   private publishing = false;
@@ -108,7 +123,8 @@ export class NotesPage extends AbstractPage {
     m.redraw();
   };
 
-  oninit() {
+  oninit({ attrs }: m.Vnode<NotesPageAttrs>) {
+    this.followRoute(attrs.id);
     document.addEventListener("keydown", this.onKeyDown);
     const username = Auth.getUsername();
     if (username) {
@@ -117,6 +133,17 @@ export class NotesPage extends AbstractPage {
       void session.open(username);
       refreshFontsOnce();
     }
+  }
+
+  onbeforeupdate({ attrs }: m.Vnode<NotesPageAttrs>) {
+    this.followRoute(attrs.id);
+  }
+
+  /** The route changed by Back or Forward, or was loaded: its note opened. */
+  private followRoute(id: string | undefined) {
+    if (id === this.routeId) return;
+    this.routeId = id;
+    if (id !== this.selectedId) this.open(id);
   }
 
   /** The notes stay open, for the other pages. */
@@ -140,87 +167,27 @@ export class NotesPage extends AbstractPage {
   render(): m.Children {
     const engine = session.phase === "active" ? this.engine : undefined;
     const selected = engine && this.selectedId ? engine.get(this.selectedId) : undefined;
-    const tagging = this.showTags && !this.selectedId;
-    const filtering = isActive(this.filter);
     const layout = this.layout;
-    const classes = (this.selectedId ? ".editing" : "") + (tagging ? ".tagging" : "") + (tagsShown(layout) ? "" : ".notags") + (layout.list ? "" : ".nolist");
+    // Narrow screens: the one pane shown.
+    const shown = this.drawer ?? (this.selectedId ? "note" : "list");
+    const classes = ".on" + shown + (shown === "list" && this.selectedId ? ".overnote" : "")
+      + (tagsShown(layout) ? "" : ".notags") + (layout.list ? "" : ".nolist");
     // Set through the CSSOM, which the CSP allows, unlike style attributes.
     const widths = { "--tags-width": layout.tagsWidth + "px", "--list-width": layout.listWidth + "px" };
-    // Every button is always rendered; which ones show depends on the screen width and the classes above (see style.scss).
+    const body = this.body();
+    // Each pane has its own bar. Every button is always rendered; which ones show depends on the
+    // screen width and the classes above (see style.scss).
     return m("main.notespage" + classes, { style: widths }, [
-      // Its sides line up with the panes. The status is on the widest one: it must never be cut.
-      m("header.topbar", [
-        m(".tagside", [
-          iconButton("panel-left-close", "Hide the tags (" + TAGS_SHORTCUT + ")", () => this.setLayout(toggleTags(layout)), "tagsclose"),
-          engine ? tagSearch({
-            search: this.tagSearch,
-            onSearch: (search) => (this.tagSearch = search),
-            onPick: () => {
-              const first = visibleTags(this.tagCounts(engine), this.filter, this.tagSearch)[0];
-              if (first) this.setFilter(toggle(this.filter, first.tag));
-            },
-          }) : m("span.spacer"),
-          m("button.plain.done", { type: "button", onclick: () => (this.showTags = false) }, "Done"),
-        ]),
-        m(".listside", [
-          this.selectedId ? iconButton("chevron-left", "Back to the notes", () => this.select(undefined), "back") : null,
-          engine ? iconButton("panel-left-open", (filtering ? "Tags, filtering" : "Tags") + " (" + TAGS_SHORTCUT + ")", () => {
-            if (matchMedia(NARROW).matches) this.showTags = true;
-            else this.setLayout(toggleTags(layout));
-          }, "tagsbutton" + (filtering ? ".active" : "")) : null,
-          iconButton("panel-left-close", "Hide the notes list (" + LIST_SHORTCUT + ")", () => this.setLayout(toggleList(layout)), "listclose"),
-          engine ? noteSearch(this.searchAttrs()) : m("span.spacer"),
-          engine ? iconButton("plus", "New note", () => this.newNote(engine), "new") : null,
-        ]),
-        m(".noteside", [
-          iconButton("panel-left-open", "Show the notes list (" + LIST_SHORTCUT + ")", () => this.setLayout(toggleList(layout)), "listopen"),
-          this.engine ? m(SyncStatusIndicator, { status: this.engine.status(), onRetry: () => this.engine?.retryNow() }) : phaseStatus(session.phase),
-          engine && selected && !selected.deleted && !(this.viewing.has(selected.id) && this.canView(selected))
-            && emojiHelperShown(loadChoice(EMOJI_HELPER), matchMedia(TOUCH).matches)
-            ? m(EmojiPicker, {
-              onPick: (emoji: string, done: boolean) => this.insert(emoji, done),
-              onClose: () => this.insert("", true),
-            })
-            : null,
-          // Markdown notes being edited only: the stripe's buttons all write Markdown.
-          engine && selected && !selected.deleted && this.canView(selected) && !this.viewing.has(selected.id)
-            ? m("button.icon.formattoggle" + (this.formatting ? ".active" : ""), {
-              type: "button", title: "Formatting", "aria-label": "Formatting", "aria-pressed": String(this.formatting),
-              onclick: () => this.setFormatting(!this.formatting),
-            }, icon("type"))
-            : null,
-          // Next to the star, so that it stays in place when the formatting button comes and goes.
-          engine && selected && !selected.deleted && this.canView(selected)
-            ? (this.viewing.has(selected.id)
-              ? iconButton("pencil", "Edit (" + VIEW_SHORTCUT + "), or Alt-click the text (⌥-click on a Mac)", () => this.setViewing(selected.id, false), "viewtoggle")
-              : iconButton("eye", "View (" + VIEW_SHORTCUT + ")", () => this.setViewing(selected.id, true), "viewtoggle"))
-            : null,
-          engine ? this.starMenu(engine, selected && !selected.deleted ? selected : undefined) : null,
-          m(Dropdown, { label: "Menu", triggerClass: "icon", align: "right", trigger: icon("ellipsis") }, [
-            engine && selected && !selected.deleted ? [
-              m(".menusection", "This note"),
-              this.flagItem(engine, selected, "hash", "Markdown", MARKDOWN),
-              this.flagItem(engine, selected, "code", "Fixed-width font", MONOSPACE),
-              this.flagItem(engine, selected, "wrap-text", "Wrap long lines", NOWRAP),
-              m(".menuseparator"),
-              menuItem("globe", publishedToken(selected) ? "Published link…" : "Publish…", () => (this.publishing = true)),
-              // Offline, said why on a click rather than just disabled.
-              engine.status().state === "offline"
-                ? menuItem("history", "History…", () => this.showToast("The history is kept on the server: it can be seen once back online."), ".unavailable")
-                : menuItem("history", "History…", () => (this.history = true)),
-              menuItem("trash-2", "Delete note…", () => {
-                if (!confirm("Delete this note?")) return;
-                engine.delete(selected.id);
-                this.selectedId = undefined;
-              }, ".danger"),
-              m(".menuseparator"),
-            ] : null,
-            menuItem("user-round-cog", "Settings", () => Routing.goToScreen(Endpoints.ACCOUNT)),
-            Auth.isAdmin() ? menuItem("monitor-cog", "Administration", () => Routing.goToScreen(Endpoints.ADMIN)) : null,
-          ]),
-        ]),
+      // Keyed throughout: mithril refuses siblings some of which have keys and some not.
+      m(".panes", [
+        m(".pane.tagpane", { key: "tags" }, [this.tagBar(engine), body.tags]),
+        this.resizer("tags"),
+        m(".pane.listpane", { key: "list" }, [this.listBar(engine), body.list]),
+        this.resizer("list"),
+        m(".pane.notepane", { key: "note" }, [this.noteBar(engine, selected), body.note]),
+        // Narrow screens: dims what's under a drawer, and closes it on a tap.
+        m(".scrim", { key: "scrim", "aria-hidden": "true", onclick: () => this.closeDrawer() }),
       ]),
-      this.body(),
       engine && this.tagSettings ? this.tagSettingsDialog(engine, this.tagSettings) : null,
       engine && selected && !selected.deleted && this.history ? this.historyView(engine, selected) : null,
       this.toast ? m(".toast", { role: "status" }, [
@@ -228,6 +195,112 @@ export class NotesPage extends AbstractPage {
         this.toast.undo ? m("button.plain", { type: "button", onclick: () => { this.toast?.undo?.(); this.hideToast(); } }, "Undo") : null,
         iconButton("x", "Dismiss", () => this.hideToast()),
       ]) : null,
+    ]);
+  }
+
+  private tagBar(engine: SyncEngine | undefined): m.Children {
+    return m("header.topbar.tagside", { key: "bar" }, [
+      iconButton("panel-left-close", "Hide the tags (" + TAGS_SHORTCUT + ")", () => this.setLayout(toggleTags(this.layout)), "tagsclose"),
+      engine ? tagSearch({
+        search: this.tagSearch,
+        onSearch: (search) => (this.tagSearch = search),
+        onPick: () => {
+          const first = visibleTags(this.tagCounts(engine), this.filter, this.tagSearch)[0];
+          if (first) this.setFilter(toggle(this.filter, first.tag));
+        },
+      }) : m("span.spacer"),
+      m("button.plain.done", { type: "button", onclick: () => this.closeDrawer() }, "Done"),
+    ]);
+  }
+
+  /** On narrow screens, the status and menus too: the list may be all there is to see. */
+  private listBar(engine: SyncEngine | undefined): m.Children {
+    const filtering = isActive(this.filter);
+    return m("header.topbar.listside", { key: "bar" }, [
+      engine ? iconButton("panel-left-open", (filtering ? "Tags, filtering" : "Tags") + " (" + TAGS_SHORTCUT + ")", () => {
+        if (matchMedia(NARROW).matches) this.openDrawer("tags");
+        else this.setLayout(toggleTags(this.layout));
+      }, "tagsbutton" + (filtering ? ".active" : "")) : null,
+      iconButton("panel-left-close", "Hide the notes list (" + LIST_SHORTCUT + ")", () => this.setLayout(toggleList(this.layout)), "listclose"),
+      engine ? noteSearch(this.searchAttrs()) : m("span.spacer"),
+      m(".narrowonly", this.syncStatus()),
+      engine ? iconButton("plus", "New note", () => this.newNote(engine), "new") : null,
+      m(".narrowonly", engine ? [this.starMenu(engine, undefined), this.mainMenu(engine, undefined)] : null),
+    ]);
+  }
+
+  /** The status is on the widest pane: it must never be cut. */
+  private noteBar(engine: SyncEngine | undefined, selected: LocalNote | undefined): m.Children {
+    const open = engine && selected && !selected.deleted ? selected : undefined;
+    return m("header.topbar.noteside", { key: "bar" }, [
+      iconButton("panel-left-open", "Show the notes list (" + LIST_SHORTCUT + ")", () => {
+        if (matchMedia(NARROW).matches) this.openDrawer("list");
+        else this.setLayout(toggleList(this.layout));
+      }, "listopen"),
+      this.syncStatus(),
+      m(".narrowonly", engine ? iconButton("plus", "New note", () => this.newNote(engine), "new") : null),
+      open && !(this.viewing.has(open.id) && this.canView(open)) && emojiHelperShown(loadChoice(EMOJI_HELPER), matchMedia(TOUCH).matches)
+        ? m(EmojiPicker, {
+          onPick: (emoji: string, done: boolean) => this.insert(emoji, done),
+          onClose: () => this.insert("", true),
+        })
+        : null,
+      // Markdown notes being edited only: the stripe's buttons all write Markdown.
+      open && this.canView(open) && !this.viewing.has(open.id)
+        ? m("button.icon.formattoggle" + (this.formatting ? ".active" : ""), {
+          type: "button", title: "Formatting", "aria-label": "Formatting", "aria-pressed": String(this.formatting),
+          onclick: () => this.setFormatting(!this.formatting),
+        }, icon("type"))
+        : null,
+      // Next to the star, so that it stays in place when the formatting button comes and goes.
+      open && this.canView(open)
+        ? (this.viewing.has(open.id)
+          ? iconButton("pencil", "Edit (" + VIEW_SHORTCUT + "), or Alt-click the text (⌥-click on a Mac)", () => this.setViewing(open.id, false), "viewtoggle")
+          : iconButton("eye", "View (" + VIEW_SHORTCUT + ")", () => this.setViewing(open.id, true), "viewtoggle"))
+        : null,
+      engine ? this.starMenu(engine, open) : null,
+      this.mainMenu(engine, open),
+    ]);
+  }
+
+  /** Puts the on-screen keyboard away: what it was typing in slides under the drawer. */
+  private openDrawer(drawer: "list" | "tags") {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    this.drawer = drawer;
+  }
+
+  /** The tags close onto the list, the list onto the note. */
+  private closeDrawer() {
+    this.drawer = this.drawer === "tags" && this.selectedId ? "list" : undefined;
+  }
+
+  private syncStatus(): m.Children {
+    return this.engine ? m(SyncStatusIndicator, { status: this.engine.status(), onRetry: () => this.engine?.retryNow() }) : phaseStatus(session.phase);
+  }
+
+  /** With the open note's items first, if given. */
+  private mainMenu(engine: SyncEngine | undefined, open: LocalNote | undefined): m.Children {
+    return m(Dropdown, { label: "Menu", triggerClass: "icon", align: "right", trigger: icon("ellipsis") }, [
+      engine && open ? [
+        m(".menusection", "This note"),
+        this.flagItem(engine, open, "hash", "Markdown", MARKDOWN),
+        this.flagItem(engine, open, "code", "Fixed-width font", MONOSPACE),
+        this.flagItem(engine, open, "wrap-text", "Wrap long lines", NOWRAP),
+        m(".menuseparator"),
+        menuItem("globe", publishedToken(open) ? "Published link…" : "Publish…", () => (this.publishing = true)),
+        // Offline, said why on a click rather than just disabled.
+        engine.status().state === "offline"
+          ? menuItem("history", "History…", () => this.showToast("The history is kept on the server: it can be seen once back online."), ".unavailable")
+          : menuItem("history", "History…", () => (this.history = true)),
+        menuItem("trash-2", "Delete note…", () => {
+          if (!confirm("Delete this note?")) return;
+          engine.delete(open.id);
+          this.select(undefined, true);
+        }, ".danger"),
+        m(".menuseparator"),
+      ] : null,
+      menuItem("user-round-cog", "Settings", () => Routing.goToScreen(Endpoints.ACCOUNT)),
+      Auth.isAdmin() ? menuItem("monitor-cog", "Administration", () => Routing.goToScreen(Endpoints.ADMIN)) : null,
     ]);
   }
 
@@ -325,7 +398,7 @@ export class NotesPage extends AbstractPage {
       + " forever? Their history goes too: they can't be brought back.")) return;
     try {
       const gone = await engine.purge(ids);
-      if (this.selectedId && !engine.get(this.selectedId)) this.selectedId = undefined;
+      if (this.selectedId && !engine.get(this.selectedId)) this.select(undefined, true);
       const left = ids.length - gone;
       this.showToast("Deleted " + (gone === 1 ? "1 note" : gone + " notes") + " forever."
         + (left > 0 ? " " + left + " not yet: their delete isn't on the server yet." : ""));
@@ -359,7 +432,7 @@ export class NotesPage extends AbstractPage {
     this.following = { engine, stop };
   }
 
-  private body(): m.Children {
+  private body(): PaneContents {
     switch (session.phase) {
       case "idle":
       case "opening":
@@ -376,23 +449,20 @@ export class NotesPage extends AbstractPage {
     }
   }
 
-  /**
-   * The panes, empty, lined up with the top bar as the real ones are; {@code message} in the list,
-   * or in the note's pane while the list is closed.
-   */
-  private emptyPanes(message: m.Children): m.Children {
-    return m(".panes", [
-      m("aside.tagpanel"),
-      m(".notelist", m(".pagemessage", message)),
-      m("section.editor", this.layout.list ? null : m(".pagemessage", message)),
-    ]);
+  /** The panes, empty; {@code message} in the list, or in the note's pane while the list is closed. */
+  private emptyPanes(message: m.Children): PaneContents {
+    return {
+      tags: m("aside.tagpanel", { key: "empty" }),
+      list: m(".notelist", { key: "empty" }, m(".pagemessage", message)),
+      note: m("section.editor", { key: "empty" }, this.layout.list ? null : m(".pagemessage", message)),
+    };
   }
 
-  private panes(engine: SyncEngine): m.Children {
+  private panes(engine: SyncEngine): PaneContents {
     this.followTagEvents(engine);
     const selected = this.selectedId ? engine.get(this.selectedId) : undefined;
-    // A deleted note is shown in the trash only.
-    if (this.selectedId && (!selected || (selected.deleted && !this.filter.trash))) this.selectedId = undefined;
+    // A deleted note is shown in the trash only. One gone, as Back or a link may lead to, is replaced in the history.
+    if (this.selectedId && (!selected || (selected.deleted && !this.filter.trash))) this.select(undefined, true);
     const notes = engine.list();
     const trashed = engine.trashed();
     const tags = new Map([...notes, ...trashed].map((note) => [note.id, tagsOf(note)]));
@@ -410,9 +480,8 @@ export class NotesPage extends AbstractPage {
     const found = (note: LocalNote) => searchMatches(terms, folded(note), tags.get(note.id)!.map(fold));
     if (terms.length > 0) this.searchIndex.retain(new Set(notes.map((note) => note.id)));
     const find = selected && terms.length > 0 ? this.findAttrs(findMatches(folded(selected), terms), found(selected)) : undefined;
-    // Keyed throughout: mithril refuses siblings some of which have keys and some not.
-    return m(".panes", [
-      m(TagPanel, {
+    return {
+      tags: m(TagPanel, {
         key: "tags",
         filter: this.filter,
         counts: this.tagCounts(engine),
@@ -432,8 +501,7 @@ export class NotesPage extends AbstractPage {
           if (at >= 0 && to >= 0 && to < siblings.length) this.moveTag(engine, tag, to);
         },
       }),
-      this.resizer("tags"),
-      m(NoteList, {
+      list: m(NoteList, {
         key: "list",
         notes: this.filter.trash ? trashed.filter((note) => terms.length === 0 || found(note))
           : this.sorted(notes.filter((note) => matches(this.filter, tags.get(note.id)!, merged(note), this.searchHidden && terms.length > 0 ? undefined : hidden)
@@ -454,8 +522,7 @@ export class NotesPage extends AbstractPage {
         tagOptions,
         stripesOf: (note: LocalNote) => noteStripes(tags.get(note.id)!, tagOptions, rank),
       }),
-      this.resizer("list"),
-      selected?.deleted
+      note: selected?.deleted
         ? m(TrashedNote, {
           key: "trashed " + selected.id,
           note: selected,
@@ -468,7 +535,7 @@ export class NotesPage extends AbstractPage {
           onPurge: async () => {
             const gone = await engine.purge([selected.id]);
             if (gone === 0) throw new Error("Not deleted on the server yet: try again once it's synced.");
-            this.selectedId = undefined;
+            this.select(undefined, true);
             this.showToast("Deleted forever.");
           },
         })
@@ -491,10 +558,10 @@ export class NotesPage extends AbstractPage {
           insertCommand: this.insertCommand,
         })
         : m("section.editor.none", { key: "none" }, m(".empty", "Select a note or create one.")),
-    ]);
+    };
   }
 
-  /** A zero-width flex item on the right border of its pane: the topbar, without it, stays aligned. */
+  /** A zero-width flex item on the right border of its pane. */
   private resizer(pane: SidePane): m.Children {
     return m(".resizer." + pane + "resizer", {
       key: pane + "resizer",
@@ -671,7 +738,7 @@ export class NotesPage extends AbstractPage {
   private onSearchKey(e: KeyboardEvent): boolean {
     const mod = (e.ctrlKey || e.metaKey) && !e.altKey;
     if (mod && !e.shiftKey && e.key.toLowerCase() === "k") {
-      if (matchMedia(NARROW).matches) this.select(undefined);
+      if (matchMedia(NARROW).matches) this.drawer = "list";
       else if (!this.layout.list) this.setLayout(toggleList(this.layout));
       // Once shown: the redraw comes first.
       requestAnimationFrame(() => {
@@ -691,7 +758,6 @@ export class NotesPage extends AbstractPage {
   /** It gets the tags filtered on: otherwise it wouldn't be in the list it was created from. A search would hide it too: cleared. */
   private newNote(engine: SyncEngine) {
     if (this.filter.trash) this.setFilter(NO_FILTER);
-    this.showTags = false;
     this.clearSearch();
     this.select(engine.create(this.filter.tags));
   }
@@ -703,7 +769,15 @@ export class NotesPage extends AbstractPage {
   }
 
   /** Opened from a search, a note shows its first match. */
-  private select(id: string | undefined) {
+  /** Opens it, then sets the route to it: a new entry in the history, unless {@code replace}. */
+  private select(id: string | undefined, replace = false) {
+    this.open(id);
+    Routing.goToNote(id, replace);
+  }
+
+  /** Narrow screens: closes the drawers, to show the note. */
+  private open(id: string | undefined) {
+    if (id) this.drawer = undefined;
     if (this.selectedId && this.selectedId !== id) this.engine?.discardIfEmpty(this.selectedId);
     if (id !== this.selectedId) {
       this.matchIndex = id && this.search.trim() ? 0 : -1;

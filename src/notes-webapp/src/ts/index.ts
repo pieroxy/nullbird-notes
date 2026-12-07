@@ -11,14 +11,19 @@ import { initAppearance } from "./utils/Appearance";
 import { initFonts } from "./utils/Fonts";
 import { Platform } from "./utils/Platform";
 
+// One resolver per page, shared by its routes: see AuthenticatedPageResolver.
+const notes = new AuthenticatedPageResolver(NotesPage);
+const account = new AuthenticatedPageResolver(AccountPage);
+const admin = new AuthenticatedPageResolver(AdminPage, { adminOnly: true });
 const routes: m.RouteDefs = {
   [Endpoints.LOGIN]: LoginPage,
-  [Endpoints.HOME]: new AuthenticatedPageResolver(NotesPage),
-  [Endpoints.ACCOUNT]: new AuthenticatedPageResolver(AccountPage),
-  [Endpoints.ACCOUNT_SECTION]: new AuthenticatedPageResolver(AccountPage),
-  [Endpoints.ADMIN]: new AuthenticatedPageResolver(AdminPage, { adminOnly: true }),
-  [Endpoints.ADMIN_SECTION]: new AuthenticatedPageResolver(AdminPage, { adminOnly: true }),
-  [Endpoints.ADMIN_USER]: new AuthenticatedPageResolver(AdminPage, { adminOnly: true }),
+  [Endpoints.HOME]: notes,
+  [Endpoints.NOTE]: notes,
+  [Endpoints.ACCOUNT]: account,
+  [Endpoints.ACCOUNT_SECTION]: account,
+  [Endpoints.ADMIN]: admin,
+  [Endpoints.ADMIN_SECTION]: admin,
+  [Endpoints.ADMIN_USER]: admin,
 };
 
 // Gone when compat.js found the browser too old, and replaced it with a message.

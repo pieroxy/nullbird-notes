@@ -1,6 +1,7 @@
 export enum Endpoints {
   LOGIN = "/login",
   HOME = "/",
+  NOTE = "/note/:id",
   ACCOUNT = "/account",
   ACCOUNT_SECTION = "/account/:section",
   ADMIN = "/admin",

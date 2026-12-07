@@ -13,20 +13,16 @@ export interface ResolverOptions {
  * Wraps a page component that requires a logged-in session, redirecting to /login otherwise.
  * The check lives in a wrapper's view(), not in onmatch(): Auth.getStatus() resolves
  * asynchronously and then only triggers m.redraw(), which re-runs view() but never onmatch().
+ * The wrapper is created once: mithril keeps the page across route changes, Back included, only
+ * while each one resolves to the same component. A page's routes share their resolver for that.
  */
 export class AuthenticatedPageResolver implements m.RouteResolver {
-  private readonly component: m.ComponentTypes<any, any>;
-  private readonly options: ResolverOptions;
+  private readonly wrapper: m.Component;
 
   constructor(component: m.ComponentTypes<any, any>, options: ResolverOptions = {}) {
-    this.component = component;
-    this.options = options;
-  }
-
-  onmatch(): m.ComponentTypes<any, any> {
-    const wrapped = this.component;
-    const adminOnly = this.options.adminOnly ?? false;
-    return {
+    const wrapped = component;
+    const adminOnly = options.adminOnly ?? false;
+    this.wrapper = {
       view(vnode: m.Vnode) {
         switch (Auth.getStatus()) {
           case AuthStatus.LOGGED_IN:
@@ -47,5 +43,9 @@ export class AuthenticatedPageResolver implements m.RouteResolver {
         }
       },
     };
+  }
+
+  onmatch(): m.Component {
+    return this.wrapper;
   }
 }
