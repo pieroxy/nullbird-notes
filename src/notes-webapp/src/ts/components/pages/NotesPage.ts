@@ -849,8 +849,9 @@ export class NotesPage extends AbstractPage<NotesPageAttrs> {
   }
 
   /**
-   * Narrow screens: a pick in the tags that leaves nothing else there to tick (search included),
-   * or untagged, merged or trashed notes, closes them, after a moment to see it done.
+   * Narrow screens: ticking a tag none of whose subtags would narrow the list further (on some of
+   * the notes shown, not all), or untagged, merged or trashed notes, closes the tags, after a moment
+   * to see it done.
    */
   private pickInTags(engine: SyncEngine, filter: TagFilter) {
     const before = this.filter;
@@ -859,11 +860,19 @@ export class NotesPage extends AbstractPage<NotesPageAttrs> {
     clearTimeout(this.tagsClose);
     if (this.drawer !== "tags" || !matchMedia(NARROW).matches) return;
     const exclusive = (filter.untagged && !before.untagged) || (filter.merged && !before.merged) || (!!filter.trash && !before.trash);
-    const added = filter.tags.length > before.tags.length;
-    if (!exclusive && !(added && visibleTags(this.tagCounts(engine), filter, this.tagSearch).every((count) => count.selected))) return;
+    const ticked = filter.tags.find((tag) => !before.tags.includes(tag));
+    if (!exclusive && !(ticked !== undefined && !this.narrowsUnder(engine, ticked))) return;
     this.tagsClose = setTimeout(() => {
       if (this.drawer === "tags") this.closeDrawer();
     }, 300);
+  }
+
+  /** Whether a tag under {@code tag}, which is selected, is on some of the notes the list shows but not all. */
+  private narrowsUnder(engine: SyncEngine, tag: string): boolean {
+    const counts = this.tagCounts(engine);
+    // A selected tag counts the notes shown.
+    const shown = counts.find((count) => count.tag === tag)?.count ?? 0;
+    return counts.some((count) => count.tag !== tag && isUnder(count.tag, tag) && !count.selected && count.count > 0 && count.count < shown);
   }
 
   /** Opened from a search, a note shows its first match. */
