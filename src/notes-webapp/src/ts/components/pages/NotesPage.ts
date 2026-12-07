@@ -16,6 +16,7 @@ import { Routing } from "../../utils/navigation/Routing";
 import { loadLayout, PaneLayout, resetWidth, saveLayout, SidePane, tagsShown, toggleList, toggleTags, withWidth } from "../../utils/PaneLayout";
 import { findMatches, fold, matches as searchMatches, MAX_MATCHES, parseQuery, Range, SearchIndex, snippet } from "../../utils/Search";
 import { loadViewing, saveViewing } from "../../utils/ViewMode";
+import { loadLastNote, saveLastNote } from "../../utils/LastNote";
 import { EMOJI_HELPER, loadChoice } from "../../utils/Appearance";
 import { emojiHelperShown, TOUCH } from "../../utils/Emoji";
 import { noteHasMergeMark, retainMergeMarks } from "../../utils/MergeMarks";
@@ -130,11 +131,14 @@ export class NotesPage extends AbstractPage<NotesPageAttrs> {
     m.redraw();
   };
 
+  /** At / (a start, the way back from another page), the note open last, in place of / in the history. */
   oninit({ attrs }: m.Vnode<NotesPageAttrs>) {
     this.followRoute(attrs.id);
     document.addEventListener("keydown", this.onKeyDown);
     const username = Auth.getUsername();
     if (username) {
+      const last = attrs.id === undefined ? loadLastNote(username) : undefined;
+      if (last) this.select(last, true);
       this.filter = loadFilter(username);
       this.viewing = loadViewing(username);
       void session.open(username);
@@ -793,6 +797,8 @@ export class NotesPage extends AbstractPage<NotesPageAttrs> {
   }
 
   private open(id: string | undefined) {
+    const username = Auth.getUsername();
+    if (username) saveLastNote(username, id);
     if (this.selectedId && this.selectedId !== id) this.engine?.discardIfEmpty(this.selectedId);
     if (id !== this.selectedId) {
       this.matchIndex = id && this.search.trim() ? 0 : -1;
