@@ -29,7 +29,7 @@ public class AdminResetPasswordApi extends AbstractUserChangeEndpoint<AdminReset
   @Override
   protected AdminResult change(AdminResetPasswordApiInput input) throws Exception {
     String user = input.getUser();
-    if (user.equals(input.getUsername())) return AdminResult.refused("Change your own password in My Account.");
+    if (user.equals(input.getUsername())) return AdminResult.refused("Change your own password in Settings.");
     if (serviceProvider.getSettingsService().getUser(user) == null) return AdminResult.refused("There's no user \"" + user + "\".");
 
     String password = PasswordGenerator.generate();

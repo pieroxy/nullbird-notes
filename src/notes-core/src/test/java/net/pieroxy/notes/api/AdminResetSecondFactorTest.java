@@ -98,7 +98,7 @@ public class AdminResetSecondFactorTest {
 
   @Test
   public void notOnesOwnNorByANonAdmin() throws Exception {
-    assertEquals("Change your own two-step verification in My Account.",
+    assertEquals("Change your own two-step verification in Settings.",
         alice.post("AdminResetSecondFactor", "{\"user\":\"alice\"}").result().get("error").getAsString());
     assertEquals("There's no user \"carol\".", alice.post("AdminResetSecondFactor", "{\"user\":\"carol\"}").result().get("error").getAsString());
     assertEquals(403, bob.post("AdminResetSecondFactor", "{\"user\":\"alice\"}").status());

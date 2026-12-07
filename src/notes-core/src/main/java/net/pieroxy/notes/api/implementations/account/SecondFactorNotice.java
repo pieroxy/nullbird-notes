@@ -62,7 +62,7 @@ public final class SecondFactorNotice {
     if (to == null || to.isBlank()) return;
     send(serviceProvider, user.getUsername(), to, "Notes: two-step verification reset",
         "An administrator turned off two-step verification for your Notes account \"" + user.getUsername() + "\": "
-            + "only your password is asked at login now. Set it up again in My Account, Security.\n\n");
+            + "only your password is asked at login now. Set it up again in Settings, Security.\n\n");
   }
 
   private static void send(IServiceProvider serviceProvider, String username, String to, String subject, String what) {

@@ -29,7 +29,7 @@ public class AdminResetSecondFactorApi extends AbstractUserChangeEndpoint<AdminR
   @Override
   protected AdminResult change(AdminResetSecondFactorApiInput input) throws Exception {
     String username = input.getUser();
-    if (username.equals(input.getUsername())) return AdminResult.refused("Change your own two-step verification in My Account.");
+    if (username.equals(input.getUsername())) return AdminResult.refused("Change your own two-step verification in Settings.");
     UserCredential user = serviceProvider.getSettingsService().getUser(username);
     if (user == null) return AdminResult.refused("There's no user \"" + username + "\".");
     SecondFactorService factors = serviceProvider.getSecondFactorService();

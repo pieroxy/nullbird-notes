@@ -67,12 +67,12 @@
   --tag-purple-pale: #f3e8ff;
   --tag-pink: #be185d;
   --tag-pink-pale: #fce7f3;
-  // The text size chosen in My Account (see Appearance.ts), multiplying every font size.
+  // The text size chosen in Settings (see Appearance.ts), multiplying every font size.
   --text-scale: 1;
-  // The spacing chosen in My Account (see Appearance.ts): rows' padding, and the top bars' height.
+  // The spacing chosen in Settings (see Appearance.ts): rows' padding, and the top bars' height.
   --space-scale: 1;
   --bar-height: 48px;
-  // The fonts: the defaults, unless the ones chosen in My Account (see Fonts.ts), set on the root
+  // The fonts: the defaults, unless the ones chosen in Settings (see Fonts.ts), set on the root
   // element, followed by the defaults in case they don't load. The notes' font is the interface's
   // unless chosen.
   --font-ui-default: -apple-system, BlinkMacSystemFont, "Segoe UI", Ubuntu, Roboto, sans-serif;
@@ -465,11 +465,32 @@ button {
 
   .navfooter {
     margin: auto 0 0;
-    padding: 16px 16px 0;
+    padding: 16px 0 0;
+  }
+
+  .otherpage {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: spaced(10px) 16px;
+    border-top: 1px solid var(--border);
+    color: var(--text);
+    text-decoration: none;
+
+    @include hover-or-pressed {
+      background: var(--bg-selected);
+    }
+
+    svg.icon {
+      flex: none;
+      width: 16px;
+      height: 16px;
+    }
   }
 
   .accountversion {
     margin: 0;
+    padding: 16px 16px 0;
     color: var(--text-muted);
     font-size: scaled(12px);
   }
@@ -630,7 +651,7 @@ button {
   }
 }
 
-// My Account > Your notes > Import.
+// Settings > Your notes > Import.
 .importnotes {
   display: flex;
   flex-direction: column;
@@ -1115,6 +1136,11 @@ a.button {
       svg.icon {
         display: inline;
       }
+    }
+
+    .otherpage {
+      padding: spaced(14px) 16px;
+      border-bottom: 1px solid var(--border);
     }
 
     // Only the state; the rest is in its panel.
@@ -1952,7 +1978,7 @@ body.resizing {
   }
 }
 
-// My Account > Security: setting up an authenticator app.
+// Settings > Security: setting up an authenticator app.
 .qrcode {
   width: 200px;
   height: 200px;
@@ -2572,7 +2598,7 @@ button.link {
   }
 }
 
-// Fonts: chosen in My Account (see FontChoices.ts), installed in Administration (see AdminFonts.ts).
+// Fonts: chosen in Settings (see FontChoices.ts), installed in Administration (see AdminFonts.ts).
 .sectionedpage {
   .accountlist {
     margin: 0 0 16px;

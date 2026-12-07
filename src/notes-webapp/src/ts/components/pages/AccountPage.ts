@@ -60,6 +60,7 @@ export class AccountPage extends AbstractPage<AccountPageAttrs> {
         m("p.muted", "Logging out removes your notes from this device. They stay on the server."),
         m("button.secondary", { type: "button", disabled: this.loggingOut, onclick: () => void this.logout() }, "Log out"),
       ],
+      otherPage: Auth.isAdmin() ? { route: Endpoints.ADMIN, title: "Administration", icon: "monitor-cog" } : undefined,
       navFooter: VersionInfo.text() ? m("p.accountversion", VersionInfo.text()) : null,
     });
   }

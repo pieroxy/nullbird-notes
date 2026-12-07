@@ -50,6 +50,7 @@ export class AdminPage extends AbstractPage<AdminPageAttrs> {
       sections: this.sections,
       section: attrs.username !== undefined ? "users" : attrs.section,
       className: "adminpage",
+      otherPage: { route: Endpoints.ACCOUNT, title: "Settings", icon: "user-round-cog" },
     });
   }
 }

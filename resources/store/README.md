@@ -1,7 +1,7 @@
 # Store material
 
 - `sample-notes.json`: 13 invented notes, in Simplenote's export format, which the import reads
-  (My Account › Your notes › Import). A starred welcome note lists what to try. Used for the store
+  (Settings › Your notes › Import). A starred welcome note lists what to try. Used for the store
   screenshots, and for the App Store reviewer's demo account. Its note IDs are fixed, so importing it
   again adds nothing.
 - `screenshots.mjs`: the store screenshots, from a local server with these notes, as the native apps

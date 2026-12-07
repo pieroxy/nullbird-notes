@@ -2,7 +2,7 @@ import m from "mithril";
 import { session } from "../sync/Session";
 import { Endpoints } from "../utils/navigation/Endpoints";
 import { Routing } from "../utils/navigation/Routing";
-import { icon, iconButton } from "./Icons";
+import { icon, iconButton, IconName } from "./Icons";
 import { SyncStatusIndicator } from "./SyncStatusIndicator";
 
 export interface PageSection {
@@ -27,6 +27,8 @@ export interface SectionedPageAttrs {
   navHeader?: m.Children;
   /** At the bottom of the list. */
   navFooter?: m.Children;
+  /** Another sectioned page, linked at the bottom of the list, above navFooter. */
+  otherPage?: { route: Endpoints; title: string; icon: IconName };
 }
 
 /**
@@ -55,7 +57,12 @@ export function sectionedPage(attrs: SectionedPageAttrs): m.Children {
             href: attrs.route + "/" + section.id,
             class: section === shown ? "active" : "",
           }, [m("span", section.title), icon("chevron-right")])))),
-        attrs.navFooter ? m(".navfooter", attrs.navFooter) : null,
+        attrs.otherPage || attrs.navFooter ? m(".navfooter", [
+          attrs.otherPage
+            ? m(m.route.Link, { href: attrs.otherPage.route, class: "otherpage" }, [icon(attrs.otherPage.icon), m("span", attrs.otherPage.title)])
+            : null,
+          attrs.navFooter,
+        ]) : null,
       ]),
       m(".sectionedbody", m("section.pagesection" + (shown.wide ? ".wide" : ""), { key: shown.id }, shown.render())),
     ]),
