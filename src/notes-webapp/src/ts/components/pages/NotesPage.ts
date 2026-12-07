@@ -42,6 +42,8 @@ const TAGS_SHORTCUT = "Ctrl+Shift+[";
 const LIST_SHORTCUT = "Ctrl+Shift+]";
 const VIEW_SHORTCUT = "Ctrl+Shift+E";
 
+type Drawer = "list" | "tags";
+
 /** What's under each pane's bar; each keyed, as the bars are. */
 interface PaneContents {
   tags: m.Children;
@@ -78,8 +80,13 @@ export class NotesPage extends AbstractPage<NotesPageAttrs> {
   private jump = 0;
   /** Its match count, for stepping from outside its render. */
   private matchCount = 0;
-  /** Narrow screens: the pane shown over the open note, or over the list for the tags. */
-  private drawer?: "list" | "tags";
+  /**
+   * Narrow screens: the pane shown over the open note, or over the list for the tags. Each one
+   * opened is a history entry, for Back to close it (see openDrawer).
+   */
+  private get drawer(): Drawer | undefined {
+    return (history.state as { drawer?: Drawer } | null)?.drawer;
+  }
   private layout: PaneLayout = loadLayout();
   /** The open note's publish panel shown. */
   private publishing = false;
@@ -264,14 +271,15 @@ export class NotesPage extends AbstractPage<NotesPageAttrs> {
   }
 
   /** Puts the on-screen keyboard away: what it was typing in slides under the drawer. */
-  private openDrawer(drawer: "list" | "tags") {
+  private openDrawer(drawer: Drawer) {
+    if (drawer === this.drawer) return;
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
-    this.drawer = drawer;
+    Routing.pushState({ drawer });
   }
 
-  /** The tags close onto the list, the list onto the note. */
+  /** As Back does: the tags close onto what they opened over, the list onto the note. */
   private closeDrawer() {
-    this.drawer = this.drawer === "tags" && this.selectedId ? "list" : undefined;
+    history.back();
   }
 
   private syncStatus(): m.Children {
@@ -738,7 +746,7 @@ export class NotesPage extends AbstractPage<NotesPageAttrs> {
   private onSearchKey(e: KeyboardEvent): boolean {
     const mod = (e.ctrlKey || e.metaKey) && !e.altKey;
     if (mod && !e.shiftKey && e.key.toLowerCase() === "k") {
-      if (matchMedia(NARROW).matches) this.drawer = "list";
+      if (matchMedia(NARROW).matches) this.openDrawer("list");
       else if (!this.layout.list) this.setLayout(toggleList(this.layout));
       // Once shown: the redraw comes first.
       requestAnimationFrame(() => {
@@ -769,15 +777,22 @@ export class NotesPage extends AbstractPage<NotesPageAttrs> {
   }
 
   /** Opened from a search, a note shows its first match. */
-  /** Opens it, then sets the route to it: a new entry in the history, unless {@code replace}. */
+  /**
+   * Opens it, then sets the route to it: a new entry in the history, unless {@code replace}. From a
+   * drawer, in place of the drawer's entry: Back then goes to the note the drawer opened over. The
+   * note that's open already, picked in the drawer, just closes it.
+   */
   private select(id: string | undefined, replace = false) {
+    if (this.drawer && id && id === this.selectedId) {
+      this.closeDrawer();
+      return;
+    }
+    replace ||= this.drawer !== undefined;
     this.open(id);
     Routing.goToNote(id, replace);
   }
 
-  /** Narrow screens: closes the drawers, to show the note. */
   private open(id: string | undefined) {
-    if (id) this.drawer = undefined;
     if (this.selectedId && this.selectedId !== id) this.engine?.discardIfEmpty(this.selectedId);
     if (id !== this.selectedId) {
       this.matchIndex = id && this.search.trim() ? 0 : -1;
