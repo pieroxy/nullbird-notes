@@ -2532,24 +2532,28 @@ button.link {
       width: calc(100% - var(--peek));
     }
 
+    // One under each drawer: a swipe dims only what its drawer covers.
     .scrim {
       display: block;
       position: absolute;
       inset: 0;
-      z-index: 2;
       background: rgb(0 0 0 / 30%);
       opacity: 0;
       pointer-events: none;
       transition: opacity var(--slide);
     }
 
-    &.overnote .scrim, &.ontags .scrim {
-      opacity: 1;
-      pointer-events: auto;
+    .listscrim {
+      z-index: 2;
     }
 
-    &.ontags .scrim {
+    .tagscrim {
       z-index: 4;
+    }
+
+    &.overnote .listscrim, &.ontags .tagscrim {
+      opacity: 1;
+      pointer-events: auto;
     }
 
     @media (prefers-reduced-motion: reduce) {

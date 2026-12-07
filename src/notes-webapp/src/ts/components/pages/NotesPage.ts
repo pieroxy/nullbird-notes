@@ -17,6 +17,7 @@ import { loadLayout, PaneLayout, resetWidth, saveLayout, SidePane, tagsShown, to
 import { findMatches, fold, matches as searchMatches, MAX_MATCHES, parseQuery, Range, SearchIndex, snippet } from "../../utils/Search";
 import { loadViewing, saveViewing } from "../../utils/ViewMode";
 import { loadLastNote, saveLastNote } from "../../utils/LastNote";
+import { onSwipe, SwipeDrag } from "../../utils/Swipe";
 import { EMOJI_HELPER, loadChoice } from "../../utils/Appearance";
 import { emojiHelperShown, TOUCH } from "../../utils/Emoji";
 import { noteHasMergeMark, retainMergeMarks } from "../../utils/MergeMarks";
@@ -68,6 +69,13 @@ export class NotesPage extends AbstractPage<NotesPageAttrs> {
   private selectedId?: string;
   /** The route's note as last seen, to tell its changes (Back, Forward) from select's. */
   private routeId?: string;
+  private panesElement?: HTMLElement;
+  private stopSwipe?: () => void;
+  /** What a drawer swipe styled inline, and when that goes (see drawerSwipe). */
+  private swipeStyled: HTMLElement[] = [];
+  private swipeClear?: ReturnType<typeof setTimeout>;
+  /** The tags closing, their pick done (see pickInTags). */
+  private tagsClose?: ReturnType<typeof setTimeout>;
   private filter: TagFilter = NO_FILTER;
   private tagSearch = "";
   /** Not kept across reloads, unlike the tag filter: a search is a quick lookup. */
@@ -160,6 +168,9 @@ export class NotesPage extends AbstractPage<NotesPageAttrs> {
   /** The notes stay open, for the other pages. */
   onremove() {
     document.removeEventListener("keydown", this.onKeyDown);
+    this.stopSwipe?.();
+    clearTimeout(this.swipeClear);
+    clearTimeout(this.tagsClose);
     this.following?.stop();
     clearTimeout(this.toastTimer);
     if (this.selectedId) this.engine?.discardIfEmpty(this.selectedId);
@@ -190,14 +201,20 @@ export class NotesPage extends AbstractPage<NotesPageAttrs> {
     // screen width and the classes above (see style.scss).
     return m("main.notespage" + classes, { style: widths }, [
       // Keyed throughout: mithril refuses siblings some of which have keys and some not.
-      m(".panes", [
+      m(".panes", {
+        oncreate: ({ dom }: m.VnodeDOM) => {
+          this.panesElement = dom as HTMLElement;
+          this.stopSwipe = onSwipe(this.panesElement, (dir) => this.drawerSwipe(dir));
+        },
+      }, [
         m(".pane.tagpane", { key: "tags" }, [this.tagBar(engine), body.tags]),
         this.resizer("tags"),
         m(".pane.listpane", { key: "list" }, [this.listBar(engine), body.list]),
         this.resizer("list"),
         m(".pane.notepane", { key: "note" }, [this.noteBar(engine, selected), body.note]),
-        // Narrow screens: dims what's under a drawer, and closes it on a tap.
-        m(".scrim", { key: "scrim", "aria-hidden": "true", onclick: () => this.closeDrawer() }),
+        // Narrow screens: dim what's under a drawer, the note or the list, and close it on a tap.
+        m(".scrim.listscrim", { key: "listscrim", "aria-hidden": "true", onclick: () => this.closeDrawer() }),
+        m(".scrim.tagscrim", { key: "tagscrim", "aria-hidden": "true", onclick: () => this.closeDrawer() }),
       ]),
       engine && this.tagSettings ? this.tagSettingsDialog(engine, this.tagSettings) : null,
       engine && selected && !selected.deleted && this.history ? this.historyView(engine, selected) : null,
@@ -217,7 +234,7 @@ export class NotesPage extends AbstractPage<NotesPageAttrs> {
         onSearch: (search) => (this.tagSearch = search),
         onPick: () => {
           const first = visibleTags(this.tagCounts(engine), this.filter, this.tagSearch)[0];
-          if (first) this.setFilter(toggle(this.filter, first.tag));
+          if (first) this.pickInTags(engine, toggle(this.filter, first.tag));
         },
       }) : m("span.spacer"),
       m("button.plain.done", { type: "button", onclick: () => this.closeDrawer() }, "Done"),
@@ -284,6 +301,57 @@ export class NotesPage extends AbstractPage<NotesPageAttrs> {
   /** As Back does: the tags close onto what they opened over, the list onto the note. */
   private closeDrawer() {
     history.back();
+  }
+
+  /**
+   * Narrow screens: to the right, the list over the note, or the tags over the list; to the left,
+   * the drawer shown closes. The drawer follows the finger, then opens or closes as the release
+   * says, through the inline styles that held it: they go once the classes say the same.
+   */
+  private drawerSwipe(dir: 1 | -1): SwipeDrag | undefined {
+    if (!matchMedia(NARROW).matches || !this.panesElement || this.panesElement.querySelector(".tagpanel.reordering")) return undefined;
+    const shown = this.drawer ?? (this.selectedId ? "note" : "list");
+    let pane: Drawer;
+    if (dir === 1 && shown !== "tags") pane = shown === "note" ? "list" : "tags";
+    else if (dir === -1 && (shown === "tags" || (shown === "list" && this.selectedId))) pane = shown === "tags" ? "tags" : "list";
+    else return undefined;
+    const opening = dir === 1;
+    this.clearSwipeStyles();
+    const element = this.panesElement.querySelector<HTMLElement>(pane === "list" ? ".listpane" : ".tagpane");
+    const scrim = this.panesElement.querySelector<HTMLElement>(pane === "list" ? ".listscrim" : ".tagscrim");
+    if (!element || !scrim) return undefined;
+    // From open to past the left edge, shadow included (see style.scss).
+    const travel = element.getBoundingClientRect().width + 24;
+    const openness = (dx: number) => Math.min(1, Math.max(0, (opening ? dx : travel + dx) / travel));
+    const place = (open: number) => {
+      element.style.transform = "translateX(" + (open - 1) * travel + "px)";
+      scrim.style.opacity = String(open);
+    };
+    element.style.transition = scrim.style.transition = "none";
+    element.style.visibility = "visible";
+    this.swipeStyled = [element, scrim];
+    return {
+      move: (dx) => place(openness(dx)),
+      end: (dx, velocity) => {
+        // A flick decides, whatever the distance.
+        const done = Math.abs(velocity) > 0.4 ? Math.sign(velocity) === dir : dx * dir > travel * 0.4;
+        element.style.transition = scrim.style.transition = "";
+        place(done === opening ? 1 : 0);
+        if (done) {
+          if (opening) this.openDrawer(pane);
+          else this.closeDrawer();
+        }
+        this.swipeClear = setTimeout(() => this.clearSwipeStyles(), 300);
+      },
+    };
+  }
+
+  private clearSwipeStyles() {
+    clearTimeout(this.swipeClear);
+    for (const element of this.swipeStyled) {
+      element.style.transform = element.style.transition = element.style.visibility = element.style.opacity = "";
+    }
+    this.swipeStyled = [];
   }
 
   private syncStatus(): m.Children {
@@ -501,7 +569,7 @@ export class NotesPage extends AbstractPage<NotesPageAttrs> {
         untaggedCount: notes.filter((note) => tags.get(note.id)!.length === 0).length,
         mergedCount: notes.filter(merged).length,
         trashCount: trashed.length,
-        onChange: onFilter,
+        onChange: (filter: TagFilter) => this.pickInTags(engine, filter),
         onMove: (tag: string, index: number) => this.moveTag(engine, tag, index),
         onSettings: (tag: string) => (this.tagSettings = tag),
         tagOptions,
@@ -778,6 +846,24 @@ export class NotesPage extends AbstractPage<NotesPageAttrs> {
     this.filter = filter;
     const username = Auth.getUsername();
     if (username) saveFilter(username, filter);
+  }
+
+  /**
+   * Narrow screens: a pick in the tags that leaves nothing else there to tick (search included),
+   * or untagged, merged or trashed notes, closes them, after a moment to see it done.
+   */
+  private pickInTags(engine: SyncEngine, filter: TagFilter) {
+    const before = this.filter;
+    this.setFilter(filter);
+    // Another pick in the meantime decides anew.
+    clearTimeout(this.tagsClose);
+    if (this.drawer !== "tags" || !matchMedia(NARROW).matches) return;
+    const exclusive = (filter.untagged && !before.untagged) || (filter.merged && !before.merged) || (!!filter.trash && !before.trash);
+    const added = filter.tags.length > before.tags.length;
+    if (!exclusive && !(added && visibleTags(this.tagCounts(engine), filter, this.tagSearch).every((count) => count.selected))) return;
+    this.tagsClose = setTimeout(() => {
+      if (this.drawer === "tags") this.closeDrawer();
+    }, 300);
   }
 
   /** Opened from a search, a note shows its first match. */
