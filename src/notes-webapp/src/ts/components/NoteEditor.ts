@@ -335,11 +335,19 @@ async function insertImages(view: EditorView, files: File[], captioned: boolean,
   view.dispatch({ changes: { from, to, insert }, selection: { anchor: from + insert.length }, scrollIntoView: true, userEvent: "input.paste" });
 }
 
-/** Image files pasted or dropped, in any note: ahead of a paste's text, as a copied image may come with HTML. */
+/**
+ * A paste's images, unless it has plain text: then it's text, which spreadsheets and word processors
+ * copy along with a picture of it. A browser's copied image has none, only HTML with an <img>.
+ */
+export function pastedImages(data: DataTransfer | null): File[] {
+  return data?.getData("text/plain").trim() ? [] : imageFiles(data);
+}
+
+/** Image files pasted or dropped, in any note: ahead of a paste's HTML, which a copied image may come with. */
 function imageInput(onError: (message: string) => void): Extension {
   return EditorView.domEventHandlers({
     paste(event, view) {
-      const files = imageFiles(event.clipboardData);
+      const files = pastedImages(event.clipboardData);
       if (files.length === 0) return false;
       event.preventDefault();
       void insertImages(view, files, false, onError);
