@@ -22,7 +22,7 @@ cookie.
 | Updates | Downloaded in the background. The switch happens through the existing build check (409 → "Reload"). |
 | Several servers | A list in the app, each server with its own web app copy and its own data (see below). Web app: Settings › Servers; app: the settings shortcut. |
 | Plain `http://` | Never, local network included. |
-| Export, import, installing fonts | Not in v1: hidden by the web app on native. |
+| Export, import, installing fonts, picking images | Not in v1: hidden by the web app on native. Pasting an image works. |
 | Service worker | Not registered on native: the apps keep the files themselves. |
 | Bridge | `window.NullbirdNative = { platform, serverUrl, appVersion, call }`, defined before the page's script runs. |
 
@@ -106,9 +106,10 @@ The web app's code asks what it can do, never which platform it's on:
 | `isNative()` | false | true | |
 | `serverOrigin()` | `location.origin` | `serverUrl` | Published note links, the authenticator app label |
 | `overHttps()` | from `location` | from `serverUrl` | The HTTPS warning in Admin › Config |
-| `canExport()` | true | false | Account › Your notes |
-| `canImport()` | true | false | Account › Your notes (hidden entirely on native) |
+| `canExport()` | true | false | Settings › Your notes |
+| `canImport()` | true | false | Settings › Your notes (hidden entirely on native) |
 | `canUploadFonts()` | true | false | Admin › Fonts: install and change hidden, delete kept |
+| `canPickImages()` | true | false | The formatting stripe's Image button |
 | `usesServiceWorker()` | true | false | Service worker registration |
 | `canSwitchServers()` | false | when `call` is there | Settings › Servers, the servers on the login page |
 
@@ -234,21 +235,20 @@ app's icon › Settings): the servers (open, add, remove) and the build.
 
 The code is in `src/notes-android` (see its README).
 
-## To test first, on a device
+## What the design relies on
 
 Android was tested on emulators: on API 34 (WebView 121), first launch, login and sync, the switch to a
 new build after a server upgrade, opening offline, and changing server; on API 36 (WebView 133), the
-padding for the system bars and the keyboard, and Back. Before building iOS on this
-design:
+padding for the system bars and the keyboard, and Back. On iOS, the design relies on:
 
-- **iOS:** POST bodies (the API's JSON) reach the scheme handler whole. The raw uploads, `/import` and
+- POST bodies (the API's JSON) reaching the scheme handler whole. The raw uploads, `/import` and
   `/fonts/`, are hidden in v1.
-- **iOS:** `nullbird-notes://app` counts as a secure context, so `crypto.subtle` works for the content
+- `nullbird-notes://app` counting as a secure context, so `crypto.subtle` works for the content
   hashes.
-- **iOS:** local storage and IndexedDB survive an app restart on the custom scheme.
-- **iOS:** the long poll streams through the handler, and stopping it cancels the upstream request.
+- Local storage and IndexedDB surviving an app restart on the custom scheme.
+- The long poll streaming through the handler, and stopping it cancelling the upstream request.
 
-If one of the iOS checks fails, the fallback is to load the web app straight from the server, as on
+If one of these ever breaks, the fallback is to load the web app straight from the server, as on
 Android but without the local copy. That's simpler, but the app can't start offline.
 
 ## Security notes
@@ -265,6 +265,7 @@ Android but without the local copy. That's simpler, but the app can't start offl
 
 - Export: on iOS, catch the navigation to `/export`, download it natively, and open the share sheet. On
   Android, use `DownloadManager` with the webview's cookie.
-- Import and installing fonts: native file pickers (`WKUIDelegate` file input on iOS,
-  `onShowFileChooser` on Android).
+- Import, installing fonts and picking images: native file pickers (`WKUIDelegate` file input on iOS,
+  `onShowFileChooser` on Android). On iOS, the picker's "Take Photo" needs `NSCameraUsageDescription`
+  in `Info.plist`, or the app crashes.
 - Native features through the bridge: share extension, widgets, notifications and so on.

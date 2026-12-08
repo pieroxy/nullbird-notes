@@ -15,8 +15,10 @@ words, both versions are kept, one after the other, below the line
 |---|---|
 | `src/notes-core` | Java backend: embedded Tomcat, JSON API, JSON files on disk. Builds the runnable jar. |
 | `src/notes-webapp` | Web UI: TypeScript + mithril. Bundled into the jar. |
-| `src/notes-apple` | iOS / macOS app (Swift). Not started. |
-| `src/notes-android` | Android app (Java). Not started. |
+| `src/notes-apple` | iOS app (Swift). See its README. |
+| `src/notes-android` | Android app (Java). See its README. |
+| `docs` | The native apps' design, the privacy policy. |
+| `resources/store` | The stores' sample notes and screenshots. |
 | `deploy` | systemd unit. |
 
 The web UI's icons are copied from [Lucide](https://lucide.dev) (ISC and MIT licenses, see
@@ -74,7 +76,8 @@ java -jar notes-core-<version>.jar <configDir>
   - `secureCookie`: the session cookie travels over HTTPS only; defaults to `true`. Set it to `false`
     to serve over plain HTTP, or nobody can log in.
   - `keepLogFiles`: days of logs to keep; defaults to 30, `0` keeps them forever.
-  - `maxNoteSizeMb`: the largest note; defaults to 10. Larger requests are refused with HTTP 413.
+  - `maxNoteSizeMb`: the largest note, its images included (see Images); defaults to 10. Larger
+    requests are refused with HTTP 413.
 - `credentials.json` (required, see `credentials.example.json`): one entry per user. It is re-read
   when it changes, so there's no need to restart after adding or removing a user. Usernames are
   lowercase letters, digits, `.`, `_` and `-`. `"admin": true` gives a user the Administration
@@ -228,6 +231,15 @@ only: phones and tablets have emojis on their keyboard. Appearance has it shown 
 Its list comes from Unicode, in `src/notes-webapp/src/ts/utils/EmojiData.ts`; to update it for a
 new Unicode release, see `src/notes-webapp/scripts/emoji-data.mjs`.
 
+## Images
+
+An image pasted or dropped into a note, or picked with the formatting stripe's Image button (in a
+browser only, for now), is shrunk on the device to 2048 pixels at most, re-encoded as WebP, or PNG
+for flat colors, and stored in the note's text as a Markdown image with a data URL. It syncs, merges
+and is kept in the history and exports like the rest of the text, and counts toward `maxNoteSizeMb`.
+The editor shows it as a thumbnail and its size, the rendered view as the image; a click shows it
+full screen.
+
 ## Browsers
 
 Chrome and Edge 111, Firefox 119, Safari 16.4 (macOS and iOS), or later.
@@ -247,6 +259,12 @@ edits are kept on the device and synced once the server is back. If the session 
 (expired, or logged out by a password change), the login page shows then, and the edits are sent
 after logging in. Logging out removes the notes from the device, and offline start with them. Over
 plain HTTP, browsers allow neither: the app works online only.
+
+## Native apps
+
+The iOS and Android apps run this web app, downloaded from the server and kept on the device, so
+they open offline. Each can connect to several servers. They talk HTTPS only, with a certificate
+the device trusts. Their design is in `docs/native-apps.md`.
 
 ## Behind a reverse proxy
 
