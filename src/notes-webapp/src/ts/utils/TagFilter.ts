@@ -63,9 +63,12 @@ export function matches(filter: TagFilter, noteTags: string[], merged = false, h
   return filter.tags.every((tag) => hasTag(noteTags, tag)) && visible(noteTags, filter.tags, hidden);
 }
 
-/** Selecting a tag leaves the untagged or merged view. Unselecting one unselects those under it. */
+/**
+ * Selecting a tag selects those above it too, and leaves the untagged or merged view. Unselecting
+ * one unselects those under it.
+ */
 export function toggle(filter: TagFilter, tag: string): TagFilter {
-  const tags = filter.tags.includes(tag) ? filter.tags.filter((t) => !isUnder(t, tag)) : [...filter.tags, tag];
+  const tags = filter.tags.includes(tag) ? filter.tags.filter((t) => !isUnder(t, tag)) : [...withAncestors([...filter.tags, tag])];
   return { tags, untagged: false, merged: false };
 }
 
@@ -136,7 +139,8 @@ export function loadFilter(username: string): TagFilter {
     if (stored && Array.isArray(stored.tags) && stored.tags.every((tag: unknown) => typeof tag === "string")) {
       const untagged = stored.untagged === true && stored.tags.length === 0;
       const merged = stored.merged === true && stored.tags.length === 0 && !untagged;
-      return stored.trash === true && stored.tags.length === 0 && !untagged && !merged ? TRASH : { tags: stored.tags, untagged, merged };
+      // One saved by an older version may lack the tags above a selected one.
+      return stored.trash === true && stored.tags.length === 0 && !untagged && !merged ? TRASH : { tags: [...withAncestors(stored.tags)], untagged, merged };
     }
   } catch {
     // Unavailable or garbled: no filter.

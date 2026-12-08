@@ -1,4 +1,4 @@
-import { inOrder, isActive, matches, visible, NO_FILTER, tagCounts, toggle, toggleMerged, toggleTrash, toggleUntagged, TRASH, visibleTags } from "../../../ts/utils/TagFilter";
+import { inOrder, isActive, loadFilter, matches, visible, NO_FILTER, tagCounts, toggle, toggleMerged, toggleTrash, toggleUntagged, TRASH, visibleTags } from "../../../ts/utils/TagFilter";
 
 const NOTES = [["work", "urgent"], ["work"], ["home"], [], ["work", "home"]];
 
@@ -167,6 +167,27 @@ describe("TagFilter, nested tags", () => {
     expect(toggle(filter, "work").tags).toEqual(["home"]);
     expect(toggle(filter, "work/clients").tags).toEqual(["work", "home"]);
     expect(toggle({ ...NO_FILTER, tags: ["work", "work/clients"] }, "work/meetings").tags).toEqual(["work", "work/clients", "work/meetings"]);
+  });
+
+  test("selecting a tag selects those above it", () => {
+    expect(toggle(NO_FILTER, "work/clients/acme").tags).toEqual(["work", "work/clients", "work/clients/acme"]);
+    expect(toggle({ ...NO_FILTER, tags: ["home", "work"] }, "work/clients").tags).toEqual(["home", "work", "work/clients"]);
+    expect(toggle(toggle(NO_FILTER, "work/clients"), "work/clients").tags).toEqual(["work"]);
+  });
+
+  test("a saved filter gets the tags above its selected ones", () => {
+    const storage = new Map<string, string>();
+    (globalThis as { localStorage?: unknown }).localStorage = {
+      getItem: (key: string) => storage.get(key) ?? null,
+      setItem: (key: string, value: string) => storage.set(key, value),
+      removeItem: (key: string) => storage.delete(key),
+    };
+    try {
+      storage.set("notes.tagFilter.me", JSON.stringify({ tags: ["work/clients"], untagged: false, merged: false }));
+      expect(loadFilter("me").tags).toEqual(["work", "work/clients"]);
+    } finally {
+      delete (globalThis as { localStorage?: unknown }).localStorage;
+    }
   });
 
   test("a hidden tag hides the tags under it; selecting any of them shows their notes", () => {

@@ -850,6 +850,7 @@ export class NotesPage extends AbstractPage<NotesPageAttrs> {
   }
 
   /**
+   * Ticking a tag clears the tag search: the panel then shows where the tag is in the tree.
    * Narrow screens: ticking a tag none of whose subtags would narrow the list further (on some of
    * the notes shown, not all), or untagged, merged or trashed notes, closes the tags, after a moment
    * to see it done.
@@ -857,11 +858,13 @@ export class NotesPage extends AbstractPage<NotesPageAttrs> {
   private pickInTags(engine: SyncEngine, filter: TagFilter) {
     const before = this.filter;
     this.setFilter(filter);
+    // The tag ticked, after those above it that it ticked too (see toggle).
+    const ticked = filter.tags.filter((tag) => !before.tags.includes(tag)).pop();
+    if (ticked !== undefined) this.tagSearch = "";
     // Another pick in the meantime decides anew.
     clearTimeout(this.tagsClose);
     if (this.drawer !== "tags" || !matchMedia(NARROW).matches) return;
     const exclusive = (filter.untagged && !before.untagged) || (filter.merged && !before.merged) || (!!filter.trash && !before.trash);
-    const ticked = filter.tags.find((tag) => !before.tags.includes(tag));
     if (!exclusive && !(ticked !== undefined && !this.narrowsUnder(engine, ticked))) return;
     this.tagsClose = setTimeout(() => {
       if (this.drawer === "tags") this.closeDrawer();
