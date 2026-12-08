@@ -2,7 +2,9 @@ import "../css/published.scss";
 import m from "mithril";
 import { PublishedNoteApiOutput } from "./auto/api-types";
 import { ApiEndpoints } from "./auto/ApiEndpoints";
+import { textWithImages } from "./components/ImageViewer";
 import { MarkdownView } from "./components/MarkdownView";
+import { splitImages } from "./utils/ImageData";
 import { ApiError } from "./utils/api/Api";
 import { titleAndRest } from "./utils/format";
 
@@ -44,7 +46,7 @@ function plainNote(note: PublishedNoteApiOutput): m.Children {
   if (!title) return m(".plainnote", m("p.muted", "Empty note."));
   return m(".plainnote" + (note.monospace ? ".monospace" : "") + (note.nowrap ? ".nowrap" : ""), [
     m("h1", title),
-    rest ? m(".plaintext", rest) : null,
+    rest ? m(".plaintext", textWithImages(splitImages(rest))) : null,
   ]);
 }
 

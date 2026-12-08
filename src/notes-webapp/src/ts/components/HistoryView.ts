@@ -3,7 +3,9 @@ import { ApiEndpoints } from "../auto/ApiEndpoints";
 import { HistoryEntry, HistoryKind } from "../auto/api-types";
 import { byDay, dayLabel, isThinned, sessionLabel } from "../utils/HistoryDates";
 import { DiffLine, diffLines, Fold, folded, hasChanges } from "../utils/TextDiff";
+import { replaceImageData, splitImages } from "../utils/ImageData";
 import { icon, iconButton } from "./Icons";
+import { imageChip, textWithImages } from "./ImageViewer";
 import { MarkdownView } from "./MarkdownView";
 import { AccountStorage } from "../utils/AccountStorage";
 
@@ -33,6 +35,34 @@ interface Version {
   /** The version before it, to show what changed; absent for the first one. */
   baseText?: string;
   lines?: DiffLine[];
+}
+
+/**
+ * Images' data URLs as short tokens, the same for the same image, while versions are compared:
+ * the words of their base64 would drown what changed. Shown back as images.
+ */
+class ImageTokens {
+  private readonly ids = new Map<string, number>();
+  private readonly urls: string[] = [];
+
+  tokenize(text: string): string {
+    return replaceImageData(text, (url) => {
+      let id = this.ids.get(url);
+      if (id === undefined) {
+        id = this.urls.push(url) - 1;
+        this.ids.set(url, id);
+      }
+      return "" + id + "";
+    });
+  }
+
+  has(text: string): boolean {
+    return text.includes("");
+  }
+
+  render(text: string): m.Children {
+    return text.split(/(\d+)/).map((part, i) => (i % 2 === 0 ? part : imageChip(this.urls[Number(part)])));
+  }
 }
 
 const KIND_LABELS: { [kind in HistoryKind]?: string } = {
@@ -75,6 +105,7 @@ export class HistoryView implements m.ClassComponent<HistoryViewAttrs> {
   private versionError?: string;
   /** The folds opened in the shown version, by their place in it. */
   private unfolded = new Set<number>();
+  private readonly imageTokens = new ImageTokens();
   private width = loadWidth();
   private onKey?: (e: KeyboardEvent) => void;
 
@@ -170,7 +201,7 @@ export class HistoryView implements m.ClassComponent<HistoryViewAttrs> {
       : !version ? m(".pagemessage", "Loading…")
         : this.showChanges ? this.changes(version, entry)
           : attrs.markdown ? m(MarkdownView, { text: version.text, monospace: attrs.monospace })
-            : m("pre.versiontext" + (attrs.monospace ? ".monospace" : ""), version.text || "Empty note.");
+            : m("pre.versiontext" + (attrs.monospace ? ".monospace" : ""), version.text ? textWithImages(splitImages(version.text)) : "Empty note.");
     const same = version !== undefined && version.text === attrs.current;
     return [
       m(".historytools", [
@@ -193,16 +224,18 @@ export class HistoryView implements m.ClassComponent<HistoryViewAttrs> {
   }
 
   private changes(version: Version, entry: HistoryEntry): m.Children {
-    version.lines ??= diffLines(version.baseText ?? "", version.text);
+    const tokens = this.imageTokens;
+    version.lines ??= diffLines(tokens.tokenize(version.baseText ?? ""), tokens.tokenize(version.text));
     const lines = version.lines;
     if (!hasChanges(lines)) {
       return m(".pagemessage", entry.kind === HistoryKind.DELETED || entry.kind === HistoryKind.RESTORED
         ? "The text didn't change." : "No changes to the text.");
     }
+    const line = (item: DiffLine) => diffLine(item, tokens);
     return m(".diff", folded(lines).map((item, i) => {
-      if (item.kind !== "fold") return diffLine(item);
+      if (item.kind !== "fold") return line(item);
       const fold = item as Fold;
-      if (this.unfolded.has(i)) return fold.lines.map(diffLine);
+      if (this.unfolded.has(i)) return fold.lines.map(line);
       return m("button.difffold", { type: "button", onclick: () => this.unfolded.add(i) },
         [icon("chevron-down"), fold.lines.length + " unchanged lines"]);
     }));
@@ -254,7 +287,10 @@ export class HistoryView implements m.ClassComponent<HistoryViewAttrs> {
   }
 }
 
-function diffLine(line: DiffLine): m.Children {
+/** A line with an image, whole: its changed words could cut a token in two. */
+function diffLine(line: DiffLine, tokens: ImageTokens): m.Children {
+  const whole = line.pieces.map((piece) => piece.text).join("");
+  if (tokens.has(whole)) return m(".diffline." + line.kind, tokens.render(whole));
   const mark = line.kind === "removed" ? "del" : "ins";
   return m(".diffline." + line.kind, line.pieces.map((piece) => piece.changed && line.pieces.length > 1 ? m(mark, piece.text) : piece.text)
     .concat(line.pieces.every((piece) => piece.text === "") ? ["​"] : []));

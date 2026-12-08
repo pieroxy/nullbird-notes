@@ -1,5 +1,6 @@
 import m from "mithril";
 import { cutAtMatches, MAX_MATCHES, Range } from "../utils/Search";
+import { figure, inlineImage } from "./ImageViewer";
 import { Block, Inline, ListItem, parseMarkdown } from "./MarkdownTree";
 
 /** While a search is active: as the editor gets it (see FindAttrs). */
@@ -165,7 +166,7 @@ function renderBlock(block: Block, ctx: Context): m.Children {
   const pos = { "data-pos": block.pos };
   switch (block.t) {
     case "p":
-      return m("p", pos, renderInline(block.children, ctx));
+      return renderParagraph(block.children, block.pos, ctx);
     case "h":
       return m("h" + block.level, pos, renderInline(block.children, ctx));
     case "quote":
@@ -193,6 +194,48 @@ function renderBlock(block: Block, ctx: Context): m.Children {
         m("tbody", block.rows.map((row) => m("tr", row.map((cell, i) => m("td", { class: alignClass(block.align[i]) }, renderInline(cell, ctx)))))),
       ]));
   }
+}
+
+type ImageNode = Extract<Inline, { t: "image" }>;
+
+/**
+ * A line of images only (spaces aside) is a block of its own, even within a paragraph; consecutive
+ * ones make a row. The lines of text around it stay paragraphs, and an image among words stays
+ * in the line (see inlineImage).
+ */
+function renderParagraph(nodes: Inline[], pos: number, ctx: Context): m.Children {
+  const lines: Inline[][] = [[]];
+  for (const node of nodes) {
+    if (node.t === "br") lines.push([]);
+    else lines[lines.length - 1].push(node);
+  }
+  const pieces: ({ images: ImageNode[] } | { text: Inline[] })[] = [];
+  for (const line of lines) {
+    const images = line.filter((node): node is ImageNode => node.t === "image");
+    const imagesOnly = images.length > 0 && line.every((node) => node.t === "image" || (node.t === "text" && !node.text.trim()));
+    const last = pieces[pieces.length - 1];
+    if (imagesOnly) {
+      if (last && "images" in last) last.images.push(...images);
+      else pieces.push({ images });
+    } else if (last && "text" in last) {
+      last.text.push({ t: "br" }, ...line);
+    } else {
+      pieces.push({ text: line });
+    }
+  }
+  return pieces.map((piece, i) => {
+    if ("images" in piece) return renderImages(piece.images);
+    // Its first source offset: the paragraph's for the first piece.
+    const at = i === 0 ? pos : piece.text.find((node): node is Extract<Inline, { pos?: number }> => "pos" in node && node.pos !== undefined)?.pos ?? pos;
+    return m("p", { "data-pos": at }, renderInline(piece.text, ctx));
+  });
+}
+
+/** One image alone as a block, several as a row at one height (see style.scss). */
+function renderImages(images: ImageNode[]): m.Children {
+  const pos = { "data-pos": images[0].pos };
+  if (images.length === 1) return m(".imageblock", pos, figure(images[0].src, images[0].caption));
+  return m(".imagerow", pos, images.map((image) => figure(image.src, image.caption)));
 }
 
 function alignClass(align: string | undefined): string | undefined {
@@ -232,6 +275,8 @@ function renderInline(nodes: Inline[], ctx: Context): m.Children {
         return node.href
           ? m("a", { href: node.href, target: "_blank", rel: "noopener noreferrer" }, renderInline(node.children, ctx))
           : m("span.deadlink", renderInline(node.children, ctx));
+      case "image":
+        return inlineImage(node.src, node.caption);
     }
   });
 }

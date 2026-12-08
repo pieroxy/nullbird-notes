@@ -1,5 +1,6 @@
 import { SyntaxNode } from "@lezer/common";
 import { MarkdownConfig, Table } from "@lezer/markdown";
+import { isImageData } from "../utils/ImageData";
 import { isMergeMark, mergeMarkText } from "../utils/MergeMarks";
 import { markdownGrammar } from "./MarkdownGrammar";
 
@@ -14,7 +15,9 @@ export type Inline =
   | { t: "em" | "strong" | "strike"; children: Inline[] }
   | { t: "code"; text: string }
   /** No href: its URL isn't one to follow (not http, https or mailto, or a missing reference). */
-  | { t: "link"; href?: string; children: Inline[] };
+  | { t: "link"; href?: string; children: Inline[] }
+  /** One in the note's text (see ImageData); another one's URL is a link's, as the page can't load it. */
+  | { t: "image"; src: string; caption: string; pos: number };
 
 export type Align = "left" | "center" | "right" | undefined;
 
@@ -78,7 +81,8 @@ export function parseMarkdown(text: string): Block[] {
     const mark: Block = { t: "merge", pos: lineStart, text: mergeMarkText(line) };
     return [mark, ...parseMarkdown(text.slice(0, lineStart) + blank(line) + text.slice(lineEnd))];
   }
-  if (/^ {0,3}#{1,6}(\s|$)/.test(line)) return parse(text);
+  // A heading already; or an image, which is no title.
+  if (/^ {0,3}#{1,6}(\s|$)/.test(line) || /^\s*!\[[^\]\n]*\]\(data:image\//.test(line)) return parse(text);
   const contentStart = lineStart + /^\s*(?:>\s?|[-*+]\s+(?:\[[ xX]\]\s+)?|\d{1,9}[.)]\s+)*/.exec(line)![0].length;
   // Blanked out as spaces, what isn't parsed keeps every offset where it was.
   const body = blank(text.slice(0, lineEnd)) + text.slice(lineEnd);
@@ -365,8 +369,14 @@ class Builder {
         this.lineStart = false;
         break;
       }
+      case "Image": {
+        const url = node.getChild("URL");
+        const src = url ? this.text.slice(url.from, url.to) : "";
+        out.push(isImageData(src) ? { t: "image", src, caption: plainText(this.link(node)), pos: node.from } : this.link(node));
+        this.lineStart = false;
+        break;
+      }
       case "Link":
-      case "Image":
         out.push(this.link(node));
         this.lineStart = false;
         break;
@@ -414,6 +424,21 @@ class Builder {
       if (target === undefined && !label) return { t: "text", text: this.text.slice(node.from, node.to), pos: node.from };
     }
     return { t: "link", href: target === undefined ? undefined : safeHref(target), children };
+  }
+}
+
+/** Its text, formatting aside: an image's caption. */
+function plainText(node: Inline): string {
+  switch (node.t) {
+    case "text":
+    case "code":
+      return node.text;
+    case "br":
+      return " ";
+    case "image":
+      return node.caption;
+    default:
+      return node.children.map(plainText).join("");
   }
 }
 

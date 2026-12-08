@@ -76,6 +76,11 @@ export const Platform = {
     return native === undefined;
   },
 
+  /** Picking images to put in a note, likewise: pasting one works everywhere. */
+  canPickImages(): boolean {
+    return native === undefined;
+  },
+
   /** Several servers, each with its own notes on the device: in the apps that can be asked (see NativeServers). */
   canSwitchServers(): boolean {
     return native?.call !== undefined;

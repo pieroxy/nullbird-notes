@@ -1897,6 +1897,109 @@ body.resizing {
   }
 }
 
+// Images in a note (see ImageViewer.ts): fitted to the note, never enlarged, never taller than most
+// of the screen; a border, for a screenshot's white to stand out from the page's.
+figure.noteimage {
+  margin: 0;
+
+  img {
+    display: block;
+    max-width: 100%;
+    max-height: 70vh;
+    height: auto;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    cursor: zoom-in;
+  }
+
+  figcaption {
+    margin-top: 4px;
+    color: var(--text-muted);
+    font-size: scaled(13px);
+    line-height: 1.4;
+  }
+}
+
+.imageblock, .imagerow {
+  margin: 0 0 .75em;
+}
+
+// Several images one after the other: a row at one height, wrapping where it's narrow.
+.imagerow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px;
+
+  figure.noteimage {
+    max-width: 100%;
+  }
+
+  img {
+    width: auto;
+    height: clamp(120px, 30vh, 220px);
+    max-height: none;
+    object-fit: contain;
+  }
+}
+
+// In a line of text: the line's height.
+img.inlineimage {
+  height: 1.2em;
+  width: auto;
+  vertical-align: text-bottom;
+  border-radius: 2px;
+  cursor: zoom-in;
+}
+
+// As in the editor (see ImageChips.ts): where the text matters more, a diff.
+.imagechip {
+  color: var(--text-muted);
+  white-space: nowrap;
+  cursor: zoom-in;
+
+  img {
+    height: 1.2em;
+    width: auto;
+    max-width: 3em;
+    margin-right: .3em;
+    object-fit: cover;
+    vertical-align: text-bottom;
+    border: 1px solid var(--border);
+    border-radius: 2px;
+  }
+}
+
+// An image over the whole page (see openImage): above everything, dialogs included.
+.imageviewer {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+  background: rgb(0 0 0 / 90%);
+  cursor: zoom-out;
+
+  img {
+    max-width: 100%;
+    max-height: 100%;
+    min-height: 0;
+    flex: 0 1 auto;
+    object-fit: contain;
+  }
+
+  .imageviewercaption {
+    padding: 0 16px 12px;
+    color: #fff;
+    font-size: scaled(14px);
+    text-align: center;
+  }
+}
+
 // Publishing the open note, its link (see PublishPanel): over the note, as the find bar.
 // The formatting stripe (see NoteEditor.formatBar): icons with a word under each, short enough
 // for a phone's width.

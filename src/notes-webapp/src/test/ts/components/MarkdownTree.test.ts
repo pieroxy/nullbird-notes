@@ -1,7 +1,7 @@
 import { MERGE_TAG } from "../../../ts/auto/Constants";
 import { Block, Inline, parseMarkdown, toggledTask } from "../../../ts/components/MarkdownTree";
 
-/** Inline content as a compact string: *em*, **strong**, ~~strike~~, `code`, [text](href), / for a break. */
+/** Inline content as a compact string: *em*, **strong**, ~~strike~~, `code`, [text](href), ![caption], / for a break. */
 function inline(nodes: Inline[]): string {
   return nodes.map((node) => {
     switch (node.t) {
@@ -12,9 +12,34 @@ function inline(nodes: Inline[]): string {
       case "strike": return "~~" + inline(node.children) + "~~";
       case "code": return "`" + node.text + "`";
       case "link": return "[" + inline(node.children) + "](" + (node.href ?? "-") + ")";
+      case "image": return "![" + node.caption + "]";
     }
   }).join("");
 }
+
+const DATA = "data:image/webp;base64,UklGRabc+/9=";
+
+describe("images", () => {
+  test("a data URL image is an image, captioned with its text, formatting aside", () => {
+    const block = only("![The *white*board](" + DATA + ")");
+    expect(block.t === "p" && block.children).toEqual([{ t: "image", src: DATA, caption: "The whiteboard", pos: HEAD.length }]);
+  });
+
+  test("an image with another URL stays a link: the page can't load it", () => {
+    const block = only("![Logo](https://example.com/logo.png)");
+    expect(block.t === "p" && inline(block.children)).toBe("[Logo](https://example.com/logo.png)");
+  });
+
+  test("images on consecutive lines are one paragraph", () => {
+    const block = only("![a](" + DATA + ")\n![b](" + DATA + ")");
+    expect(block.t === "p" && inline(block.children)).toBe("![a]/![b]");
+  });
+
+  test("an image first is no title", () => {
+    const blocks = parseMarkdown("![a](" + DATA + ")\nText");
+    expect(blocks[0].t).toBe("p");
+  });
+});
 
 /** After a heading line: the first line is the title otherwise (see the title tests). Offsets shift by 4. */
 const HEAD = "# t\n";

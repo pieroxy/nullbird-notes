@@ -396,6 +396,24 @@ public class UserNoteStoreTest {
   }
 
   @Test
+  public void theTitleStopsAtAnImage() {
+    String image = "data:image/webp;base64,UklGRiQAAAB+/09=";
+    assertEquals("Whiteboard", UserNoteStore.title("![Whiteboard](" + image + ")\nbody"));
+    assertEquals("", UserNoteStore.title("  ![](" + image + ")  "));
+    assertEquals("See a $1 \\ b", UserNoteStore.title("See ![a $1 \\ b](" + image + ") and ![c](" + image + ")"));
+    assertEquals("![Logo](https://example.com/logo.png)", UserNoteStore.title("![Logo](https://example.com/logo.png)"));
+    assertEquals("[Docs](https://example.com)", UserNoteStore.title("[Docs](https://example.com)"));
+  }
+
+  @Test
+  public void aLongLineOfImageMarksTakesNoTime() {
+    String line = "![".repeat(5_000_000) + "](data:image/png;base64,AA";
+    long start = System.nanoTime();
+    UserNoteStore.title(line);
+    assertTrue(System.nanoTime() - start < 2_000_000_000L);
+  }
+
+  @Test
   public void titleSkipsMergeMarks() {
     assertEquals("Title", UserNoteStore.title(Merge3.MARKER + "\nTitle\nbody"));
     assertEquals("Title", UserNoteStore.title("\n" + Merge3.MARKER + "\n\nTitle"));

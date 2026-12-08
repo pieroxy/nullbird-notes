@@ -9,6 +9,9 @@ import { continueList } from "../utils/ListContinuation";
 import { formatList, ListKind, taskShorthand } from "../utils/ListFormat";
 import { isMergeMark, removedMergeMark } from "../utils/MergeMarks";
 import { htmlToMarkdown } from "../utils/PasteMarkdown";
+import { encodeImage } from "../utils/ImageEncode";
+import { Platform } from "../utils/Platform";
+import { imageChips } from "./ImageChips";
 import { syntaxTree } from "@codemirror/language";
 import { SyntaxNode } from "@lezer/common";
 import { MAX_MATCHES, Range } from "../utils/Search";
@@ -60,6 +63,8 @@ export interface NoteEditorAttrs {
   formatting: boolean;
   /** Changed to replace the selection with {@code text} (none: nothing), then take the focus if {@code focus}. */
   insertCommand?: { text: string; focus: boolean; seq: number };
+  /** An image pasted, dropped or picked couldn't be read. */
+  onImageError: (message: string) => void;
 }
 
 /** On changes synced from elsewhere: not the user's to undo, nor to report back as an edit. */
@@ -299,6 +304,69 @@ const markdownPaste = EditorView.domEventHandlers({
   },
 });
 
+function imageFiles(data: DataTransfer | null): File[] {
+  return data ? [...data.files].filter((file) => file.type.startsWith("image/")) : [];
+}
+
+/** Its name without its extension, as an image's caption: no brackets, which would end it. */
+function captionOf(file: File): string {
+  return file.name.replace(/\.[^.]*$/, "").replace(/[[\]\n\r]/g, " ").trim();
+}
+
+/**
+ * Each image, encoded (see ImageEncode), on a line of its own at the selection as it is once
+ * they're ready: consecutive ones make a row (see MarkdownView). Captioned with their file names,
+ * unless {@code captioned} is false: a pasted image's is meaningless ("image.png").
+ */
+async function insertImages(view: EditorView, files: File[], captioned: boolean, onError: (message: string) => void) {
+  const lines: string[] = [];
+  for (const file of files) {
+    try {
+      const { dataUrl } = await encodeImage(file);
+      lines.push("![" + (captioned ? captionOf(file) : "") + "](" + dataUrl + ")");
+    } catch {
+      onError("“" + file.name + "” couldn't be read as an image.");
+    }
+  }
+  if (lines.length === 0 || !view.dom.isConnected) return;
+  const { from, to } = view.state.selection.main;
+  const doc = view.state.doc;
+  const insert = (from === doc.lineAt(from).from ? "" : "\n") + lines.join("\n") + (to === doc.lineAt(to).to ? "" : "\n");
+  view.dispatch({ changes: { from, to, insert }, selection: { anchor: from + insert.length }, scrollIntoView: true, userEvent: "input.paste" });
+}
+
+/** Image files pasted or dropped, in any note: ahead of a paste's text, as a copied image may come with HTML. */
+function imageInput(onError: (message: string) => void): Extension {
+  return EditorView.domEventHandlers({
+    paste(event, view) {
+      const files = imageFiles(event.clipboardData);
+      if (files.length === 0) return false;
+      event.preventDefault();
+      void insertImages(view, files, false, onError);
+      return true;
+    },
+    drop(event, view) {
+      const files = imageFiles(event.dataTransfer);
+      if (files.length === 0) return false;
+      event.preventDefault();
+      const pos = view.posAtCoords({ x: event.clientX, y: event.clientY });
+      if (pos !== null) view.dispatch({ selection: { anchor: pos } });
+      void insertImages(view, files, true, onError);
+      return true;
+    },
+  });
+}
+
+/** The picker of the device: its files, or on a phone, its photos and camera. */
+function pickImages(view: EditorView, onError: (message: string) => void) {
+  const input = document.createElement("input");
+  input.type = "file";
+  input.accept = "image/*";
+  input.multiple = true;
+  input.onchange = () => void insertImages(view, [...(input.files ?? [])], true, onError);
+  input.click();
+}
+
 /**
  * Styles inside the editor's shadow root, where the page's stylesheet doesn't apply: CSS variables
  * still do.
@@ -339,6 +407,12 @@ const theme = EditorView.theme({
 export class NoteEditor implements m.ClassComponent<NoteEditorAttrs> {
   private editor?: EditorView;
   private onEdit?: (text: string) => void;
+  private onImageError?: (message: string) => void;
+  /** Called once images are encoded, outside of mithril's events. */
+  private readonly imageError = (message: string) => {
+    this.onImageError?.(message);
+    m.redraw();
+  };
   private readonly options = new Compartment();
   private optionsKey?: string;
   /** The text last reported or applied: comparing with it spares rebuilding the document's string. */
@@ -357,6 +431,7 @@ export class NoteEditor implements m.ClassComponent<NoteEditorAttrs> {
   oncreate({ attrs, dom }: m.VnodeDOM<NoteEditorAttrs>) {
     this.dom = dom as HTMLElement;
     this.onEdit = attrs.onEdit;
+    this.onImageError = attrs.onImageError;
     this.text = attrs.note.text;
     this.optionsKey = optionsKey(attrs);
     this.lastInsertSeq = attrs.insertCommand?.seq;
@@ -368,6 +443,9 @@ export class NoteEditor implements m.ClassComponent<NoteEditorAttrs> {
       state: EditorState.create({
         doc: attrs.note.text,
         extensions: [
+          // First: ahead of the Markdown paste (see options).
+          imageInput(this.imageError),
+          imageChips,
           history(),
           listKeymap,
           keymap.of([...standardKeymap, ...historyKeymap, indentWithTab]),
@@ -401,6 +479,7 @@ export class NoteEditor implements m.ClassComponent<NoteEditorAttrs> {
   onupdate({ attrs }: m.VnodeDOM<NoteEditorAttrs>) {
     const view = this.editor!;
     this.onEdit = attrs.onEdit;
+    this.onImageError = attrs.onImageError;
     this.syncText(attrs.note.text);
     if (optionsKey(attrs) !== this.optionsKey) {
       this.optionsKey = optionsKey(attrs);
@@ -497,7 +576,7 @@ export class NoteEditor implements m.ClassComponent<NoteEditorAttrs> {
       note.metaError ? m(".banner.error", "A change to the tags or options was refused by the server: " + note.metaError.message) : null,
       attrs.find ? findBar(attrs.find) : null,
       attrs.publishing ? m(PublishPanel, { noteId: note.id, token: attrs.publishing.token, onClose: attrs.publishing.onClose }) : null,
-      attrs.formatting && attrs.markdown && !attrs.viewing ? formatBar(() => this.editor) : null,
+      attrs.formatting && attrs.markdown && !attrs.viewing ? formatBar(() => this.editor, this.imageError) : null,
       m(".cmhost" + (attrs.viewing ? ".hidden" : "")),
       attrs.viewing ? m(MarkdownView, {
         text: note.text,
@@ -542,21 +621,33 @@ const FORMATS: { icon: IconName; label: string; title: string; run: (view: Edito
 
 /**
  * Formatting a Markdown note without typing its marks: easier on a phone, with no Tab key. Its
- * buttons never take the focus: a phone's keyboard stays up, the selection stays.
+ * buttons never take the focus: a phone's keyboard stays up, the selection stays. Images last:
+ * the picker opens without the editor's focus, which would bring a phone's keyboard up under it.
  */
-function formatBar(editor: () => EditorView | undefined): m.Children {
-  return m(".formatbar", { role: "toolbar", "aria-label": "Formatting" }, FORMATS.map((group) => m(".formatgroup", group.map((format) =>
-    m("button.formatbutton", {
+function formatBar(editor: () => EditorView | undefined, onImageError: (message: string) => void): m.Children {
+  return m(".formatbar", { role: "toolbar", "aria-label": "Formatting" }, [
+    ...FORMATS.map((group) => m(".formatgroup", group.map((format) =>
+      m("button.formatbutton", {
+        type: "button",
+        title: format.title,
+        onmousedown: (e: MouseEvent) => e.preventDefault(),
+        onclick: () => {
+          const view = editor();
+          if (!view) return;
+          format.run(view);
+          view.focus();
+        },
+      }, [icon(format.icon), m("span", format.label)])))),
+    Platform.canPickImages() ? m(".formatgroup", m("button.formatbutton", {
       type: "button",
-      title: format.title,
+      title: "Insert images",
       onmousedown: (e: MouseEvent) => e.preventDefault(),
       onclick: () => {
         const view = editor();
-        if (!view) return;
-        format.run(view);
-        view.focus();
+        if (view) pickImages(view, onImageError);
       },
-    }, [icon(format.icon), m("span", format.label)])))));
+    }, [icon("image"), m("span", "Image")])) : null,
+  ]);
 }
 
 /** The line at the top of the editor, and how far below the top it starts (negative: partly scrolled off). */

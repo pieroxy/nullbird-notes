@@ -24,7 +24,8 @@ public class SecurityHeadersFilter extends HttpFilter {
       "default-src 'none'",
       "script-src 'self'",
       "style-src 'self'",
-      "img-src 'self'",
+      // Images in notes are data URLs, in their text (see ImageEncode.ts).
+      "img-src 'self' data:",
       // The fonts the admin installed (/fonts/), loaded by the page's script (see Fonts.ts).
       "font-src 'self'",
       "connect-src 'self'",

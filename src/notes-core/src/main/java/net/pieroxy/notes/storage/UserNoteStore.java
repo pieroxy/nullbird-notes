@@ -83,6 +83,8 @@ public class UserNoteStore {
   /** Lowercase UUID: note IDs name folders. */
   public static final Pattern NOTE_ID_PATTERN = Pattern.compile("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}");
   static final int TITLE_MAX_LENGTH = 100;
+  /** Where an image's data starts, in a note's text: "![caption](data:image/…;base64,…)" (see ImageData.ts). */
+  private static final String IMAGE_DATA = "](data:";
   private static final Pattern REVISION_FILE_PATTERN = Pattern.compile("(\\d+)\\.json\\.lz4");
   /** Bounds the splices applied to read an old revision. */
   static final int FULL_REVISION_INTERVAL = 200;
@@ -701,16 +703,26 @@ public class UserNoteStore {
 
   /**
    * The first non-blank line, trimmed, at most {@link #TITLE_MAX_LENGTH} code points; a merge's mark
-   * (see Merge3) isn't one.
+   * (see Merge3) isn't one. As the web app's (see format.ts): cut where an image's data starts, the
+   * image's "![" left out, so that "![Whiteboard](data:…" is "Whiteboard".
    */
   public static String title(String content) {
     for (String line : content.split("\n", -1)) {
-      String trimmed = line.strip();
-      if (trimmed.isEmpty() || line.startsWith(Merge3.TAG)) continue;
+      if (line.isBlank() || line.startsWith(Merge3.TAG)) continue;
+      String trimmed = beforeImageData(line).strip();
       if (trimmed.codePointCount(0, trimmed.length()) <= TITLE_MAX_LENGTH) return trimmed;
       return trimmed.substring(0, trimmed.offsetByCodePoints(0, TITLE_MAX_LENGTH));
     }
     return "";
+  }
+
+  /** {@code line} up to its first image's data, without that image's "![": by position, in one pass. */
+  static String beforeImageData(String line) {
+    int cut = line.indexOf(IMAGE_DATA);
+    if (cut < 0) return line;
+    String before = line.substring(0, cut);
+    int open = before.lastIndexOf("![");
+    return open < 0 ? before : before.substring(0, open) + before.substring(open + 2);
   }
 
   /** A missing storeId is created and saved right away: it must not change once a client has seen it. */

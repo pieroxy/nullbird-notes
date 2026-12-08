@@ -1,3 +1,5 @@
+import { blankImageData } from "./ImageData";
+
 /**
  * Searching notes, as pure functions. Texts are compared folded: lowercase, accents removed, one
  * UTF-16 unit for one, so that a position in the folded text is the same in the note.
@@ -114,16 +116,26 @@ function firstLineEnd(text: string): number {
   return newline < 0 ? text.length : newline;
 }
 
-/** Folded texts, kept until a note's text changes. */
+/** Folded texts, kept until a note's text changes. Images' data is blanked (see ImageData): never matched, never shown. */
 export class SearchIndex {
-  private readonly folded = new Map<string, { text: string; folded: string }>();
+  private readonly folded = new Map<string, { text: string; blanked: string; folded: string }>();
 
   get(id: string, text: string): string {
+    return this.entry(id, text).folded;
+  }
+
+  /** The text, images' data blanked: for snippets. */
+  blanked(id: string, text: string): string {
+    return this.entry(id, text).blanked;
+  }
+
+  private entry(id: string, text: string): { text: string; blanked: string; folded: string } {
     const cached = this.folded.get(id);
-    if (cached && cached.text === text) return cached.folded;
-    const folded = fold(text);
-    this.folded.set(id, { text, folded });
-    return folded;
+    if (cached && cached.text === text) return cached;
+    const blanked = blankImageData(text);
+    const entry = { text, blanked, folded: fold(blanked) };
+    this.folded.set(id, entry);
+    return entry;
   }
 
   /** Forgets the notes not in {@code ids}. */

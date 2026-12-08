@@ -596,7 +596,7 @@ export class NotesPage extends AbstractPage<NotesPageAttrs> {
         filter: this.filter,
         onFilter,
         ...this.searchAttrs(),
-        snippetOf: terms.length > 0 ? (note: LocalNote) => snippet(note.text, folded(note), terms) : undefined,
+        snippetOf: terms.length > 0 ? (note: LocalNote) => snippet(this.searchIndex.blanked(note.id, note.text), folded(note), terms) : undefined,
         selectedId: this.selectedId,
         onSelect: (id: string) => this.select(id),
         tagOptions,
@@ -636,6 +636,7 @@ export class NotesPage extends AbstractPage<NotesPageAttrs> {
           find,
           formatting: this.formatting,
           insertCommand: this.insertCommand,
+          onImageError: (message: string) => this.showToast(message),
         })
         : m("section.editor.none", { key: "none" }, m(".empty", "Select a note or create one.")),
     };
