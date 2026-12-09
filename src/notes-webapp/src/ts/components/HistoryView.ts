@@ -41,12 +41,13 @@ interface Version {
  * Images' data URLs as short tokens, the same for the same image, while versions are compared:
  * the words of their base64 would drown what changed. Shown back as images.
  */
-class ImageTokens {
+export class ImageTokens {
   private readonly ids = new Map<string, number>();
   private readonly urls: string[] = [];
 
+  /** The tokens' own characters, if the text has any, show as U+FFFD (�): they'd be taken for a token. */
   tokenize(text: string): string {
-    return replaceImageData(text, (url) => {
+    return replaceImageData(text.replace(/[\uE000\uE001]/g, "\uFFFD"), (url) => {
       let id = this.ids.get(url);
       if (id === undefined) {
         id = this.urls.push(url) - 1;
