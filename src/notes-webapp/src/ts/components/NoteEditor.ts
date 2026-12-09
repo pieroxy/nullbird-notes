@@ -67,6 +67,12 @@ export interface NoteEditorAttrs {
   onImageError: (message: string) => void;
 }
 
+/**
+ * Where each note was left: what showed at its top (editor or view) and its selection. In memory
+ * only: it helps going back and forth between notes, not reopening one days later.
+ */
+const leftAt = new Map<string, { top?: ScrollAnchor; anchor: number; head: number }>();
+
 /** On changes synced from elsewhere: not the user's to undo, nor to report back as an edit. */
 const remote = Annotation.define<boolean>();
 
@@ -436,6 +442,11 @@ export class NoteEditor implements m.ClassComponent<NoteEditorAttrs> {
   private anchor?: ScrollAnchor;
   private dom?: HTMLElement;
 
+  /** Back where it was left, unless a search shows its match: for the view's first render too. */
+  oninit({ attrs }: m.Vnode<NoteEditorAttrs>) {
+    if (!attrs.find?.matches[attrs.find.current]) this.anchor = leftAt.get(attrs.note.id)?.top;
+  }
+
   oncreate({ attrs, dom }: m.VnodeDOM<NoteEditorAttrs>) {
     this.dom = dom as HTMLElement;
     this.onEdit = attrs.onEdit;
@@ -474,8 +485,22 @@ export class NoteEditor implements m.ClassComponent<NoteEditorAttrs> {
       }),
     });
     this.wasViewing = attrs.viewing;
+    this.restore(attrs.note.id);
     if (attrs.note.text === "" && !attrs.viewing) this.editor.focus();
     this.showFind(attrs);
+  }
+
+  /** The note may have changed since, synced from elsewhere: positions past its end are dropped. */
+  private restore(id: string) {
+    const left = leftAt.get(id);
+    if (!left) return;
+    const view = this.editor!;
+    const length = view.state.doc.length;
+    const top = this.anchor && !this.wasViewing && this.anchor.pos <= length ? this.anchor : undefined;
+    view.dispatch({
+      selection: left.anchor <= length && left.head <= length ? { anchor: left.anchor, head: left.head } : undefined,
+      effects: top ? EditorView.scrollIntoView(top.pos, { y: "start", yMargin: Math.max(0, top.offset) }) : [],
+    });
   }
 
   /** Before the side being left is gone. */
@@ -504,8 +529,13 @@ export class NoteEditor implements m.ClassComponent<NoteEditorAttrs> {
     }
   }
 
-  onremove() {
-    this.editor?.destroy();
+  /** Still in the document: its layout can be read. */
+  onremove({ attrs }: m.VnodeDOM<NoteEditorAttrs>) {
+    const view = this.editor;
+    if (!view) return;
+    const { anchor, head } = view.state.selection.main;
+    leftAt.set(attrs.note.id, { top: this.wasViewing ? viewTop(this.dom!) : editorTop(view), anchor, head });
+    view.destroy();
   }
 
   private syncText(text: string) {
