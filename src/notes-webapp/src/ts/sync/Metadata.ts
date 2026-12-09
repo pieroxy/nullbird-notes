@@ -14,6 +14,10 @@ export const PINNED = "pinned";
 export const MARKDOWN = "markdown";
 export const MONOSPACE = "monospace";
 export const NOWRAP = "nowrap";
+/** A starred note's place in the star menu (see StarOrder). Not a boolean; unknown to the server. */
+export const STAR_RANK = "starrank";
+/** A line above the starred note in the star menu. Unknown to the server. */
+export const STAR_BREAK = "starbreak";
 /** Not a boolean: the token of the note's public link. Set by the server only (see PublishPanel). */
 export const PUBLISHED = "published";
 /** A level of a nested tag (see TagTree): "acme" in "work/clients/acme". */

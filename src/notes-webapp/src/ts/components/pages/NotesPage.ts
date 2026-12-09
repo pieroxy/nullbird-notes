@@ -1,6 +1,7 @@
 import m from "mithril";
 import { LocalNote } from "../../sync/LocalNote";
-import { isOn, MARKDOWN, MONOSPACE, NOWRAP, optionsOf, PINNED, publishedToken, retagged, tagsOf } from "../../sync/Metadata";
+import { isOn, MARKDOWN, MONOSPACE, NOWRAP, optionsOf, PINNED, publishedToken, retagged, STAR_BREAK, STAR_RANK, tagsOf } from "../../sync/Metadata";
+import { moveStar, starOrder } from "../../utils/StarOrder";
 import { activeSort, AppliedOptions, appliedOptions, decidingTags, defaultFlag, FlagKey, fromTags, ownValueFor, SortOrder } from "../../utils/NoteOptions";
 import { tagFontValue, useTagFonts } from "../../utils/Fonts";
 import { compareNotes } from "../../sync/Outcomes";
@@ -30,6 +31,7 @@ import { NoteList } from "../NoteList";
 import { noteSearch } from "../NoteSearch";
 import { phaseStatus, SyncStatusIndicator } from "../SyncStatusIndicator";
 import { TagPanel, tagSearch } from "../TagPanel";
+import { StarOrderDialog } from "../StarOrderDialog";
 import { TagSettings } from "../TagSettings";
 import { TrashedNote } from "../TrashedNote";
 import { HistoryView } from "../HistoryView";
@@ -103,6 +105,8 @@ export class NotesPage extends AbstractPage<NotesPageAttrs> {
   private history = false;
   /** The tag whose settings are open (see TagSettings). */
   private tagSettings?: string;
+  /** The dialog to order the starred notes shown. */
+  private starOrdering = false;
   /** A message at the bottom of the screen for a few seconds, with what undoes it. */
   private toast?: { message: string; undo?: () => void };
   private toastTimer?: ReturnType<typeof setTimeout>;
@@ -217,6 +221,7 @@ export class NotesPage extends AbstractPage<NotesPageAttrs> {
         m(".scrim.tagscrim", { key: "tagscrim", "aria-hidden": "true", onclick: () => this.closeDrawer() }),
       ]),
       engine && this.tagSettings ? this.tagSettingsDialog(engine, this.tagSettings) : null,
+      engine && this.starOrdering ? this.starOrderDialog(engine) : null,
       engine && selected && !selected.deleted && this.history ? this.historyView(engine, selected) : null,
       this.toast ? m(".toast", { role: "status" }, [
         m("span", this.toast.message),
@@ -385,24 +390,41 @@ export class NotesPage extends AbstractPage<NotesPageAttrs> {
   }
 
   /**
-   * Starring the open note, and the starred notes, alphabetically: opening one leaves the tags and
-   * the search as they are.
+   * Starring the open note, and the starred notes, in the user's order (see StarOrder): opening one
+   * leaves the tags and the search as they are.
    */
   private starMenu(engine: SyncEngine, open: LocalNote | undefined): m.Children {
     const starred = !!open && isOn(open, PINNED);
-    const notes = engine.list().filter((note) => isOn(note, PINNED))
-      .map((note) => ({ id: note.id, title: (note.text || !note.info ? titleAndExcerpt(note.text).title : note.info.title) || "New note" }))
-      .sort((a, b) => a.title.localeCompare(b.title));
+    const notes = starOrder(engine.list());
     return m(Dropdown, { label: "Starred notes", triggerClass: "icon.starmenu" + (starred ? ".starred" : ""), align: "right", trigger: icon("star") }, [
       open ? [
-        m("button.menuitem", { type: "button", onclick: () => engine.setOption(open.id, PINNED, !starred) },
+        m("button.menuitem", { type: "button", onclick: () => engine.setStarred(open.id, !starred) },
           starred ? "Unstar this note" : "Star this note"),
         m(".menuseparator"),
       ] : null,
       notes.length > 0
-        ? m(".starlist", notes.map((note) => m("button.menuitem", { type: "button", title: note.title, onclick: () => this.select(note.id) }, note.title)))
+        ? m(".starlist", notes.map((note, index) => [
+          note.breakAbove && index > 0 ? m(".menuseparator") : null,
+          m("button.menuitem", { type: "button", title: note.title, onclick: () => this.select(note.id) }, note.title),
+        ]))
         : m("p.muted", "No starred notes yet."),
+      notes.length > 1 ? [
+        m(".menuseparator"),
+        m("button.menuitem", { type: "button", onclick: () => (this.starOrdering = true) }, "Reorder…"),
+      ] : null,
     ]);
+  }
+
+  private starOrderDialog(engine: SyncEngine): m.Children {
+    return m(StarOrderDialog, {
+      notes: starOrder(engine.list()),
+      // From the notes as they are now, not as drawn.
+      onMove: (id: string, by: number) => {
+        for (const { id: moved, rank } of moveStar(starOrder(engine.list()), id, by)) engine.setOptionValue(moved, STAR_RANK, rank);
+      },
+      onBreak: (id: string, on: boolean) => engine.setOption(id, STAR_BREAK, on),
+      onClose: () => (this.starOrdering = false),
+    });
   }
 
   private tagSettingsDialog(engine: SyncEngine, tag: string): m.Children {

@@ -3,7 +3,8 @@ import { ApiError, ApiErrorKind } from "../utils/api/Api";
 import { LocalNote } from "./LocalNote";
 import { LocalStore, StoreGoneError, SyncMeta } from "./LocalStore";
 import {
-  addTag, applyMetaResult, hasMetaToPush, isValidTag, metaChangeOf, TAG_RULE, noOps, prepareMeta, removeTag, retaggedNote, setOption, tagsOf,
+  addTag, applyMetaResult, hasMetaToPush, isValidTag, metaChangeOf, TAG_RULE, noOps, optionsOf, PINNED, prepareMeta, removeTag, retaggedNote, setOption,
+  STAR_BREAK, STAR_RANK, tagsOf,
 } from "./Metadata";
 import {
   applyPushResult, applyRemote, changeOf, created, deletedLocally, edited, forResync, haveRevision, isPushable, needsFetch,
@@ -442,6 +443,16 @@ export class SyncEngine {
   setOption(id: string, key: string, on: boolean) {
     const note = this.notes.get(id);
     if (note) this.changeMeta(note, setOption(note.metaOps ?? noOps(), key, on ? "true" : undefined));
+  }
+
+  /** Unstarred, it leaves its place and line too: starred again, it starts over at the end. */
+  setStarred(id: string, on: boolean) {
+    this.setOption(id, PINNED, on);
+    const note = this.notes.get(id);
+    if (on || !note) return;
+    const options = optionsOf(note);
+    if (options[STAR_RANK] !== undefined) this.setOptionValue(id, STAR_RANK, undefined);
+    if (options[STAR_BREAK] !== undefined) this.setOptionValue(id, STAR_BREAK, undefined);
   }
 
   /** A note never edited becomes dirty: the server must have it before it can take its metadata. */

@@ -3231,6 +3231,43 @@ $tag-colors: red, orange, yellow, green, teal, blue, purple, pink;
   font-size: scaled(12px);
 }
 
+// The starred notes to order (see StarOrderDialog.ts): one line each, its line above as in the menu.
+.starorderlist {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 0;
+
+    &.breakabove {
+      margin-top: 6px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+    }
+  }
+
+  .startitle {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .breaktoggle {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    color: var(--text-muted);
+    font-size: scaled(12px);
+    white-space: nowrap;
+  }
+}
+
 // Searching: the notes of hidden tags that match too.
 .notelist .hiddenmatches {
   padding: 6px 14px;
