@@ -135,6 +135,8 @@ public abstract class BaseApiEndpoint<I, O> implements ApiEndpoint {
     } else {
       logger.log(Level.SEVERE, "Endpoint " + getClass().getSimpleName() + " failed", error);
       res.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
+      // Its message may hold file paths or other internals: the log has it.
+      return ApiResponse.buildErrResult("Something went wrong on the server: its log has the details.");
     }
     return ApiResponse.buildErrResult(error.getMessage());
   }

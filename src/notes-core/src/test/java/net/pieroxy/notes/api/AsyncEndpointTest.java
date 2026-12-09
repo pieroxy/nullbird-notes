@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 /** The asynchronous side of BaseApiEndpoint, through a real embedded Tomcat. */
@@ -53,6 +54,14 @@ public class AsyncEndpointTest {
 
     assertEquals(400, response.status());
     assertEquals("{\"ok\":false,\"error\":\"Failed on purpose.\"}", response.body());
+  }
+
+  @Test
+  public void anUnexpectedErrorKeepsItsMessageToTheLog() throws Exception {
+    TestServer.Response response = client.get("TestDelay", "{\"delayMillis\":0,\"crash\":true}");
+
+    assertEquals(500, response.status());
+    assertFalse(response.body(), response.body().contains("/secret/path"));
   }
 
   @Test
