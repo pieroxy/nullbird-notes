@@ -7,6 +7,7 @@ import { tagFontValue, useTagFonts } from "../../utils/Fonts";
 import { compareNotes } from "../../sync/Outcomes";
 import { movesFor } from "../../sync/TagOrder";
 import { isUnder, nearest, parentOf, siblingsOf, withSiblingMoved } from "../../utils/TagTree";
+import { reportPendingEdits } from "../../sync/PendingEdits";
 import { session } from "../../sync/Session";
 import { SyncEngine } from "../../sync/SyncEngine";
 import { Auth } from "../../utils/Auth";
@@ -177,6 +178,8 @@ export class NotesPage extends AbstractPage<NotesPageAttrs> {
     clearTimeout(this.tagsClose);
     this.following?.stop();
     clearTimeout(this.toastTimer);
+    // Before it's judged empty: typing is reported a moment later (see NoteEditor).
+    reportPendingEdits();
     if (this.selectedId) this.engine?.discardIfEmpty(this.selectedId);
   }
 
@@ -920,7 +923,10 @@ export class NotesPage extends AbstractPage<NotesPageAttrs> {
   private open(id: string | undefined) {
     const username = Auth.getUsername();
     if (username) saveLastNote(username, id);
-    if (this.selectedId && this.selectedId !== id) this.engine?.discardIfEmpty(this.selectedId);
+    if (this.selectedId && this.selectedId !== id) {
+      reportPendingEdits();
+      this.engine?.discardIfEmpty(this.selectedId);
+    }
     if (id !== this.selectedId) {
       this.matchIndex = id && this.search.trim() ? 0 : -1;
       this.jump++;

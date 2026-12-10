@@ -4,6 +4,7 @@ import { Decoration, DecorationSet, EditorView, keymap, placeholder, ViewPlugin,
 import m from "mithril";
 import { TagOptions } from "../auto/api-types";
 import { LocalNote } from "../sync/LocalNote";
+import { addPendingEdits } from "../sync/PendingEdits";
 import { computeSplice } from "../sync/Splice";
 import { continueList } from "../utils/ListContinuation";
 import { formatList, ListKind, taskShorthand } from "../utils/ListFormat";
@@ -72,6 +73,25 @@ export interface NoteEditorAttrs {
  * only: it helps going back and forth between notes, not reopening one days later.
  */
 const leftAt = new Map<string, { top?: ScrollAnchor; anchor: number; head: number }>();
+
+/**
+ * How long typing waits to be reported to the notes, from its last change: that redraws the page,
+ * which in between would delay the input to come. iOS sends the line break of an Enter that
+ * autocorrects a word some 20 ms after the correction, and CodeMirror waits 50 ms for it: later, it
+ * applies Enter itself, and then the line break as text, a second one.
+ */
+const REPORT_DELAY = 150;
+
+/**
+ * The note's text went from {@code base} to {@code text} elsewhere, while {@code typed} (over base)
+ * wasn't reported yet: the change to apply to the editor, over what's typed, and what's typed, now
+ * over text. Neither is lost.
+ */
+export function synced(base: string, text: string, typed: ChangeSet | undefined): { changes: ChangeSet; typed: ChangeSet | undefined } {
+  const splice = computeSplice(base, text);
+  const changes = ChangeSet.of({ from: splice.prefixLength, to: base.length - splice.suffixLength, insert: splice.middle }, base.length);
+  return typed ? { changes: changes.map(typed, true), typed: typed.map(changes) } : { changes, typed };
+}
 
 /** On changes synced from elsewhere: not the user's to undo, nor to report back as an edit. */
 const remote = Annotation.define<boolean>();
@@ -431,6 +451,27 @@ export class NoteEditor implements m.ClassComponent<NoteEditorAttrs> {
   private optionsKey?: string;
   /** The text last reported or applied: comparing with it spares rebuilding the document's string. */
   private text = "";
+  /** The changes typed since {@link text}, not reported yet: over it. */
+  private unreported?: ChangeSet;
+  private reportTimer?: ReturnType<typeof setTimeout>;
+  private stopPendingEdits?: () => void;
+  /** Its text, to the notes now. */
+  private readonly report = () => {
+    clearTimeout(this.reportTimer);
+    if (!this.unreported || !this.editor) return;
+    this.unreported = undefined;
+    this.text = this.editor.state.doc.toString();
+    this.onEdit!(this.text);
+  };
+  /**
+   * A press anywhere but in the text, or a shortcut: what it does may read the note from the notes.
+   * Not a plain key in the text: reporting then is what typing waits not to do.
+   */
+  private readonly reportFirst = (e: Event) => {
+    if (!this.unreported) return;
+    const inText = this.dom?.querySelector(".cmhost")?.contains(e.target as Node);
+    if (!inText || (e instanceof KeyboardEvent && (e.ctrlKey || e.metaKey))) this.report();
+  };
   private lastJump?: number;
   private lastMatches?: Range[];
   private lastCurrent?: number;
@@ -476,14 +517,20 @@ export class NoteEditor implements m.ClassComponent<NoteEditorAttrs> {
           caretInSightOnResize,
           this.options.of(options(attrs)),
           EditorView.updateListener.of((update) => {
-            if (update.docChanged && !update.transactions.some((tr) => tr.annotation(remote))) {
-              this.text = update.state.doc.toString();
-              this.onEdit!(this.text);
+            for (const tr of update.transactions) {
+              if (tr.docChanged && !tr.annotation(remote)) this.unreported = this.unreported ? this.unreported.compose(tr.changes) : tr.changes;
             }
+            if (!this.unreported) return;
+            clearTimeout(this.reportTimer);
+            if (update.view.hasFocus) this.reportTimer = setTimeout(this.report, REPORT_DELAY);
+            else this.report();
           }),
         ],
       }),
     });
+    this.stopPendingEdits = addPendingEdits(this.report);
+    document.addEventListener("pointerdown", this.reportFirst, true);
+    document.addEventListener("keydown", this.reportFirst, true);
     this.wasViewing = attrs.viewing;
     this.restore(attrs.note.id);
     if (attrs.note.text === "" && !attrs.viewing) this.editor.focus();
@@ -533,6 +580,10 @@ export class NoteEditor implements m.ClassComponent<NoteEditorAttrs> {
   onremove({ attrs }: m.VnodeDOM<NoteEditorAttrs>) {
     const view = this.editor;
     if (!view) return;
+    this.report();
+    this.stopPendingEdits?.();
+    document.removeEventListener("pointerdown", this.reportFirst, true);
+    document.removeEventListener("keydown", this.reportFirst, true);
     const { anchor, head } = view.state.selection.main;
     leftAt.set(attrs.note.id, { top: this.wasViewing ? viewTop(this.dom!) : editorTop(view), anchor, head });
     view.destroy();
@@ -540,15 +591,10 @@ export class NoteEditor implements m.ClassComponent<NoteEditorAttrs> {
 
   private syncText(text: string) {
     if (text === this.text) return;
-    const view = this.editor!;
-    const current = view.state.doc.toString();
+    const { changes, typed } = synced(this.text, text, this.unreported);
     this.text = text;
-    if (current === text) return;
-    const splice = computeSplice(current, text);
-    view.dispatch({
-      changes: { from: splice.prefixLength, to: current.length - splice.suffixLength, insert: splice.middle },
-      annotations: [remote.of(true), Transaction.addToHistory.of(false)],
-    });
+    this.unreported = typed;
+    if (!changes.empty) this.editor!.dispatch({ changes, annotations: [remote.of(true), Transaction.addToHistory.of(false)] });
   }
 
   /**
