@@ -1,4 +1,5 @@
 import m from "mithril";
+import { ask } from "../Toasts";
 import { NoteDefaults } from "../../auto/api-types";
 import { session } from "../../sync/Session";
 import { Auth } from "../../utils/Auth";
@@ -200,8 +201,8 @@ export class AccountPage extends AbstractPage<AccountPageAttrs> {
    */
   private async logout() {
     const pending = session.engine?.status().pending ?? 0;
-    if (pending > 0 && !confirm(pending + (pending > 1 ? " notes have" : " note has")
-      + " changes not synced yet, which will be lost. Log out anyway?")) return;
+    if (pending > 0 && !await ask(pending + (pending > 1 ? " notes have" : " note has")
+      + " changes not synced yet, which will be lost. Log out anyway?", { action: "Log out", danger: true })) return;
     this.loggingOut = true;
     const username = Auth.getUsername();
     if (username) {

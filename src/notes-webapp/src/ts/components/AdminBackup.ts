@@ -1,4 +1,5 @@
 import m from "mithril";
+import { ask } from "./Toasts";
 import { ApiEndpoints } from "../auto/ApiEndpoints";
 import { AdminBackup, AdminResult, Frequency } from "../auto/api-types";
 
@@ -158,8 +159,8 @@ export class BackupSection implements m.ClassComponent {
     this.act(ApiEndpoints.AdminBackupNow.call({}), "The backup couldn't be started.");
   }
 
-  private deactivate(backup: AdminBackup) {
-    if (!confirm("Stop the backups? Those already in " + backup.folder + " stay there.")) return;
+  private async deactivate(backup: AdminBackup) {
+    if (!await ask("Stop the backups? Those already in " + backup.folder + " stay there.", { action: "Stop backups" })) return;
     this.act(ApiEndpoints.AdminDeactivateBackup.call({}), "The backups couldn't be deactivated.");
   }
 

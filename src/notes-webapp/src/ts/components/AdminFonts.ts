@@ -1,4 +1,5 @@
 import m from "mithril";
+import { ask } from "./Toasts";
 import { FontFamily, FontStyle, UploadedFont } from "../auto/api-types";
 import { ApiEndpoints } from "../auto/ApiEndpoints";
 import { Api } from "../utils/api/Api";
@@ -219,7 +220,7 @@ export class FontsSection implements m.ClassComponent {
   }
 
   private async remove(font: FontFamily) {
-    if (!confirm("Delete the font " + font.name + "? Devices that use it go back to the default font.")) return;
+    if (!await ask("Delete the font " + font.name + "? Devices that use it go back to the default font.", { action: "Delete", danger: true })) return;
     try {
       this.fonts = (await ApiEndpoints.AdminDeleteFont.call({ id: font.id })).fonts;
     } catch (err) {

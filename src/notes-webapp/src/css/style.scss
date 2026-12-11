@@ -3001,23 +3001,55 @@ button.link {
   }
 }
 
-// A short message at the bottom (see NotesPage), with what undoes it.
-.toast {
+// The notice and the question at the top of every page (see Toasts.ts): above dialogs too.
+.toasts {
   position: fixed;
-  bottom: calc(16px + var(--safe-bottom));
-  left: 50%;
-  z-index: 30;
+  top: calc(8px + var(--safe-top));
+  right: 0;
+  left: 0;
+  z-index: 41;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 0 max(16px, var(--safe-right)) 0 max(16px, var(--safe-left));
+  // Only the toasts themselves take presses: the page shows between and around them.
+  pointer-events: none;
+}
+
+// Under a question: a press there is Cancel.
+.toastscrim {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: rgba(0, 0, 0, .2);
+  animation: toast-fade .3s ease-out;
+}
+
+.toast {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 12px;
-  max-width: calc(100vw - 32px);
+  max-width: min(480px, 100%);
+  overflow: hidden;
   padding: 6px 6px 6px 16px;
   border-radius: 8px;
   background: var(--text);
   color: var(--bg);
   box-shadow: var(--shadow);
   font-size: scaled(14px);
-  transform: translateX(-50%);
+  pointer-events: auto;
+  animation: toast-in .3s ease-out;
+
+  &.closing {
+    animation: toast-out .3s ease-in forwards;
+  }
+
+  .toastmessage {
+    flex: 1;
+    min-width: 0;
+  }
 
   button.plain, button.icon {
     color: inherit;
@@ -3026,6 +3058,78 @@ button.link {
     @include hover-or-pressed {
       background: rgba(127, 127, 127, .3);
     }
+  }
+
+  &.question {
+    flex-wrap: wrap;
+    padding: 12px 12px 10px 16px;
+
+    .toastmessage {
+      flex-basis: 100%;
+    }
+
+    .toastbuttons {
+      display: flex;
+      gap: 8px;
+      margin-left: auto;
+    }
+
+    button.action {
+      border: none;
+      background: var(--bg);
+      color: var(--text);
+      font-weight: 600;
+
+      &.danger {
+        background: var(--error);
+        color: #fff;
+      }
+    }
+  }
+
+  // Shrinks over the time the notice shows (see Toasts.ts).
+  .toastcountdown {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    height: 3px;
+    background: currentColor;
+    opacity: .35;
+    transform-origin: left;
+    animation: toast-countdown linear forwards;
+  }
+}
+
+@keyframes toast-in {
+  from {
+    transform: translateY(-50px);
+    opacity: 0;
+  }
+}
+
+@keyframes toast-out {
+  to {
+    transform: translateY(-80px);
+    opacity: 0;
+  }
+}
+
+@keyframes toast-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes toast-countdown {
+  to {
+    transform: scaleX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast, .toast.closing, .toastscrim {
+    animation: none;
   }
 }
 

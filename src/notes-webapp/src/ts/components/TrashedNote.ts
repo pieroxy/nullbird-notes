@@ -1,4 +1,5 @@
 import m from "mithril";
+import { ask } from "./Toasts";
 import { LocalNote } from "../sync/LocalNote";
 import { shortDate } from "../utils/format";
 import { sortKey } from "../sync/Outcomes";
@@ -50,7 +51,7 @@ export class TrashedNote implements m.ClassComponent<TrashedNoteAttrs> {
   }
 
   private async purge(attrs: TrashedNoteAttrs) {
-    if (!confirm("Delete this note forever? Its history goes too: it can't be brought back.")) return;
+    if (!await ask("Delete this note forever? Its history goes too: it can't be brought back.", { action: "Delete forever", danger: true })) return;
     await this.run(attrs.onPurge);
   }
 

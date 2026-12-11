@@ -1,4 +1,5 @@
 import m from "mithril";
+import { ask } from "./Toasts";
 import { ApiEndpoints } from "../auto/ApiEndpoints";
 import { AdminUser } from "../auto/api-types";
 import { Auth } from "../utils/Auth";
@@ -217,16 +218,18 @@ export class UserDetail implements m.ClassComponent<UserDetailAttrs> {
     this.run(ApiEndpoints.AdminSetAdmin.call({ user: user.username, admin }), () => (user.admin = admin));
   }
 
-  private resetPassword(user: AdminUser) {
-    if (!confirm("Give " + user.username + " a new password? Their current one stops working, and they're logged out everywhere.")) return;
+  private async resetPassword(user: AdminUser) {
+    if (!await ask("Give " + user.username + " a new password? Their current one stops working, and they're logged out everywhere.",
+      { action: "New password", danger: true })) return;
     this.run(ApiEndpoints.AdminResetPassword.call({ user: user.username }), (password) => {
       this.password = password;
       this.users.load();
     });
   }
 
-  private resetSecondFactor(user: AdminUser) {
-    if (!confirm("Turn off two-step verification for " + user.username + "? Their password alone will log them in.")) return;
+  private async resetSecondFactor(user: AdminUser) {
+    if (!await ask("Turn off two-step verification for " + user.username + "? Their password alone will log them in.",
+      { action: "Turn off", danger: true })) return;
     this.run(ApiEndpoints.AdminResetSecondFactor.call({ user: user.username }), () => this.users.load());
   }
 

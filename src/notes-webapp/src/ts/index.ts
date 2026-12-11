@@ -10,6 +10,7 @@ import { registerServiceWorker } from "./utils/ServiceWorker";
 import { initAppearance } from "./utils/Appearance";
 import { initFonts } from "./utils/Fonts";
 import { Platform } from "./utils/Platform";
+import { ToastHost } from "./components/Toasts";
 
 // One resolver per page, shared by its routes: see AuthenticatedPageResolver.
 const notes = new AuthenticatedPageResolver(NotesPage);
@@ -34,5 +35,9 @@ if (root) {
   initAppearance(() => m.redraw());
   initFonts(() => m.redraw());
   m.route(root, Endpoints.HOME, routes);
+  // Beside the pages: their questions and notices outlive a page change.
+  const toasts = document.createElement("div");
+  document.body.append(toasts);
+  m.mount(toasts, ToastHost);
   if (Platform.usesServiceWorker()) registerServiceWorker();
 }

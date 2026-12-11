@@ -1,4 +1,5 @@
 import m from "mithril";
+import { ask } from "./Toasts";
 import { FontFamily, NoteDefaults, TagOptions } from "../auto/api-types";
 import { refreshFonts } from "../utils/Fonts";
 import { SORT_ORDERS } from "../utils/NoteOptions";
@@ -275,15 +276,13 @@ export class TagSettings implements m.ClassComponent<TagSettingsAttrs> {
       this.error = "A tag can't move under itself.";
       return;
     }
-    if (attrs.allTags.includes(to) && !confirm("Merge \"" + attrs.tagName + "\" into \"" + to + "\"?\n\nThe " + notes(attrs.count)
-      + " tagged \"" + attrs.tagName + "\" will be tagged \"" + to + "\" instead, and \"" + attrs.tagName + "\" disappears.")) return;
+    if (attrs.allTags.includes(to) && !await ask("Merge \"" + attrs.tagName + "\" into \"" + to + "\"? The " + notes(attrs.count)
+      + " tagged \"" + attrs.tagName + "\" will be tagged \"" + to + "\" instead, and \"" + attrs.tagName + "\" disappears.", { action: "Merge" })) return;
     await this.run(() => attrs.onRename(to), "Not renamed: ");
   }
 
   private async remove() {
     const attrs = this.attrs!;
-    const under = attrs.under > 0 ? " and the " + tags(attrs.under) + " under it" : "";
-    if (!confirm("Remove the tag \"" + attrs.tagName + "\"" + under + " from " + notes(attrs.count) + "?\n\nThe notes themselves stay.")) return;
     await this.run(() => attrs.onRemove(), "Not removed: ");
   }
 

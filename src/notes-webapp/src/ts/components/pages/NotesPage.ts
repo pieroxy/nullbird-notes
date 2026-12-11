@@ -34,6 +34,7 @@ import { phaseStatus, SyncStatusIndicator } from "../SyncStatusIndicator";
 import { TagPanel, tagSearch } from "../TagPanel";
 import { StarOrderDialog } from "../StarOrderDialog";
 import { TagSettings } from "../TagSettings";
+import { ask, notify } from "../Toasts";
 import { TrashedNote } from "../TrashedNote";
 import { HistoryView } from "../HistoryView";
 import { noteStripes } from "../../utils/TagLook";
@@ -108,9 +109,6 @@ export class NotesPage extends AbstractPage<NotesPageAttrs> {
   private tagSettings?: string;
   /** The dialog to order the starred notes shown. */
   private starOrdering = false;
-  /** A message at the bottom of the screen for a few seconds, with what undoes it. */
-  private toast?: { message: string; undo?: () => void };
-  private toastTimer?: ReturnType<typeof setTimeout>;
   /** The fonts the tags use, as last given to useTagFonts. */
   private tagFonts = "";
   /** The engine whose tag events the filter follows, and how to stop. */
@@ -177,7 +175,6 @@ export class NotesPage extends AbstractPage<NotesPageAttrs> {
     clearTimeout(this.swipeClear);
     clearTimeout(this.tagsClose);
     this.following?.stop();
-    clearTimeout(this.toastTimer);
     // Before it's judged empty: typing is reported a moment later (see NoteEditor).
     reportPendingEdits();
     if (this.selectedId) this.engine?.discardIfEmpty(this.selectedId);
@@ -226,11 +223,6 @@ export class NotesPage extends AbstractPage<NotesPageAttrs> {
       engine && this.tagSettings ? this.tagSettingsDialog(engine, this.tagSettings) : null,
       engine && this.starOrdering ? this.starOrderDialog(engine) : null,
       engine && selected && !selected.deleted && this.history ? this.historyView(engine, selected) : null,
-      this.toast ? m(".toast", { role: "status" }, [
-        m("span", this.toast.message),
-        this.toast.undo ? m("button.plain", { type: "button", onclick: () => { this.toast?.undo?.(); this.hideToast(); } }, "Undo") : null,
-        iconButton("x", "Dismiss", () => this.hideToast()),
-      ]) : null,
     ]);
   }
 
@@ -378,13 +370,9 @@ export class NotesPage extends AbstractPage<NotesPageAttrs> {
         menuItem("globe", publishedToken(open) ? "Published link…" : "Publish…", () => (this.publishing = true)),
         // Offline, said why on a click rather than just disabled.
         engine.status().state === "offline"
-          ? menuItem("history", "History…", () => this.showToast("The history is kept on the server: it can be seen once back online."), ".unavailable")
+          ? menuItem("history", "History…", () => notify("The history is kept on the server: it can be seen once back online."), ".unavailable")
           : menuItem("history", "History…", () => (this.history = true)),
-        menuItem("trash-2", "Delete note…", () => {
-          if (!confirm("Delete this note?")) return;
-          engine.delete(open.id);
-          this.select(undefined, true);
-        }, ".danger"),
+        menuItem("trash-2", "Delete note", () => this.deleteNote(engine, open.id), ".danger"),
         m(".menuseparator"),
       ] : null,
       menuItem("user-round-cog", "Settings", () => Routing.goToScreen(Endpoints.ACCOUNT)),
@@ -457,7 +445,7 @@ export class NotesPage extends AbstractPage<NotesPageAttrs> {
         const had = new Map([...engine.list(), ...engine.trashed()].map((note) => [note.id, tagsOf(note).filter((t) => isUnder(t, tag))]));
         const ids = await engine.deleteTag(tag);
         this.tagSettings = undefined;
-        this.showToast("Removed \"" + tag + "\" from " + (ids.length === 1 ? "1 note" : ids.length + " notes") + ".", () => {
+        notify("Removed \"" + tag + "\" from " + (ids.length === 1 ? "1 note" : ids.length + " notes") + ".", () => {
           for (const id of ids) for (const t of had.get(id) ?? [tag]) engine.addTag(id, t);
           if (ordered) engine.moveTags(movesFor(listed));
         });
@@ -477,7 +465,7 @@ export class NotesPage extends AbstractPage<NotesPageAttrs> {
         const before = note.text;
         engine.edit(note.id, text);
         this.history = false;
-        this.showToast("Restored the version of " + shortDate(at) + ".", () => engine.edit(note.id, before));
+        notify("Restored the version of " + shortDate(at) + ".", () => engine.edit(note.id, before));
       },
       onRestoreAsNew: (text: string) => {
         const id = engine.create(tagsOf(note));
@@ -486,42 +474,40 @@ export class NotesPage extends AbstractPage<NotesPageAttrs> {
         if (this.filter.trash) this.setFilter(NO_FILTER);
         this.clearSearch();
         this.select(id);
-        this.showToast("Restored as a new note.");
+        notify("Restored as a new note.");
       },
       onCopy: (text: string) => {
         navigator.clipboard.writeText(text)
-          .then(() => this.showToast("Copied."))
-          .catch((err: Error) => this.showToast("It couldn't be copied: " + err.message))
+          .then(() => notify("Copied."))
+          .catch((err: Error) => notify("It couldn't be copied: " + err.message))
           .finally(() => m.redraw());
       },
     });
   }
 
+  /** To the trash, undone from the notice. A note the server never had is just gone: no trash, no undo. */
+  private deleteNote(engine: SyncEngine, id: string) {
+    engine.delete(id);
+    this.select(undefined, true);
+    if (!engine.get(id)) return;
+    notify("Moved to the trash.", () => {
+      engine.restore(id).then(() => this.select(id), (err: Error) => notify("It couldn't be restored: " + err.message));
+    });
+  }
+
   /** Every note listed in the trash, deleted for good once confirmed. */
   private async emptyTrash(engine: SyncEngine, ids: string[]) {
-    if (!ids.length || !confirm("Delete " + (ids.length === 1 ? "this note" : "these " + ids.length + " notes")
-      + " forever? Their history goes too: they can't be brought back.")) return;
+    if (!ids.length || !await ask("Delete " + (ids.length === 1 ? "this note" : "these " + ids.length + " notes")
+      + " forever? Their history goes too: they can't be brought back.", { action: "Delete forever", danger: true })) return;
     try {
       const gone = await engine.purge(ids);
       if (this.selectedId && !engine.get(this.selectedId)) this.select(undefined, true);
       const left = ids.length - gone;
-      this.showToast("Deleted " + (gone === 1 ? "1 note" : gone + " notes") + " forever."
+      notify("Deleted " + (gone === 1 ? "1 note" : gone + " notes") + " forever."
         + (left > 0 ? " " + left + " not yet: their delete isn't on the server yet." : ""));
     } catch (err) {
-      this.showToast("The trash couldn't be emptied: " + (err as Error).message);
+      notify("The trash couldn't be emptied: " + (err as Error).message);
     }
-  }
-
-  private showToast(message: string, undo?: () => void) {
-    clearTimeout(this.toastTimer);
-    this.toast = { message, undo };
-    this.toastTimer = setTimeout(() => this.hideToast(), 10_000);
-  }
-
-  private hideToast() {
-    clearTimeout(this.toastTimer);
-    this.toast = undefined;
-    m.redraw();
   }
 
   /** Tags renamed or removed, here or on another device: the filter follows. */
@@ -635,13 +621,13 @@ export class NotesPage extends AbstractPage<NotesPageAttrs> {
           loadText: () => engine.trashedText(selected.id),
           onRestore: async () => {
             await engine.restore(selected.id);
-            this.showToast("Restored.");
+            notify("Restored.");
           },
           onPurge: async () => {
             const gone = await engine.purge([selected.id]);
             if (gone === 0) throw new Error("Not deleted on the server yet: try again once it's synced.");
             this.select(undefined, true);
-            this.showToast("Deleted forever.");
+            notify("Deleted forever.");
           },
         })
         : selected
@@ -661,7 +647,7 @@ export class NotesPage extends AbstractPage<NotesPageAttrs> {
           find,
           formatting: this.formatting,
           insertCommand: this.insertCommand,
-          onImageError: (message: string) => this.showToast(message),
+          onImageError: (message: string) => notify(message),
         })
         : m("section.editor.none", { key: "none" }, m(".empty", "Select a note or create one.")),
     };
