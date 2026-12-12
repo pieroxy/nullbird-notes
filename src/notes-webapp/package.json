@@ -8,7 +8,7 @@
     "build": "webpack --mode production",
     "test": "jest"
   },
-  "license": "GPL-2.0-only",
+  "license": "GPL-3.0-only",
   "dependencies": {
     "@codemirror/commands": "6.11.1",
     "@codemirror/language": "6.13.1",
