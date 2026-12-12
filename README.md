@@ -90,9 +90,10 @@ To get the `password` object for a user:
 java -jar notes-core-<version>.jar hash-password
 ```
 
-A login lasts until 30 days without use. Sessions survive restarts: they're kept in
-`<dataFolder>/sessions.json`, which holds only hashes of the session cookies. Deleting it logs
-everyone out.
+Several accounts can be logged in on one browser (Settings > Accounts): each tab shows one of them,
+with its own notes and device settings. A login lasts until 30 days without use. Sessions survive
+restarts: they're kept in `<dataFolder>/sessions.json`, which holds only hashes of the session
+cookies. Deleting it logs everyone out.
 
 `<dataFolder>/format.json` holds the version of the data's format. On startup, data in an older
 format is migrated; data in a newer one (written by a later version) stops the server: going back
@@ -197,9 +198,9 @@ Simplenote's export, and import one: this app's or Simplenote's, the .zip file o
 `source/notes.json` in it (up to 64 MB, 100,000 notes).
 
 The import first shows what it would do, then waits for the user to run it or cancel (for 15
-minutes at most). It only adds notes, with their dates, tags, trashed state and options (pinned, Markdown, fixed-width
-font, no line wrap: each a field of the note set to true, as Simplenote's `pinned` and `markdown`).
-It skips:
+minutes at most). It only adds notes, with their dates, tags, trashed state and options (starred,
+Markdown, fixed-width font, no line wrap: each a field of the note set to true, as Simplenote's
+`pinned` and `markdown`). The starred notes' order isn't exported. It skips:
 
 - a note the user already has: same ID (whatever its text), or same text (whatever its ID);
 - a note larger than `maxNoteSizeMb`.
@@ -212,8 +213,8 @@ nothing the second time. The logs get a line per note of the file, with its ID t
 ## Appearance and fonts
 
 In Settings > Appearance, each user chooses the text size, the spacing, and the fonts: for the
-interface, the notes, and fixed-width text. These are kept per device, not per account: a phone and
-a desktop each have their own.
+interface, the notes, and fixed-width text. These are kept per device and per account, never
+synced: a phone and a desktop each have their own.
 
 The fonts to choose from are those an admin installs, in Administration > Fonts: one to four files
 per font (regular, bold, italic, bold italic), WOFF2, WOFF, TTF or OTF, 5 MB each at most. A
@@ -233,8 +234,9 @@ new Unicode release, see `src/notes-webapp/scripts/emoji-data.mjs`.
 
 ## Images
 
-An image pasted or dropped into a note, or picked with the formatting stripe's Image button (in a
-browser only, for now), is shrunk on the device to 2048 pixels at most, re-encoded as WebP, or PNG
+An image pasted (unless the clipboard also holds text, as a spreadsheet's copy does) or dropped
+into a note, or picked with the formatting stripe's Image button (in a browser only, for now), is
+shrunk on the device to 2048 pixels at most, re-encoded as WebP, or PNG
 for flat colors, and stored in the note's text as a Markdown image with a data URL. It syncs, merges
 and is kept in the history and exports like the rest of the text, and counts toward `maxNoteSizeMb`.
 The editor shows it as a thumbnail and its size, the rendered view as the image; a click shows it
@@ -254,11 +256,11 @@ Served over HTTPS (or on localhost), the web app can be installed: the install i
 Edge's address bar, "Install app" in Chrome's menu on Android, Share > "Add to Home Screen" on iOS
 (which then asks to log in once more: the installed app has its own storage).
 
-It then also opens without the server, on the notes of the user who last logged in on that device:
+It then also opens without the server, on the notes of the account last used on that device:
 edits are kept on the device and synced once the server is back. If the session ended meanwhile
 (expired, or logged out by a password change), the login page shows then, and the edits are sent
-after logging in. Logging out removes the notes from the device, and offline start with them. Over
-plain HTTP, browsers allow neither: the app works online only.
+after logging in. Logging out removes that account's notes from the device, and offline start
+with them. Over plain HTTP, browsers allow neither: the app works online only.
 
 ## Native apps
 

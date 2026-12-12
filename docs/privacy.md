@@ -1,6 +1,6 @@
 # Privacy policy
 
-Last updated: December 8, 2026
+Last updated: December 12, 2026
 
 Nullbird Notes is a self-hosted notes app: the server that keeps your notes is run by you, or by
 someone you trust, such as your employer or a friend. This policy covers the Nullbird Notes apps for
@@ -24,7 +24,7 @@ advertising and no third-party SDKs.
   location.
 - **Links.** Links in your notes open in your device's browser.
 
-Changing the server, or uninstalling the app, deletes this data from your device.
+Removing a server from the app, or uninstalling the app, deletes its data from your device.
 
 ## The server
 
