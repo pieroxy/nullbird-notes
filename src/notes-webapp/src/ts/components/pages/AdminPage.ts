@@ -6,6 +6,7 @@ import { BackupSection } from "../AdminBackup";
 import { ConfigSection } from "../AdminConfig";
 import { FontsSection } from "../AdminFonts";
 import { LogsSection } from "../AdminLogs";
+import { MailInSection } from "../AdminMailIn";
 import { MailOutSection } from "../AdminMailOut";
 import { UserDetail, UserList } from "../AdminUsers";
 import { PageSection, sectionedPage } from "../SectionedPage";
@@ -29,6 +30,7 @@ export class AdminPage extends AbstractPage<AdminPageAttrs> {
     { id: "config", title: "Config", render: () => m(ConfigSection) },
     { id: "fonts", title: "Fonts", render: () => m(FontsSection) },
     { id: "mailout", title: "Mail out", render: () => m(MailOutSection) },
+    { id: "mailin", title: "Mail in", render: () => m(MailInSection) },
     { id: "backup", title: "Backups", render: () => m(BackupSection) },
     { id: "logs", title: "Logs", render: () => m(LogsSection), wide: true },
   ];

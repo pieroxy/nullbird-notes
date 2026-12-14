@@ -19,6 +19,8 @@ public class Configuration {
   private int maxNoteSizeMb = 10;
   /** Absent: no mail is sent. */
   private MailOutConfiguration mailOut;
+  /** Absent: no mail is received. */
+  private MailInConfiguration mailIn;
   /** Absent: no backups. */
   private BackupConfiguration backup;
 
@@ -81,6 +83,14 @@ public class Configuration {
 
   public void setMailOut(MailOutConfiguration mailOut) {
     this.mailOut = mailOut;
+  }
+
+  public MailInConfiguration getMailIn() {
+    return mailIn;
+  }
+
+  public void setMailIn(MailInConfiguration mailIn) {
+    this.mailIn = mailIn;
   }
 
   public boolean isSecureCookie() {

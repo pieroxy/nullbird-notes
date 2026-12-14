@@ -45,6 +45,16 @@ public final class TrustedProxies {
 
   /** @throws IllegalArgumentException naming the first entry that isn't an IP address or a CIDR range. */
   public static TrustedProxies parse(List<String> entries) {
+    return parse(entries, "Trusted proxy");
+  }
+
+  /**
+   * Any list of addresses and ranges, such as mailIn's allowedFrom.
+   *
+   * @param what names an entry in the error message, e.g. "Trusted proxy".
+   * @throws IllegalArgumentException naming the first entry that isn't an IP address or a CIDR range.
+   */
+  public static TrustedProxies parse(List<String> entries, String what) {
     if (entries == null || entries.isEmpty()) return NONE;
     List<String> kept = new ArrayList<>();
     List<Range> ranges = new ArrayList<>();
@@ -52,16 +62,16 @@ public final class TrustedProxies {
       String entry = raw == null ? "" : raw.trim();
       int slash = entry.indexOf('/');
       InetAddress address = literal(slash < 0 ? entry : entry.substring(0, slash));
-      if (address == null) throw invalid(raw);
+      if (address == null) throw invalid(what, raw);
       int maxPrefix = address.getAddress().length * 8;
       int prefix = maxPrefix;
       if (slash >= 0) {
         try {
           prefix = Integer.parseInt(entry.substring(slash + 1));
         } catch (NumberFormatException e) {
-          throw invalid(raw);
+          throw invalid(what, raw);
         }
-        if (prefix < 0 || prefix > maxPrefix) throw invalid(raw);
+        if (prefix < 0 || prefix > maxPrefix) throw invalid(what, raw);
       }
       kept.add(entry);
       ranges.add(new Range(address.getAddress(), prefix));
@@ -69,8 +79,8 @@ public final class TrustedProxies {
     return new TrustedProxies(List.copyOf(kept), List.copyOf(ranges));
   }
 
-  private static IllegalArgumentException invalid(String entry) {
-    return new IllegalArgumentException("Trusted proxy \"" + entry + "\" is neither an IP address nor a CIDR range (e.g. 127.0.0.1, 172.18.0.0/16, ::1).");
+  private static IllegalArgumentException invalid(String what, String entry) {
+    return new IllegalArgumentException(what + " \"" + entry + "\" is neither an IP address nor a CIDR range (e.g. 127.0.0.1, 172.18.0.0/16, ::1).");
   }
 
   public boolean isEmpty() {

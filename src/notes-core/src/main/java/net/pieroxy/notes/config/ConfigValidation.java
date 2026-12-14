@@ -3,6 +3,7 @@ package net.pieroxy.notes.config;
 import net.pieroxy.notes.utils.logging.LogRetention;
 import net.pieroxy.notes.webserver.TrustedProxies;
 
+import java.io.File;
 import java.net.InetAddress;
 import java.net.NetworkInterface;
 import java.net.SocketException;
@@ -51,6 +52,50 @@ public final class ConfigValidation {
     if (username.chars().anyMatch(Character::isISOControl)) throw new IllegalArgumentException("The user name can't contain line breaks or control characters.");
     if (mail.getPassword() == null || mail.getPassword().isEmpty()) throw new IllegalArgumentException("A user name needs a password.");
     if (mail.getPassword().chars().anyMatch(Character::isISOControl)) throw new IllegalArgumentException("The password can't contain line breaks or control characters.");
+  }
+
+  /**
+   * The TLS files are only checked to be readable files: their content is checked when loaded.
+   *
+   * @param configFolder what relative TLS paths are resolved against.
+   * @throws IllegalArgumentException saying, for the admin, what's wrong with the first bad value.
+   */
+  public static void validate(MailInConfiguration mail, File configFolder) {
+    String hostname = mail.getHostname() == null ? "" : mail.getHostname();
+    if (hostname.isBlank()) throw new IllegalArgumentException("The host name is required.");
+    if (!isDomain(hostname)) throw new IllegalArgumentException("The host name must be a domain name, like mail.example.com.");
+    validateAddress(mail.getSmtpBindAddress());
+    if (mail.getSmtpPort() < 1 || mail.getSmtpPort() > 65535) throw new IllegalArgumentException("The SMTP port must be between 1 and 65535.");
+    if (mail.getSmtpTimeoutSeconds() < 1) throw new IllegalArgumentException("The timeout must be at least 1 second.");
+    if (mail.getMaxConnections() < 1) throw new IllegalArgumentException("The simultaneous connections must be at least 1.");
+    if (mail.getMaxMessageSizeBytes() < 1) throw new IllegalArgumentException("The largest message must be at least 1 byte.");
+    if (mail.getAcceptedDomains() != null) {
+      for (String domain : mail.getAcceptedDomains()) {
+        if (!isDomain(domain)) throw new IllegalArgumentException("Accepted domain \"" + domain + "\" isn't a domain name, like example.com.");
+      }
+    }
+    TrustedProxies.parse(mail.getAllowedFrom(), "Allowed sender");
+    MailInConfiguration.TlsFiles tls = mail.getTls();
+    if (tls == null) return;
+    if (blank(tls.getCertFile()) || blank(tls.getKeyFile())) throw new IllegalArgumentException("STARTTLS needs at least a certificate file and a key file.");
+    validateReadable("certificate", MailInConfiguration.resolve(configFolder, tls.getCertFile()));
+    validateReadable("chain", MailInConfiguration.resolve(configFolder, tls.getChainFile()));
+    validateReadable("key", MailInConfiguration.resolve(configFolder, tls.getKeyFile()));
+  }
+
+  private static boolean isDomain(String value) {
+    return value != null && value.length() <= 253 && value.matches("[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)*");
+  }
+
+  private static boolean blank(String value) {
+    return value == null || value.isBlank();
+  }
+
+  /** Nothing to check for null: an optional file not given. */
+  private static void validateReadable(String what, File file) {
+    if (file == null) return;
+    if (!file.isFile()) throw new IllegalArgumentException("The " + what + " file " + file + " doesn't exist on the server, or isn't a file.");
+    if (!file.canRead()) throw new IllegalArgumentException("The " + what + " file " + file + " can't be read by the server's user.");
   }
 
   /** Blank (all interfaces), or an address of one of this machine's interfaces: the server couldn't listen on another. */
