@@ -96,7 +96,7 @@ public class ImportServiceTest {
     stores = new NoteStoreService();
     imports = new ImportService(clock);
     ServiceProvider provider = new ServiceProvider(settings, new SessionService(), new ClientGuardService(), stores, new NoteService(),
-        imports, new FontService(), new WebServerService(), new SecondFactorService(), new BackupService());
+        imports, new FontService(), new WebServerService(), new SecondFactorService(), new BackupService(), new MailInService());
     stores.init(provider);
     imports.init(provider);
     imports.start();

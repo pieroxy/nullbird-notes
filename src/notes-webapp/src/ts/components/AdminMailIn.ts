@@ -23,6 +23,14 @@ interface Fields {
 
 type TextKey = Exclude<keyof Fields, "smtpProxyProtocol">;
 
+/** A certificate expiring sooner is warned about: certbot renews 30 days before. */
+const EXPIRY_WARNING_DAYS = 14;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+function formatTime(millis: number): string {
+  return new Date(millis).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+}
+
 function fieldsOf(mail: AdminMailIn): Fields {
   return {
     hostname: mail.hostname,
@@ -121,8 +129,9 @@ export class MailInSection implements m.ClassComponent {
 
     return [
       m("h2", "Mail in"),
-      m("p.muted", "The SMTP server receiving mail for Notes, directly from the internet or relayed by your own mail server. Saved to config.json."),
-      m("dl.userfacts", [m("dt", "Status"), m("dd", mail.active ? "Active" : "Off")]),
+      m("p.muted", "The SMTP server receiving mail for Notes, directly from the internet or relayed by your own mail server. "
+        + "Saved to config.json, it applies at once: settings it can't listen with are refused."),
+      this.status(mail),
       m("form.stackedform.configform", { onsubmit: (e: Event) => this.save(e) }, [
         m("h3", "Server"),
         text("hostname", "Host name", "The name this server gives itself, e.g. mail.example.com: the target of your MX record."),
@@ -166,6 +175,28 @@ export class MailInSection implements m.ClassComponent {
         ] : m("button", { type: "submit", disabled: this.busy }, "Activate")),
         this.saved ? m("p.successmessage", { role: "status" }, "Saved.") : null,
       ]),
+    ];
+  }
+
+  private status(mail: AdminMailIn): m.Children {
+    const listening = mail.port !== 0;
+    const expiresIn = mail.certNotAfter === undefined ? undefined : mail.certNotAfter - Date.now();
+    const expiry = expiresIn === undefined ? undefined
+      : expiresIn <= 0 ? "The STARTTLS certificate has expired: senders checking it won't deliver."
+        : expiresIn < EXPIRY_WARNING_DAYS * DAY_MS ? "The STARTTLS certificate expires in less than " + EXPIRY_WARNING_DAYS + " days."
+          : undefined;
+    return [
+      m("dl.userfacts", { "aria-live": "polite" }, [
+        m("dt", "Status"),
+        m("dd", !mail.active ? "Off" : listening ? "Listening on " + mail.smtpBindAddress + ":" + mail.port : "Not listening"),
+        listening ? [
+          m("dt", "STARTTLS"),
+          m("dd", mail.certSubject === undefined ? "Off"
+            : [mail.certSubject, m("br"), m("span.muted", "Expires " + formatTime(mail.certNotAfter!))]),
+        ] : null,
+      ]),
+      mail.active && mail.error ? m("p.errormessage", { role: "alert" }, mail.error) : null,
+      expiry ? m("ul.warnings", { role: "alert" }, m("li", expiry)) : null,
     ];
   }
 

@@ -10,6 +10,7 @@ import net.pieroxy.notes.api.metadata.TypeScriptType;
 import net.pieroxy.notes.config.ConfigValidation;
 import net.pieroxy.notes.config.MailInConfiguration;
 import net.pieroxy.notes.services.IServiceProvider;
+import net.pieroxy.notes.services.MailInService;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -19,7 +20,10 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.logging.Logger;
 
-/** Activates incoming mail, or changes its settings: checked first, then written to config.json's "mailIn". */
+/**
+ * Activates incoming mail, or changes its settings: checked, then used to listen, and only then
+ * written to config.json's "mailIn". Settings it can't listen with are refused, and the previous ones stay.
+ */
 @Endpoint(method = ApiMethod.POST)
 public class AdminSaveMailInApi extends AbstractAdminEndpoint<AdminSaveMailInApiInput, AdminResult> {
   private final static Logger LOGGER = Logger.getLogger(AdminSaveMailInApi.class.getName());
@@ -59,13 +63,20 @@ public class AdminSaveMailInApi extends AbstractAdminEndpoint<AdminSaveMailInApi
       return AdminResult.refused(e.getMessage());
     }
 
-    Map<String, Object> before = AdminMailIn.of(saved, configFolder).settings();
-    Map<String, Object> after = AdminMailIn.of(wanted, configFolder).settings();
+    Map<String, Object> before = AdminMailIn.of(saved, configFolder, null).settings();
+    Map<String, Object> after = AdminMailIn.of(wanted, configFolder, null).settings();
     List<String> changes = new ArrayList<>();
     after.forEach((name, value) -> {
       if (saved == null || !Objects.equals(before.get(name), value)) changes.add(name + " " + (saved == null ? "" : before.get(name) + " → ") + value);
     });
-    if (saved != null && changes.isEmpty()) return AdminResult.done();
+    MailInService mailIn = serviceProvider.getMailInService();
+    // Unchanged but not listening: trying again is what the admin wants.
+    if (saved != null && changes.isEmpty() && mailIn.status().port() != 0) return AdminResult.done();
+    String failure = mailIn.configure(wanted);
+    if (failure != null) {
+      LOGGER.info(who + " was refused changing the incoming mail settings: " + AbstractUserChangeEndpoint.printable(failure));
+      return AdminResult.refused(failure);
+    }
 
     settings.updateSavedConfig(json -> json.add("mailIn", new Gson().toJsonTree(wanted)));
     LOGGER.info(who + (saved == null ? " activated incoming mail: " : " changed the incoming mail settings: ")

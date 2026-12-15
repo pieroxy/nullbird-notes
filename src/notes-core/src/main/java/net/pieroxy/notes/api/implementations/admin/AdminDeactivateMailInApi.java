@@ -9,7 +9,7 @@ import net.pieroxy.notes.services.IServiceProvider;
 
 import java.util.logging.Logger;
 
-/** Turns incoming mail off: "mailIn" leaves config.json. */
+/** Stops listening for mail: "mailIn" leaves config.json. */
 @Endpoint(method = ApiMethod.POST)
 public class AdminDeactivateMailInApi extends AbstractAdminEndpoint<AdminDeactivateMailInApiInput, AdminResult> {
   private final static Logger LOGGER = Logger.getLogger(AdminDeactivateMailInApi.class.getName());
@@ -21,7 +21,9 @@ public class AdminDeactivateMailInApi extends AbstractAdminEndpoint<AdminDeactiv
   @Override
   public AdminResult processAdmin(AdminDeactivateMailInApiInput input) throws Exception {
     var settings = serviceProvider.getSettingsService();
-    if (settings.readSavedConfig().getMailIn() == null) return AdminResult.done();
+    var mailIn = serviceProvider.getMailInService();
+    if (settings.readSavedConfig().getMailIn() == null && mailIn.status().config() == null) return AdminResult.done();
+    mailIn.configure(null);
     settings.updateSavedConfig(json -> json.remove("mailIn"));
     LOGGER.info("Admin \"" + input.getUsername() + "\" from " + input.getClientAddress() + " deactivated incoming mail");
     return AdminResult.done();

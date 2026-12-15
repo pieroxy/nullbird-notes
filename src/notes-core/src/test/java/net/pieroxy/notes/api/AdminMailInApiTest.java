@@ -9,9 +9,16 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
+import java.io.BufferedReader;
 import java.io.File;
+import java.io.InputStreamReader;
+import java.net.ConnectException;
+import java.net.InetAddress;
+import java.net.ServerSocket;
+import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.util.Map;
 import java.util.Set;
 
@@ -19,6 +26,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 /** AdminMailIn, AdminSaveMailIn and AdminDeactivateMailIn through HTTP. */
 public class AdminMailInApiTest {
@@ -27,11 +35,16 @@ public class AdminMailInApiTest {
 
   private TestServer server;
   private TestServer.Client alice;
+  /** Free when the test started. */
+  private int port;
 
   @Before
   public void setUp() throws Exception {
     server = new TestServer(tmp.getRoot(), Map.of("alice", "alice-password", "bob", "bob-password"), Set.of("alice"));
     alice = server.client().login("alice", "alice-password");
+    try (ServerSocket probe = new ServerSocket(0)) {
+      port = probe.getLocalPort();
+    }
   }
 
   @After
@@ -45,11 +58,11 @@ public class AdminMailInApiTest {
     return JsonParser.parseString(Files.readString(config.toPath(), StandardCharsets.UTF_8)).getAsJsonObject();
   }
 
-  /** A valid save with the defaults, {@code overrides} replacing some of its values. */
-  private static String save(Map<String, String> overrides) {
-    JsonObject body = JsonParser.parseString("{\"hostname\":\"mail.example.com\",\"smtpBindAddress\":\"0.0.0.0\",\"smtpPort\":2525,"
+  /** A valid save, on {@link #port}, {@code overrides} replacing some of its values. */
+  private String save(Map<String, String> overrides) {
+    JsonObject body = JsonParser.parseString("{\"hostname\":\"mail.example.com\",\"smtpBindAddress\":\"127.0.0.1\",\"smtpPort\":" + port + ","
         + "\"smtpProxyProtocol\":false,\"smtpTimeoutSeconds\":60,\"maxConnections\":50,\"acceptedDomains\":[\"Notes.Example.com\"],"
-        + "\"allowedFrom\":[\"10.0.0.0/8\"],\"maxMessageSizeBytes\":102400,\"certFile\":\"\",\"chainFile\":\"\",\"keyFile\":\"\"}").getAsJsonObject();
+        + "\"allowedFrom\":[\"127.0.0.1\"],\"maxMessageSizeBytes\":102400,\"certFile\":\"\",\"chainFile\":\"\",\"keyFile\":\"\"}").getAsJsonObject();
     overrides.forEach((key, json) -> body.add(key, JsonParser.parseString(json)));
     return body.toString();
   }
@@ -96,7 +109,7 @@ public class AdminMailInApiTest {
     JsonObject saved = config.getAsJsonObject("mailIn");
     assertEquals("mail.example.com", saved.get("hostname").getAsString());
     assertEquals("blank is all interfaces", "0.0.0.0", saved.get("smtpBindAddress").getAsString());
-    assertEquals(2525, saved.get("smtpPort").getAsInt());
+    assertEquals(port, saved.get("smtpPort").getAsInt());
     assertEquals("notes.example.com", saved.getAsJsonArray("acceptedDomains").get(0).getAsString());
     JsonArray allowed = saved.getAsJsonArray("allowedFrom");
     assertEquals(1, allowed.size());
@@ -104,7 +117,44 @@ public class AdminMailInApiTest {
     assertFalse("no TLS file: no tls", saved.has("tls"));
     JsonObject mail = alice.get("AdminMailIn", "{}").result();
     assertTrue(mail.get("active").getAsBoolean());
-    assertEquals(2525, mail.get("smtpPort").getAsInt());
+    assertEquals(port, mail.get("port").getAsInt());
+  }
+
+  /** The greeting on {@link #port}; fails if nothing listens. */
+  private String greeting() throws Exception {
+    try (Socket socket = new Socket("127.0.0.1", port)) {
+      socket.setSoTimeout(5000);
+      return new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.US_ASCII)).readLine();
+    }
+  }
+
+  @Test
+  public void listensAtOnceAndStopsWhenDeactivated() throws Exception {
+    alice.post("AdminSaveMailIn", save(Map.of()));
+
+    assertTrue(greeting().startsWith("220 mail.example.com ESMTP"));
+
+    alice.post("AdminDeactivateMailIn", "{}");
+    JsonObject mail = alice.get("AdminMailIn", "{}").result();
+    assertEquals(0, mail.get("port").getAsInt());
+    try {
+      greeting();
+      fail("still listening");
+    } catch (ConnectException expected) {
+      // Nothing listens anymore.
+    }
+  }
+
+  @Test
+  public void aPortInUseIsRefusedAndThePreviousSettingsStay() throws Exception {
+    alice.post("AdminSaveMailIn", save(Map.of()));
+    try (ServerSocket taken = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
+      String error = refusal(Map.of("smtpPort", String.valueOf(taken.getLocalPort())));
+
+      assertTrue(error, error.startsWith("Can't listen on 127.0.0.1:" + taken.getLocalPort()));
+    }
+    assertEquals(port, savedConfig().getAsJsonObject("mailIn").get("smtpPort").getAsInt());
+    assertTrue(greeting().startsWith("220 "));
   }
 
   @Test
@@ -113,6 +163,9 @@ public class AdminMailInApiTest {
     assertTrue(refusal(Map.of("certFile", "\"fullchain.pem\"", "keyFile", "\"privkey.pem\"")).contains("doesn't exist"));
     Files.writeString(new File(tmp.getRoot(), "fullchain.pem").toPath(), "cert");
     Files.writeString(new File(tmp.getRoot(), "privkey.pem").toPath(), "key");
+    assertTrue(refusal(Map.of("certFile", "\"fullchain.pem\"", "keyFile", "\"privkey.pem\"")).contains("couldn't be loaded"));
+    Files.copy(getClass().getResourceAsStream("/mail/test-cert.pem"), new File(tmp.getRoot(), "fullchain.pem").toPath(), StandardCopyOption.REPLACE_EXISTING);
+    Files.copy(getClass().getResourceAsStream("/mail/test-key.pem"), new File(tmp.getRoot(), "privkey.pem").toPath(), StandardCopyOption.REPLACE_EXISTING);
 
     JsonObject result = alice.post("AdminSaveMailIn", save(Map.of("certFile", "\"fullchain.pem\"", "keyFile", "\"privkey.pem\""))).result();
 
@@ -121,6 +174,9 @@ public class AdminMailInApiTest {
     assertEquals("saved as typed", "fullchain.pem", tls.get("certFile").getAsString());
     assertFalse(tls.has("chainFile"));
     assertEquals("privkey.pem", tls.get("keyFile").getAsString());
+    JsonObject mail = alice.get("AdminMailIn", "{}").result();
+    assertEquals("CN=localhost", mail.get("certSubject").getAsString());
+    assertTrue(mail.get("certNotAfter").getAsLong() > System.currentTimeMillis());
   }
 
   @Test

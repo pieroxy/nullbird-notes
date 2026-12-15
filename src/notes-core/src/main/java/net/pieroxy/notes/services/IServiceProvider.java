@@ -26,4 +26,6 @@ public interface IServiceProvider {
   SecondFactorService getSecondFactorService();
 
   BackupService getBackupService();
+
+  MailInService getMailInService();
 }
