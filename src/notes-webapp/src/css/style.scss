@@ -1611,15 +1611,19 @@ body.resizing {
   }
 
   .tags {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px;
     padding: spaced(8px) 16px calc(#{spaced(8px)} + var(--safe-bottom));
     border-top: 1px solid var(--border);
-    // The suggestions open above it (see TagEditor).
-    position: relative;
   }
+}
+
+// A tag editor (see TagEditor): on a note, or wherever tags are picked.
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  // The suggestions open above it.
+  position: relative;
 
   // The tags a typed one could be, above the tags: the best one at the bottom, next to the input.
   .tagsuggest {
@@ -2713,6 +2717,40 @@ button.link {
         display: flex;
       }
     }
+  }
+}
+
+// Settings › Mail to note (see MailToNoteSection.ts).
+.mailtonote {
+  .mailaddresses {
+    margin: 0 0 16px;
+    padding: 0;
+    list-style: none;
+    border-top: 1px solid var(--border);
+
+    li {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: spaced(12px) 0;
+      border-bottom: 1px solid var(--border);
+    }
+  }
+
+  .copyable.mailaddress code.copytext {
+    font-size: scaled(13px);
+  }
+
+  .tags {
+    max-width: 360px;
+    padding: 4px 8px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--bg);
+  }
+
+  .buttons {
+    margin: 0;
   }
 }
 

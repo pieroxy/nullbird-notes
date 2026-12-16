@@ -120,6 +120,16 @@ public class SettingsServiceTest {
   }
 
   @Test
+  public void refusesToStartOnAMailToNoteAddressOfTwoUsers() throws IOException {
+    String hash = new Gson().toJson(PasswordHasher.hash("secret"));
+    String address = "\"mailToNote\":[{\"id\":\"0f8e2c1a-1111-4222-8333-944455556666\",\"tags\":[]}]";
+    write("{\"users\":[{\"username\":\"alice\",\"password\":" + hash + "," + address + "},"
+        + "{\"username\":\"bob\",\"password\":" + hash + "," + address + "}]}");
+    IllegalStateException e = assertThrows(IllegalStateException.class, this::start);
+    assertTrue(e.getMessage(), e.getMessage().contains("is both \"alice\"'s and \"bob\"'s"));
+  }
+
+  @Test
   public void refusesToStartWithoutAPasswordHash() throws IOException {
     write("{\"users\":[{\"username\":\"alice\"}]}");
     IllegalStateException e = assertThrows(IllegalStateException.class, this::start);

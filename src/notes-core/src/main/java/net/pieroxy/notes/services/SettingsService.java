@@ -11,6 +11,7 @@ import net.pieroxy.notes.config.Configuration;
 import net.pieroxy.notes.config.CredentialsFile;
 import net.pieroxy.notes.config.PasswordHash;
 import net.pieroxy.notes.config.SecondFactor;
+import net.pieroxy.notes.config.MailToNoteAddress;
 import net.pieroxy.notes.config.UserCredential;
 import net.pieroxy.notes.utils.AtomicFiles;
 import net.pieroxy.notes.webserver.TrustedProxies;
@@ -51,6 +52,8 @@ public class SettingsService implements Service {
   private final long maxNoteSize;
 
   private Map<String, UserCredential> users = Map.of();
+  /** Each mail-to-note address's id, to its user. */
+  private Map<String, String> mailToNoteOwners = Map.of();
   private long credentialsLastModified;
   private long credentialsLength;
 
@@ -310,6 +313,73 @@ public class SettingsService implements Service {
     });
   }
 
+  /** @return the user whose mail-to-note address this is, null if none. */
+  public synchronized String mailToNoteOwner(String id) {
+    reloadCredentialsIfChanged();
+    return id == null ? null : mailToNoteOwners.get(id);
+  }
+
+  /**
+   * Adds a mail-to-note address to the user in credentials.json.
+   *
+   * @throws IllegalArgumentException if there's no such user.
+   * @throws IOException if credentials.json can't be read, parsed or written.
+   */
+  public synchronized void addMailToNote(String username, MailToNoteAddress address) throws IOException {
+    updateUser(username, user -> {
+      if (!(user.get("mailToNote") instanceof JsonArray)) user.add("mailToNote", new JsonArray());
+      user.getAsJsonArray("mailToNote").add(PRETTY_GSON.toJsonTree(address));
+    });
+  }
+
+  /**
+   * Replaces the tags of one of the user's mail-to-note addresses in credentials.json.
+   *
+   * @return false if the user has no such address: nothing written.
+   * @throws IOException if credentials.json can't be read, parsed or written.
+   */
+  public synchronized boolean setMailToNoteTags(String username, String id, List<String> tags) throws IOException {
+    if (!username.equals(mailToNoteOwner(id))) return false;
+    updateUser(username, user -> {
+      JsonObject address = findMailToNote(user, id);
+      if (address == null) return;
+      JsonArray array = new JsonArray();
+      tags.forEach(array::add);
+      address.add("tags", array);
+    });
+    return true;
+  }
+
+  /**
+   * Removes one of the user's mail-to-note addresses from credentials.json; the last one takes
+   * "mailToNote" with it.
+   *
+   * @return false if the user has no such address: nothing written.
+   * @throws IOException if credentials.json can't be read, parsed or written.
+   */
+  public synchronized boolean removeMailToNote(String username, String id) throws IOException {
+    if (!username.equals(mailToNoteOwner(id))) return false;
+    updateUser(username, user -> {
+      JsonObject address = findMailToNote(user, id);
+      if (address == null) return;
+      JsonArray addresses = user.getAsJsonArray("mailToNote");
+      addresses.remove(address);
+      if (addresses.isEmpty()) user.remove("mailToNote");
+    });
+    return true;
+  }
+
+  private static JsonObject findMailToNote(JsonObject user, String id) {
+    if (!(user.get("mailToNote") instanceof JsonArray addresses)) return null;
+    for (JsonElement entry : addresses) {
+      if (entry instanceof JsonObject address && address.get("id") != null && address.get("id").isJsonPrimitive()
+          && id.equals(address.get("id").getAsString())) {
+        return address;
+      }
+    }
+    return null;
+  }
+
   /**
    * Adds a user at the end of credentials.json.
    *
@@ -396,6 +466,7 @@ public class SettingsService implements Service {
       throw new IllegalArgumentException("invalid JSON: " + e.getMessage(), e);
     }
     Map<String, UserCredential> loaded = new HashMap<>();
+    Map<String, String> owners = new HashMap<>();
     if (parsed != null && parsed.getUsers() != null) {
       for (UserCredential user : parsed.getUsers()) {
         String username = user.getUsername();
@@ -413,9 +484,17 @@ public class SettingsService implements Service {
         if (loaded.put(username, user) != null) {
           throw new IllegalArgumentException("user \"" + username + "\" is declared twice");
         }
+        for (MailToNoteAddress address : user.getMailToNote()) {
+          if (address == null || address.getId() == null) throw new IllegalArgumentException("user \"" + username + "\" has a mail-to-note address without an id");
+          String owner = owners.put(address.getId(), username);
+          if (owner != null) {
+            throw new IllegalArgumentException("mail-to-note address \"" + address.getId() + "\" is both \"" + owner + "\"'s and \"" + username + "\"'s");
+          }
+        }
       }
     }
     users = Map.copyOf(loaded);
+    mailToNoteOwners = Map.copyOf(owners);
     credentialsLastModified = lastModified;
     credentialsLength = length;
   }

@@ -1,6 +1,7 @@
 package net.pieroxy.notes.config;
 
 import java.time.Instant;
+import java.util.List;
 
 public class UserCredential {
   /** Also the name of the user's data folder: see {@code SettingsService#USERNAME_PATTERN}. */
@@ -14,6 +15,8 @@ public class UserCredential {
   private String createdAt;
   /** Absent: no second factor. */
   private SecondFactor secondFactor;
+  /** Absent: none. */
+  private List<MailToNoteAddress> mailToNote;
 
   public String getUsername() {
     return username;
@@ -61,6 +64,10 @@ public class UserCredential {
 
   public void setSecondFactor(SecondFactor secondFactor) {
     this.secondFactor = secondFactor;
+  }
+
+  public List<MailToNoteAddress> getMailToNote() {
+    return mailToNote == null ? List.of() : mailToNote;
   }
 
   /** @return the confirmed TOTP factor, null if none. */
