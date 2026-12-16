@@ -3,20 +3,30 @@ package net.pieroxy.notes.services;
 import net.pieroxy.notes.config.MailInConfiguration;
 import net.pieroxy.notes.config.MailToNoteAddress;
 import net.pieroxy.notes.mail.MailHandler;
+import net.pieroxy.notes.mail.MailNote;
 import net.pieroxy.notes.mail.SmtpServer;
 import net.pieroxy.notes.mail.TlsContextProvider;
+import net.pieroxy.notes.storage.NoteOptions;
+import net.pieroxy.notes.storage.NoteWrite;
+import net.pieroxy.notes.storage.StaleRevisionException;
 import net.pieroxy.notes.sync.TagPaths;
 
 import java.io.File;
 import java.io.IOException;
 import java.net.BindException;
+import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.cert.X509Certificate;
+import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.logging.Logger;
@@ -27,11 +37,14 @@ import java.util.logging.Logger;
  * certificate) doesn't stop the rest of the server: the admin sees why.
  * <p>
  * Also the users' mail-to-note addresses (see {@link MailToNoteAddress}): the only recipients
- * accepted. Mail to them isn't turned into notes yet: it's refused.
+ * accepted. Mail to one becomes a note of its owner (see {@link MailNote}), with its tags.
  */
 public class MailInService implements Service {
   private final static Logger LOGGER = Logger.getLogger(MailInService.class.getName());
   public static final int MAX_ADDRESSES = 50;
+  /** Per address and UTC day; counted in memory, so from zero again after a restart. */
+  public static final int MAX_MAILS_PER_DAY = 100;
+  private static final String DEVICE_ID = "mail";
 
   /**
    * For the admin.
@@ -45,39 +58,48 @@ public class MailInService implements Service {
   public record Status(MailInConfiguration config, int port, String error, String certSubject, Long certNotAfter) {}
 
   private final MailHandler handler;
+  private final Clock clock;
+  /** Today's mails per address ID, the day they're counted for: both guarded by themselves. */
+  private final Map<String, Integer> mailsToday = new HashMap<>();
+  private LocalDate countedDay;
   private SettingsService settings;
+  private NoteStoreService noteStores;
   private MailInConfiguration config;
   private SmtpServer server;
   private TlsContextProvider tls;
   private String error;
 
   public MailInService() {
-    this(null);
+    this(Clock.systemUTC());
   }
 
-  /** @param handler null: the users' addresses. */
-  MailInService(MailHandler handler) {
-    this.handler = handler != null ? handler : new MailHandler() {
+  MailInService(Clock clock) {
+    this.clock = clock;
+    this.handler = new MailHandler() {
       @Override
-      public boolean knowsRecipient(String address) {
-        return ownerOf(address) != null;
+      public boolean knowsRecipient(String address) throws TryLaterException {
+        String id = idOf(address);
+        if (settings.mailToNoteOwner(id) == null) return false;
+        if (mailsToday(id) >= MAX_MAILS_PER_DAY) throw new TryLaterException("This address takes no more mail today, try again later");
+        return true;
       }
 
       @Override
-      public void deliver(ReceivedMail mail) throws RefusedException {
-        throw new RefusedException("Mail to note isn't available on this server yet");
+      public void deliver(ReceivedMail mail) throws RefusedException, IOException {
+        MailInService.this.deliver(mail);
       }
     };
   }
 
   @Override
   public List<Class<? extends Service>> getDependencies() {
-    return List.of(SettingsService.class);
+    return List.of(SettingsService.class, NoteStoreService.class);
   }
 
   @Override
   public void init(IServiceProvider serviceProvider) {
     settings = serviceProvider.getSettingsService();
+    noteStores = serviceProvider.getNoteStoreService();
   }
 
   @Override
@@ -159,14 +181,61 @@ public class MailInService implements Service {
     return settings.removeMailToNote(username, id);
   }
 
-  /**
-   * @param address as in {@code RCPT TO}: its domain is checked already.
-   * @return the user it's for, null if none.
-   */
-  String ownerOf(String address) {
+  /** @param address as in {@code RCPT TO}: its domain is checked already. */
+  private static String idOf(String address) {
     int at = address.lastIndexOf('@');
-    if (at <= 0) return null;
-    return settings.mailToNoteOwner(address.substring(0, at).toLowerCase(Locale.ROOT));
+    return at <= 0 ? null : address.substring(0, at).toLowerCase(Locale.ROOT);
+  }
+
+  private int mailsToday(String id) {
+    synchronized (mailsToday) {
+      LocalDate today = LocalDate.now(clock.withZone(ZoneOffset.UTC));
+      if (!today.equals(countedDay)) {
+        mailsToday.clear();
+        countedDay = today;
+      }
+      return mailsToday.getOrDefault(id, 0);
+    }
+  }
+
+  private void countMail(String id) {
+    synchronized (mailsToday) {
+      mailsToday.put(id, mailsToday(id) + 1);
+    }
+  }
+
+  /** A note for each recipient: an address deleted since RCPT TO gets none. */
+  private void deliver(MailHandler.ReceivedMail mail) throws MailHandler.RefusedException, IOException {
+    MailNote note = MailNote.of(mail.content());
+    int size = note.text().getBytes(StandardCharsets.UTF_8).length;
+    if (size > settings.getMaxNoteSize()) {
+      throw new MailHandler.TooLargeException("Message too large: as a note, " + size + " bytes, over the " + settings.getMaxNoteSize()
+          + " bytes limit");
+    }
+    Set<String> ids = new LinkedHashSet<>();
+    for (String recipient : mail.recipients()) ids.add(idOf(recipient));
+    for (String id : ids) {
+      String owner = settings.mailToNoteOwner(id);
+      var user = owner == null ? null : settings.getUser(owner);
+      MailToNoteAddress address = user == null ? null
+          : user.getMailToNote().stream().filter(a -> id.equals(a.getId())).findFirst().orElse(null);
+      String shortId = id.substring(0, Math.min(8, id.length()));
+      if (address == null) {
+        LOGGER.info("Mail to " + shortId + "… dropped: the address was deleted meanwhile");
+        continue;
+      }
+      String noteId = UUID.randomUUID().toString();
+      long now = clock.millis();
+      var store = noteStores.getStore(owner);
+      try {
+        store.importNote(noteId, new NoteWrite(note.text(), false, null, DEVICE_ID, null, address.getTags(),
+            note.markdown() ? Map.of(NoteOptions.MARKDOWN, NoteOptions.ON) : Map.of()), now, now);
+      } catch (StaleRevisionException e) {
+        throw new IllegalStateException("A new note's ID was taken", e);
+      }
+      countMail(id);
+      LOGGER.info(owner + " received note " + noteId + " by mail to " + shortId + "…, " + size + " bytes");
+    }
   }
 
   /** Normalized, without duplicates, each one valid as a note's. */

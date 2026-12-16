@@ -21,8 +21,22 @@ public interface MailHandler {
     }
   }
 
+  /** The message is refused for good as too large for its recipient: its sender gets a bounce. */
+  class TooLargeException extends RefusedException {
+    public TooLargeException(String message) {
+      super(message);
+    }
+  }
+
+  /** The recipient takes no more mail for now: the sending server will try again later. */
+  class TryLaterException extends Exception {
+    public TryLaterException(String message) {
+      super(message);
+    }
+  }
+
   /** @param address at one of the accepted domains, as given in {@code RCPT TO}. */
-  boolean knowsRecipient(String address);
+  boolean knowsRecipient(String address) throws TryLaterException;
 
   /**
    * Returns once the message is safely kept: only then is it acknowledged.

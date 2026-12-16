@@ -3,6 +3,7 @@ package net.pieroxy.notes.api;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import net.pieroxy.notes.services.MailInService;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
@@ -55,7 +56,7 @@ public class MailToNoteApiTest {
   private void activateMailIn() throws Exception {
     JsonObject result = alice.post("AdminSaveMailIn", "{\"hostname\":\"mx.example.com\",\"smtpBindAddress\":\"127.0.0.1\",\"smtpPort\":" + port + ","
         + "\"smtpProxyProtocol\":false,\"smtpTimeoutSeconds\":60,\"maxConnections\":50,\"acceptedDomains\":[\"Notes.Example.com\",\"other.example.com\"],"
-        + "\"allowedFrom\":[],\"maxMessageSizeBytes\":102400,\"certFile\":\"\",\"chainFile\":\"\",\"keyFile\":\"\"}").result();
+        + "\"allowedFrom\":[],\"maxMessageSizeBytes\":2000000,\"certFile\":\"\",\"chainFile\":\"\",\"keyFile\":\"\"}").result();
     assertTrue(result.toString(), result.get("ok").getAsBoolean());
   }
 
@@ -137,11 +138,57 @@ public class MailToNoteApiTest {
     create(alice, "inbox");
     String id = addresses(alice).get(0).getAsJsonObject().get("id").getAsString();
 
-    assertEquals(List.of("250", "550", "250", "554"),
+    assertEquals(List.of("250", "550", "250", "250"),
         rcpt("<" + id.toUpperCase() + "@NOTES.example.com>", "<" + UUID.randomUUID() + "@notes.example.com>", "<" + id + "@other.example.com>"));
+
+    JsonObject note = alice.get("Changes", "{\"since\": 0, \"wait\": false}").result().getAsJsonArray("notes").get(0).getAsJsonObject();
+    assertEquals("plain text: Markdown left to the tags and default", "hello", note.get("title").getAsString());
+    assertFalse(note.has("options") && note.getAsJsonObject("options").has("markdown"));
 
     alice.post("DeleteMailToNote", "{\"id\":\"" + id + "\"}");
     assertEquals(List.of("550"), rcpt("<" + id + "@notes.example.com>"));
+  }
+
+  @Test
+  public void aMailBecomesANoteWithTheAddressTags() throws Exception {
+    activateMailIn();
+    create(alice, "inbox", "work/todo");
+    String id = addresses(alice).get(0).getAsJsonObject().get("id").getAsString();
+
+    assertEquals(List.of("250", "250"), mail(List.of("<" + id + "@notes.example.com>"),
+        "Subject: Call Jane\r\nContent-Type: text/html\r\n\r\n<p>About <b>the offer</b></p>"));
+
+    JsonArray notes = alice.get("Changes", "{\"since\": 0, \"wait\": false}").result().getAsJsonArray("notes");
+    assertEquals(1, notes.size());
+    JsonObject note = notes.get(0).getAsJsonObject();
+    assertEquals("# Call Jane", note.get("title").getAsString());
+    assertEquals(JsonParser.parseString(tags("inbox", "work/todo")), note.get("tags"));
+    assertEquals("true", note.getAsJsonObject("options").get("markdown").getAsString());
+    assertEquals(0, bob.get("Changes", "{\"since\": 0, \"wait\": false}").result().getAsJsonArray("notes").size());
+  }
+
+  @Test
+  public void aMailTooLargeForANoteIsRefused() throws Exception {
+    activateMailIn();
+    create(alice);
+    String id = addresses(alice).get(0).getAsJsonObject().get("id").getAsString();
+    String line = "x".repeat(998) + "\r\n";
+
+    assertEquals(List.of("250", "552"), mail(List.of("<" + id + "@notes.example.com>"), "Subject: big\r\n\r\n" + line.repeat(1100)));
+    assertEquals(0, alice.get("Changes", "{\"since\": 0, \"wait\": false}").result().getAsJsonArray("notes").size());
+  }
+
+  @Test
+  public void anAddressTakesSoManyMailsADay() throws Exception {
+    activateMailIn();
+    create(alice);
+    String recipient = "<" + addresses(alice).get(0).getAsJsonObject().get("id").getAsString() + "@notes.example.com>";
+
+    List<String> recipients = java.util.Collections.nCopies(MailInService.MAX_MAILS_PER_DAY + 1, recipient);
+    List<String> codes = mails(recipients, "Subject: again\r\n\r\nhello");
+
+    assertEquals(List.of("450"), codes.subList(codes.size() - 1, codes.size()));
+    assertEquals(MailInService.MAX_MAILS_PER_DAY, alice.get("Changes", "{\"since\": 0, \"wait\": false}").result().getAsJsonArray("notes").size());
   }
 
   /**
@@ -149,6 +196,26 @@ public class MailToNoteApiTest {
    * message.
    */
   private List<String> rcpt(String... recipients) throws IOException {
+    return mail(List.of(recipients), "Subject: hello\r\n\r\nhello");
+  }
+
+  /** Each recipient's reply code in one transaction; then, if one was accepted, DATA's for {@code message}. */
+  private List<String> mail(List<String> recipients, String message) throws IOException {
+    try (Socket socket = new Socket("127.0.0.1", port)) {
+      socket.setSoTimeout(5000);
+      BufferedReader in = new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8));
+      OutputStream out = socket.getOutputStream();
+      in.readLine();
+      send(out, "HELO client.example");
+      in.readLine();
+      List<String> codes = transaction(in, out, recipients, message);
+      send(out, "QUIT");
+      return codes;
+    }
+  }
+
+  /** {@code message} to each recipient on its own, in one session: RCPT's codes, and DATA's when accepted. */
+  private List<String> mails(List<String> recipients, String message) throws IOException {
     List<String> codes = new java.util.ArrayList<>();
     try (Socket socket = new Socket("127.0.0.1", port)) {
       socket.setSoTimeout(5000);
@@ -157,22 +224,32 @@ public class MailToNoteApiTest {
       in.readLine();
       send(out, "HELO client.example");
       in.readLine();
-      send(out, "MAIL FROM:<someone@example.org>");
-      in.readLine();
-      boolean accepted = false;
       for (String recipient : recipients) {
-        send(out, "RCPT TO:" + recipient);
-        String code = in.readLine().substring(0, 3);
-        accepted |= code.equals("250");
-        codes.add(code);
-      }
-      if (accepted) {
-        send(out, "DATA");
+        codes.addAll(transaction(in, out, List.of(recipient), message));
+        send(out, "RSET");
         in.readLine();
-        send(out, "Subject: hello\r\n\r\nhello\r\n.");
-        codes.add(in.readLine().substring(0, 3));
       }
       send(out, "QUIT");
+    }
+    return codes;
+  }
+
+  private static List<String> transaction(BufferedReader in, OutputStream out, List<String> recipients, String message) throws IOException {
+    List<String> codes = new java.util.ArrayList<>();
+    send(out, "MAIL FROM:<someone@example.org>");
+    in.readLine();
+    boolean accepted = false;
+    for (String recipient : recipients) {
+      send(out, "RCPT TO:" + recipient);
+      String code = in.readLine().substring(0, 3);
+      accepted |= code.equals("250");
+      codes.add(code);
+    }
+    if (accepted) {
+      send(out, "DATA");
+      in.readLine();
+      send(out, message + "\r\n.");
+      codes.add(in.readLine().substring(0, 3));
     }
     return codes;
   }

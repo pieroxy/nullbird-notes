@@ -257,9 +257,15 @@ class SmtpSession implements Runnable {
       reply("550 5.7.1 Relay access denied");
       return;
     }
-    if (!handler.knowsRecipient(path.address)) {
-      LOGGER.info("[" + clientIp + "] Refused RCPT TO:<" + abbreviate(path.address) + ">: no such address");
-      reply("550 5.1.1 No such address");
+    try {
+      if (!handler.knowsRecipient(path.address)) {
+        LOGGER.info("[" + clientIp + "] Refused RCPT TO:<" + abbreviate(path.address) + ">: no such address");
+        reply("550 5.1.1 No such address");
+        return;
+      }
+    } catch (MailHandler.TryLaterException e) {
+      LOGGER.info("[" + clientIp + "] Deferred RCPT TO:<" + abbreviate(path.address) + ">: " + e.getMessage());
+      reply("450 4.2.1 " + e.getMessage());
       return;
     }
     recipients.add(path.address);
@@ -302,6 +308,10 @@ class SmtpSession implements Runnable {
       byte[] content = message.toByteArray();
       try {
         handler.deliver(new MailHandler.ReceivedMail(clientIp, helo, mailFrom, List.copyOf(recipients), content));
+      } catch (MailHandler.TooLargeException e) {
+        LOGGER.info("[" + clientIp + "] Refused message: " + abbreviate(e.getMessage()));
+        reply("552 5.3.4 " + e.getMessage());
+        return;
       } catch (MailHandler.RefusedException e) {
         LOGGER.info("[" + clientIp + "] Refused message: " + abbreviate(e.getMessage()));
         reply("554 5.6.0 " + e.getMessage());
