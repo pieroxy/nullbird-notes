@@ -277,6 +277,25 @@ the device trusts. Their design is in `docs/native-apps.md`.
   longer (nginx's default of 60 s is fine).
 - The proxy's own request body limit must allow twice `maxNoteSizeMb`.
 
+## Incoming mail
+
+Administration > Mail in turns on an SMTP server that receives mail, saved as `mailIn` in
+`config.json` and applied at once. Users then create addresses in My Account > Mail to note: each
+is `<random id>@<domain>` with tags of its own, and anyone who knows it can send it notes. The
+domain is the first accepted domain, or the host name if there's none; its MX record points to this
+server or to the front server relaying to it.
+
+- An HTML mail becomes a Markdown note, its subject as a heading; a plain-text one, a note following
+  its tags and the user's default. Attachments and images are left out, and the note says how many.
+- `allowedFrom`: the IPs or CIDR ranges allowed to connect; blank lets anyone in. Behind a front
+  SMTP server, list it, and turn on the PROXY protocol if it sends one, to log the senders' IPs.
+- Port 25 needs root, or under systemd `AmbientCapabilities=CAP_NET_BIND_SERVICE` in the unit. With
+  Docker, listen on 2525 and publish it: `-p 25:2525`.
+- STARTTLS: a certificate and key in PEM, and optionally its chain; relative paths are from
+  `<configDir>`. A renewed certificate is picked up on its own.
+- An address takes at most 100 mails a UTC day, counted from the last restart; later ones are
+  deferred, and the sending server tries again.
+
 ## Logs
 
 In `<dataFolder>/logs`, rotated at midnight, with older days compressed to lz4 and deleted after

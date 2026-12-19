@@ -34,6 +34,10 @@ apply to that data. Ask them if you have questions about it.
 
 A note you publish is visible to anyone who has its link, until you unpublish it.
 
+If the server receives mail, anyone who knows one of your mail-to-note addresses can add notes to
+your account, until you delete the address. The server's logs record the IP address each mail came
+from.
+
 ## Children
 
 The apps aren't directed at children, and the developer collects no data from anyone.
