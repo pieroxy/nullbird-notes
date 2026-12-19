@@ -612,6 +612,7 @@ export class NotesPage extends AbstractPage<NotesPageAttrs> {
         onSelect: (id: string) => this.select(id),
         tagOptions,
         stripesOf: (note: LocalNote) => noteStripes(tags.get(note.id)!, tagOptions, rank),
+        isMarkdown: (note: LocalNote) => this.applied(engine, note).markdown,
       }),
       note: selected?.deleted
         ? m(TrashedNote, {

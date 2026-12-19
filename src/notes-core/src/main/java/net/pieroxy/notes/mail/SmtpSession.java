@@ -20,7 +20,8 @@ import java.util.logging.Logger;
 /**
  * One SMTP connection, receive-only (RFC 5321 subset: HELO/EHLO, STARTTLS, MAIL, RCPT, DATA, RSET,
  * NOOP, VRFY, QUIT). A client outside {@code allowedFrom} is refused before the greeting; with the
- * PROXY protocol, the client is the address its header gives. A recipient is refused unless at an
+ * PROXY protocol, that's the server relaying, and the client is then the address its header gives.
+ * A recipient is refused unless at an
  * accepted domain and known to the {@link MailHandler}, which gets each message.
  * <p>
  * Copied from MOM's smtp-sink-core: a fix here likely applies there.
@@ -68,12 +69,13 @@ class SmtpSession implements Runnable {
       in = new LineReader(socket.getInputStream());
       out = socket.getOutputStream();
       clientIp = socket.getInetAddress().getHostAddress();
-      if (config.isSmtpProxyProtocol() && !readProxyHeader()) return;
+      // Before the PROXY header: anyone may claim any address in one.
       if (!allowedFrom.isEmpty() && !allowedFrom.isTrusted(clientIp)) {
         LOGGER.info("[" + clientIp + "] Refused: not an allowed sender");
         reply("554 5.7.1 " + config.getHostname() + " Not allowed to connect");
         return;
       }
+      if (config.isSmtpProxyProtocol() && !readProxyHeader()) return;
       LOGGER.fine("[" + clientIp + "] Connected");
 
       reply("220 " + config.getHostname() + " ESMTP nullbird notes");

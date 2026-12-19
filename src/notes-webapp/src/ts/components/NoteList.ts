@@ -27,6 +27,8 @@ export interface NoteListAttrs extends NoteSearchAttrs {
   tagOptions: { [tag: string]: TagOptions };
   /** The colors of each note's stripe (see noteStripes). */
   stripesOf: (note: LocalNote) => string[];
+  /** Whether the note is Markdown, as it applies (its own option, its tags', the default): its title loses its leading #s. */
+  isMarkdown: (note: LocalNote) => boolean;
   /** Searching: notes of hidden tags that match too, not listed. */
   hiddenMatches: number;
   onShowHidden: () => void;
@@ -84,7 +86,8 @@ export class NoteList implements m.ClassComponent<NoteListAttrs> {
 
   private item(note: LocalNote, attrs: NoteListAttrs): m.Children {
     // A deleted note this device never had: the server's title.
-    const { title, excerpt } = note.text || !note.info ? titleAndExcerpt(note.text) : { title: note.info.title, excerpt: "" };
+    const { title: firstLine, excerpt } = note.text || !note.info ? titleAndExcerpt(note.text) : { title: note.info.title, excerpt: "" };
+    const title = attrs.isMarkdown(note) ? firstLine.replace(/^#+\s*/, "") : firstLine;
     const snippet = attrs.snippetOf?.(note);
     const unsynced = note.dirty || note.pending !== undefined;
     const selected = note.id === attrs.selectedId;

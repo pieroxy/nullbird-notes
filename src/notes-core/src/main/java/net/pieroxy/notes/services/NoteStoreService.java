@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.BiConsumer;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -33,6 +34,7 @@ public class NoteStoreService implements Service {
   private final Map<String, UserNoteStore> stores = new HashMap<>();
   private Path usersDir;
   private ScheduledExecutorService thinner;
+  private BiConsumer<String, UserNoteStore> onCreated = (username, store) -> {};
 
   public NoteStoreService() {
     this(Clock.systemUTC());
@@ -117,9 +119,19 @@ public class NoteStoreService implements Service {
     }
     UserNoteStore store = stores.get(username);
     if (store == null) {
+      boolean created = !Files.exists(usersDir.resolve(username));
       store = UserNoteStore.open(usersDir.resolve(username), clock);
       stores.put(username, store);
+      if (created) onCreated.accept(username, store);
     }
     return store;
+  }
+
+  /**
+   * Called when a user's store is created, the first time their notes are used: before anyone gets
+   * it, under this service's lock.
+   */
+  public synchronized void setOnCreated(BiConsumer<String, UserNoteStore> onCreated) {
+    this.onCreated = onCreated;
   }
 }

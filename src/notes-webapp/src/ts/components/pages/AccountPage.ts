@@ -1,5 +1,6 @@
 import m from "mithril";
-import { ask } from "../Toasts";
+import { ask, notify } from "../Toasts";
+import { ApiEndpoints } from "../../auto/ApiEndpoints";
 import { NoteDefaults } from "../../auto/api-types";
 import { session } from "../../sync/Session";
 import { Auth } from "../../utils/Auth";
@@ -30,6 +31,7 @@ export interface AccountPageAttrs {
  */
 export class AccountPage extends AbstractPage<AccountPageAttrs> {
   private loggingOut = false;
+  private addingGuide = false;
   private readonly sections: PageSection[] = [
     { id: "appearance", title: "Appearance", render: () => this.appearance() },
     { id: "notes", title: "Notes", render: () => this.notes() },
@@ -95,7 +97,7 @@ export class AccountPage extends AbstractPage<AccountPageAttrs> {
     ];
     if (!engine || session.phase !== "active") {
       return [...intro, m("p", session.phase === "elsewhere" ? "Your notes are open in another tab: change these there."
-        : session.phase === "failed" ? "Your notes couldn't be opened on this device." : "Opening your notes…")];
+        : session.phase === "failed" ? "Your notes couldn't be opened on this device." : "Opening your notes…"), this.guide()];
     }
     const defaults = engine.noteDefaults();
     const flag = (key: keyof NoteDefaults, label: string, on: boolean, about: string) => m("label.checkfield", [
@@ -111,6 +113,26 @@ export class AccountPage extends AbstractPage<AccountPageAttrs> {
       flag("markdown", "Markdown", defaults.markdown === true, "rendered as Markdown."),
       flag("monospace", "Fixed-width font", defaults.monospace === true, "for code, tables and ASCII art."),
       flag("wrap", "Wrap long lines", defaults.wrap !== false, "or scroll sideways to read them."),
+      this.guide(),
+    ];
+  }
+
+  /** The guide (see GuideService), added again as new notes: those the user has stay as they are. */
+  private guide(): m.Children {
+    return [
+      m("h2", "Guide"),
+      m("p.muted", "Notes explaining the app, tagged nullbird-notes. Adding them again leaves the ones you have as they are."),
+      m(".buttons", m("button.secondary", {
+        type: "button",
+        disabled: this.addingGuide,
+        onclick: () => {
+          this.addingGuide = true;
+          ApiEndpoints.AddGuide.call({})
+            .then((result) => notify(result.added === 1 ? "Added 1 note." : "Added " + result.added + " notes."))
+            .catch((err: Error) => notify(err.message))
+            .finally(() => (this.addingGuide = false));
+        },
+      }, "Add the guide again")),
     ];
   }
 

@@ -1,0 +1,35 @@
+{
+  "user": [
+    "welcome.md",
+    "notes.md",
+    "markdown.md",
+    "markdown-view.md",
+    "writing.md",
+    "fixed-width.md",
+    "tags.md",
+    "tag-settings.md",
+    "starred.md",
+    "search.md",
+    "images.md",
+    "history.md",
+    "trash.md",
+    "merge-markers.md",
+    "publishing.md",
+    "mail-to-note.md",
+    "export-import.md",
+    "appearance.md",
+    "account.md"
+  ],
+  "admin": [
+    "administration.md",
+    "users.md",
+    "config.md",
+    "fonts.md",
+    "mail-out.md",
+    "mail-in.md",
+    "backups.md",
+    "logs.md",
+    "updating.md"
+  ],
+  "whatsNew": []
+}

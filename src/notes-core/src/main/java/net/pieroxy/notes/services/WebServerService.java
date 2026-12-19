@@ -44,7 +44,7 @@ public class WebServerService implements Service {
   public List<Class<? extends Service>> getDependencies() {
     return List.of(SettingsService.class, SessionService.class, ClientGuardService.class, NoteStoreService.class, NoteService.class,
         ImportService.class, FontService.class, SecondFactorService.class, BackupService.class,
-        MailInService.class);
+        MailInService.class, GuideService.class);
   }
 
   @Override
@@ -181,6 +181,11 @@ public class WebServerService implements Service {
       @Override
       public MailInService getMailInService() {
         return scoped.getMailInService();
+      }
+
+      @Override
+      public GuideService getGuideService() {
+        return scoped.getGuideService();
       }
     };
   }

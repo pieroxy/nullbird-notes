@@ -231,7 +231,7 @@ public class SmtpServerTest {
 
   @Test
   public void withTheProxyProtocolTheHeadersAddressIsTheClient() throws Exception {
-    start(config(true, List.of("2001:db8::/32")), false);
+    start(config(true, List.of("127.0.0.1/32")), false);
     try (Client c = new Client()) {
       c.send("PROXY TCP6 2001:db8::7 2001:db8::1 51234 25");
       c.expect("220");
@@ -242,9 +242,15 @@ public class SmtpServerTest {
       c.expect("250");
     }
     assertEquals("2001:db8::7", received.get(0).clientIp());
+  }
+
+  @Test
+  public void withTheProxyProtocolTheRelayingServerMustBeAllowed() throws Exception {
+    start(config(true, List.of("10.0.0.0/8")), false);
     try (Client c = new Client()) {
-      c.send("PROXY TCP4 192.0.2.7 192.0.2.1 51234 25");
+      c.send("PROXY TCP4 10.0.0.5 10.0.0.1 51234 25");
       c.expect("554 5.7.1");
+      assertNull("closed", c.readLine());
     }
   }
 

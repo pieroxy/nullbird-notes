@@ -108,7 +108,7 @@ public class BackupServiceTest {
     notes = new NoteService();
     backups = new BackupService(clock);
     ServiceProvider provider = new ServiceProvider(settings, new SessionService(), new ClientGuardService(), stores, notes,
-        new ImportService(), new FontService(), new WebServerService(), new SecondFactorService(), backups, new MailInService());
+        new ImportService(), new FontService(), new WebServerService(), new SecondFactorService(), backups, new MailInService(), GuideService.none());
     stores.init(provider);
     notes.init(provider);
     backups.init(provider);
@@ -285,7 +285,7 @@ public class BackupServiceTest {
     try {
       ServiceProvider provider = new ServiceProvider(new SettingsService(new Configuration(), configDir.resolve("config.json").toFile(),
           configDir.resolve("credentials.json").toFile(), data.toFile()), new SessionService(), new ClientGuardService(), new NoteStoreService(),
-          new NoteService(), new ImportService(), new FontService(), new WebServerService(), new SecondFactorService(), restarted, new MailInService());
+          new NoteService(), new ImportService(), new FontService(), new WebServerService(), new SecondFactorService(), restarted, new MailInService(), GuideService.none());
       restarted.init(provider.scopedFor(restarted));
       restarted.start();
       restarted.configure(new BackupConfiguration(folder.toString(), BackupConfiguration.Frequency.HOURLY, 3));

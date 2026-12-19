@@ -28,4 +28,6 @@ public interface IServiceProvider {
   BackupService getBackupService();
 
   MailInService getMailInService();
+
+  GuideService getGuideService();
 }

@@ -23,6 +23,7 @@ public class ServiceProvider implements IServiceProvider {
   private final SecondFactorService secondFactorService;
   private final BackupService backupService;
   private final MailInService mailInService;
+  private final GuideService guideService;
   private final List<Service> services;
   private final List<Service> startedInOrder = new ArrayList<>();
 
@@ -30,7 +31,7 @@ public class ServiceProvider implements IServiceProvider {
                          ClientGuardService clientGuardService, NoteStoreService noteStoreService,
                          NoteService noteService, ImportService importService, FontService fontService,
                          WebServerService webServerService, SecondFactorService secondFactorService,
-                         BackupService backupService, MailInService mailInService) {
+                         BackupService backupService, MailInService mailInService, GuideService guideService) {
     this.settingsService = settingsService;
     this.sessionService = sessionService;
     this.clientGuardService = clientGuardService;
@@ -42,8 +43,9 @@ public class ServiceProvider implements IServiceProvider {
     this.secondFactorService = secondFactorService;
     this.backupService = backupService;
     this.mailInService = mailInService;
+    this.guideService = guideService;
     this.services = List.of(settingsService, sessionService, clientGuardService, noteStoreService, noteService, importService,
-        fontService, webServerService, secondFactorService, backupService, mailInService);
+        fontService, webServerService, secondFactorService, backupService, mailInService, guideService);
   }
 
   @Override
@@ -99,6 +101,11 @@ public class ServiceProvider implements IServiceProvider {
   @Override
   public MailInService getMailInService() {
     return mailInService;
+  }
+
+  @Override
+  public GuideService getGuideService() {
+    return guideService;
   }
 
   public void init() {

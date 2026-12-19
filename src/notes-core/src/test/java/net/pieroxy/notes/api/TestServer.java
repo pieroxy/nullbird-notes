@@ -10,6 +10,7 @@ import net.pieroxy.notes.config.CredentialsFile;
 import net.pieroxy.notes.config.PasswordHasher;
 import net.pieroxy.notes.config.UserCredential;
 import net.pieroxy.notes.services.BackupService;
+import net.pieroxy.notes.services.GuideService;
 import net.pieroxy.notes.services.MailInService;
 import net.pieroxy.notes.services.ClientGuardService;
 import net.pieroxy.notes.services.FontService;
@@ -111,7 +112,7 @@ class TestServer implements AutoCloseable {
       config.setSecureCookie(false);
       ServiceProvider services = new ServiceProvider(new SettingsService(config, credentialsPath, new File(dir, "data")), new SessionService(),
           new ClientGuardService(), new NoteStoreService(), new NoteService(), new ImportService(), new FontService(), new WebServerService(),
-          new SecondFactorService(), new BackupService(), new MailInService());
+          new SecondFactorService(), new BackupService(), new MailInService(), GuideService.none());
       try {
         services.init();
         return services;
