@@ -1,5 +1,5 @@
 import m from "mithril";
-import { ask } from "./Toasts";
+import { ask, notify } from "./Toasts";
 import { ApiEndpoints } from "../auto/ApiEndpoints";
 import { AdminBackup, AdminResult, Frequency } from "../auto/api-types";
 
@@ -120,7 +120,7 @@ export class BackupSection implements m.ClassComponent {
           m("button", { type: "submit", disabled: this.busy || !dirty }, "Update"),
           m("button.secondary", { type: "button", disabled: this.busy || backup.running, onclick: () => this.backUpNow() }, "Back up now"),
           m("button.secondary", { type: "button", disabled: this.busy, onclick: () => this.deactivate(backup) }, "Deactivate"),
-        ] : m("button", { type: "submit", disabled: this.busy || fields.folder.trim() === "" }, this.busy ? "Checking…" : "Activate backups")),
+        ] : m("button", { type: "submit", disabled: this.busy }, this.busy ? "Checking…" : "Activate backups")),
         this.error ? m("p.errormessage", { role: "alert" }, this.error) : null,
       ]),
     ];
@@ -147,6 +147,10 @@ export class BackupSection implements m.ClassComponent {
   private save(e: Event) {
     e.preventDefault();
     const fields = this.fields!;
+    if (fields.folder.trim() === "") {
+      notify("Enter the folder to back up to.");
+      return;
+    }
     const keep = /^\s*\d+\s*$/.test(fields.keep) ? Number(fields.keep) : NaN;
     if (isNaN(keep)) {
       this.error = "The number of backups to keep must be a number.";
