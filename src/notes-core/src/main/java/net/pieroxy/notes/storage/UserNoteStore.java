@@ -11,6 +11,8 @@ import net.pieroxy.notes.sync.TagEvent;
 import net.pieroxy.notes.sync.TagOptions;
 import net.pieroxy.notes.sync.TagPaths;
 import net.pieroxy.notes.sync.TagOptionsChange;
+import net.pieroxy.notes.sync.Vault;
+import net.pieroxy.notes.sync.VaultKeys;
 import net.pieroxy.notes.utils.AtomicFiles;
 import net.pieroxy.notes.utils.Hashes;
 
@@ -53,6 +55,7 @@ import java.util.stream.Collectors;
  * tag-options.json               {@link StoredTagOptions}: absent until the user first sets a tag's options
  * note-defaults.json             {@link StoredNoteDefaults}: absent until the user first sets their notes' defaults
  * purged.json                    the last {@link StoredPurge}s: deleted notes deleted for good, for the clients to forget
+ * vault.json                     {@link Vault}: absent until the user creates it
  * </pre>
  * The head revision's file holds its text; an older one's, a splice turning the next revision's
  * text back into its own (a reverse delta), except every {@link #FULL_REVISION_INTERVAL}th one
@@ -180,6 +183,8 @@ public class UserNoteStore {
   /** Null until the user first sets their notes' defaults. */
   private StoredNoteDefaults noteDefaults;
   private List<StoredPurge> purges = List.of();
+  /** Null until the user creates it. */
+  private Vault vault;
   CommitHook commitHook = step -> {};
   /** Visible for tests. */
   int fullRevisionInterval = FULL_REVISION_INTERVAL;
@@ -702,13 +707,13 @@ public class UserNoteStore {
   }
 
   /**
-   * The first non-blank line, trimmed, at most {@link #TITLE_MAX_LENGTH} code points; a merge's mark
-   * (see Merge3) isn't one. As the web app's (see format.ts): cut where an image's data starts, the
-   * image's "![" left out, so that "![Whiteboard](data:…" is "Whiteboard".
+   * The first line, trimmed, at most {@link #TITLE_MAX_LENGTH} code points: blank, the title is
+   * empty. A merge's mark (see Merge3) isn't one. As the web app's (see format.ts): cut where an
+   * image's data starts, the image's "![" left out, so that "![Whiteboard](data:…" is "Whiteboard".
    */
   public static String title(String content) {
     for (String line : content.split("\n", -1)) {
-      if (line.isBlank() || line.startsWith(Merge3.TAG)) continue;
+      if (line.startsWith(Merge3.TAG)) continue;
       String trimmed = beforeImageData(line).strip();
       if (trimmed.codePointCount(0, trimmed.length()) <= TITLE_MAX_LENGTH) return trimmed;
       return trimmed.substring(0, trimmed.offsetByCodePoints(0, TITLE_MAX_LENGTH));
@@ -741,6 +746,7 @@ public class UserNoteStore {
     loadTagOptions();
     loadNoteDefaults();
     loadPurges();
+    loadVault();
     if (storeId == null) {
       storeId = UUID.randomUUID().toString();
       writeUserState();
@@ -927,6 +933,29 @@ public class UserNoteStore {
       LOGGER.log(Level.SEVERE, "Could not write user.json of " + root.getFileName() + " (recovered from note-defaults.json on next load)", e);
     }
     return noteDefaults;
+  }
+
+  private void loadVault() throws IOException {
+    Path file = root.resolve("vault.json");
+    if (Files.isRegularFile(file)) vault = GSON.fromJson(Files.readString(file, StandardCharsets.UTF_8), Vault.class);
+  }
+
+  /** Null while the user has none. */
+  public synchronized Vault getVault() {
+    return vault;
+  }
+
+  /**
+   * Creates the vault ({@code baseRevision} 0) or replaces it.
+   *
+   * @return the vault now; null, nothing written, if {@code baseRevision} isn't its revision (0: there's none).
+   */
+  public synchronized Vault saveVault(int baseRevision, VaultKeys keys) throws IOException {
+    if (baseRevision != (vault == null ? 0 : vault.revision())) return null;
+    Vault next = new Vault(baseRevision + 1, keys);
+    AtomicFiles.write(root.resolve("vault.json"), PRETTY_GSON.toJson(next).getBytes(StandardCharsets.UTF_8));
+    vault = next;
+    return vault;
   }
 
   private void writeUserState() throws IOException {

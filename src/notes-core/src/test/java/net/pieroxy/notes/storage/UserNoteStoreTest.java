@@ -387,9 +387,9 @@ public class UserNoteStoreTest {
   }
 
   @Test
-  public void titleIsTheFirstNonBlankLineTruncated() {
-    assertEquals("Title", UserNoteStore.title("\n  \n  Title  \nbody"));
-    assertEquals("", UserNoteStore.title(" \n\t\n"));
+  public void titleIsTheFirstLineTruncated() {
+    assertEquals("Title", UserNoteStore.title("  Title  \nbody"));
+    assertEquals("", UserNoteStore.title(" \nTitle\nbody"));
     assertEquals("x".repeat(UserNoteStore.TITLE_MAX_LENGTH), UserNoteStore.title("x".repeat(500)));
     String emojis = "😀".repeat(UserNoteStore.TITLE_MAX_LENGTH + 5);
     assertEquals(UserNoteStore.TITLE_MAX_LENGTH, UserNoteStore.title(emojis).codePointCount(0, UserNoteStore.title(emojis).length()));
@@ -416,7 +416,7 @@ public class UserNoteStoreTest {
   @Test
   public void titleSkipsMergeMarks() {
     assertEquals("Title", UserNoteStore.title(Merge3.MARKER + "\nTitle\nbody"));
-    assertEquals("Title", UserNoteStore.title("\n" + Merge3.MARKER + "\n\nTitle"));
+    assertEquals("", UserNoteStore.title("\n" + Merge3.MARKER + "\nTitle"));
   }
 
   @Test

@@ -20,7 +20,10 @@ import net.pieroxy.notes.sync.NoteDefaults;
 import net.pieroxy.notes.sync.TagOptionsChange;
 import net.pieroxy.notes.sync.TagOrderChange;
 import net.pieroxy.notes.sync.TagOrderStatus;
+import net.pieroxy.notes.sync.Vault;
+import net.pieroxy.notes.sync.VaultKeys;
 import net.pieroxy.notes.storage.MetaWrite;
+import net.pieroxy.notes.storage.NoteMeta;
 import net.pieroxy.notes.storage.UserNoteStore;
 import net.pieroxy.notes.utils.Hashes;
 import org.junit.After;
@@ -982,5 +985,74 @@ public class NoteServiceTest {
     assertEquals(PushStatus.APPLIED, restored.status());
     assertFalse(restored.note().deleted());
     assertEquals("Back again", content(A));
+  }
+
+  // ---- Password protected notes ----
+
+  @Test
+  public void encryptedTextIsntMergedThePushReplacesItAndTheTextReplacedBecomesANote() throws IOException {
+    push(A, 0, "Card\nnbenc1:AAAA");
+    pushMeta(A, List.of("cards"), null, Map.of("pinned", "true"), null);
+    stores.getStore("alice").commitMeta(A, new MetaWrite(null, null, null, null, Map.of("published", "x".repeat(22)), null));
+    pushFrom("laptop", A, 1, "Card\nnbenc1:BBBB");
+    NoteMeta laptops = stores.getStore("alice").get(A);
+    String submitted = "Card\nnbenc1:CCCC";
+    PushResult result = pushFrom("phone", A, 1, submitted);
+
+    assertEquals(PushStatus.APPLIED, result.status());
+    assertNull(result.content());
+    assertEquals(submitted, content(A));
+    NoteMeta copy = stores.getStore("alice").list().stream().filter(n -> !n.id().equals(A)).findFirst().orElseThrow();
+    assertEquals("Card\nnbenc1:BBBB", content(copy.id()));
+    assertEquals(List.of("cards"), copy.tags());
+    assertEquals(Map.of("pinned", "true"), copy.options());
+    assertEquals(laptops.modifiedAt(), copy.modifiedAt());
+    assertEquals(laptops.createdAt(), copy.createdAt());
+  }
+
+  @Test
+  public void encryptedTextChangedOnOneSideOnlyIsntCopied() throws IOException {
+    push(A, 0, "Card\nnbenc1:AAAA");
+    pushFrom("laptop", A, 1, "Card\nnbenc1:BBBB");
+    PushResult result = pushFrom("phone", A, 1, "Card\nnbenc1:AAAA");
+
+    assertEquals("Card\nnbenc1:BBBB", clientText("Card\nnbenc1:AAAA", result.content()));
+    assertEquals(1, stores.getStore("alice").list().size());
+  }
+
+  @Test
+  public void theTitleOfAnEncryptedNoteIsItsFirstLineEvenBlank() throws IOException {
+    assertEquals("", push(A, 0, "\nnbenc1:AAAA").note().title());
+  }
+
+  @Test
+  public void anEncryptedNoteCantBePublished() throws IOException {
+    push(A, 0, "Card\nnbenc1:AAAA");
+    assertThrows(InvalidInputException.class, () -> service.publish("alice", A, false));
+  }
+
+  private static VaultKeys keys(String wrapped) {
+    return new VaultKeys("PBKDF2-SHA256", "c2FsdA==", 600_000, wrapped, "cmVjb3Zlcnk=");
+  }
+
+  @Test
+  public void theVaultIsCreatedOnceThenReplacedFromItsRevisionOnly() throws Exception {
+    assertNull(service.vault("alice"));
+    Vault created = service.saveVault("alice", 0, keys("a2V5MQ=="));
+    assertEquals(new Vault(1, keys("a2V5MQ==")), created);
+    assertNull("a second device creating one", service.saveVault("alice", 0, keys("a2V5Mg==")));
+    assertEquals(new Vault(2, keys("a2V5Mw==")), service.saveVault("alice", 1, keys("a2V5Mw==")));
+    assertNull("replacing an older revision", service.saveVault("alice", 1, keys("a2V5NA==")));
+
+    UserNoteStore reopened = UserNoteStore.open(tmp.getRoot().toPath().resolve("users").resolve("alice"), java.time.Clock.systemUTC());
+    assertEquals(new Vault(2, keys("a2V5Mw==")), reopened.getVault());
+  }
+
+  @Test
+  public void invalidVaultKeysAreRefused() {
+    assertThrows(InvalidInputException.class, () -> service.saveVault("alice", 0, keys("not base64!")));
+    assertThrows(InvalidInputException.class, () -> service.saveVault("alice", 0,
+        new VaultKeys("PBKDF2-SHA256", "c2FsdA==", 1000, "a2V5", "cmVjb3Zlcnk=")));
+    assertThrows(InvalidInputException.class, () -> service.saveVault("alice", 0, null));
   }
 }

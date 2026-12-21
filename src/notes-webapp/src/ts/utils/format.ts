@@ -15,32 +15,39 @@ export function time(millis: number): string {
 }
 
 /**
- * The first non-blank line, like the server's NoteInfo.title; the next one as an excerpt. Merge
- * marks aren't lines of the note's. Each cut where an image's data starts (see beforeImageData).
- * Only those two lines are read: a note with images is megabytes long, and the list shows it often.
+ * The first line, like the server's NoteInfo.title: blank, the title is empty. The next non-blank
+ * one as an excerpt. Merge marks aren't lines of the note's. Each cut where an image's data starts
+ * (see beforeImageData). Only those lines are read: a note with images is megabytes long, and the
+ * list shows it often.
  */
 export function titleAndExcerpt(text: string): { title: string; excerpt: string } {
-  const lines: string[] = [];
-  for (let at = 0; at <= text.length && lines.length < 2;) {
+  let title: string | undefined;
+  let excerpt = "";
+  for (let at = 0; at <= text.length;) {
     const nl = text.indexOf("\n", at);
     const end = nl < 0 ? text.length : nl;
     const line = text.slice(at, end);
-    if (line.trim() && !isMergeMark(line)) lines.push(beforeImageData(line).trim());
+    if (!isMergeMark(line)) {
+      if (title === undefined) {
+        title = beforeImageData(line).trim();
+      } else if (line.trim()) {
+        excerpt = beforeImageData(line).trim();
+        break;
+      }
+    }
     at = end + 1;
   }
-  return { title: (lines[0] ?? "").slice(0, 100), excerpt: (lines[1] ?? "").slice(0, 120) };
+  return { title: (title ?? "").slice(0, 100), excerpt: excerpt.slice(0, 120) };
 }
 
 /**
- * A plain-text note's title, its first non-blank line (cut where an image's data starts, see
+ * A plain-text note's title, its first line (cut where an image's data starts, see
  * beforeImageData), and what comes after it, blank lines before aside.
  */
 export function titleAndRest(text: string): { title: string; rest: string } {
-  const first = /\S/.exec(text);
-  if (!first) return { title: "", rest: "" };
-  const nl = text.indexOf("\n", first.index);
+  const nl = text.indexOf("\n");
   return {
-    title: beforeImageData(text.slice(first.index, nl < 0 ? text.length : nl)).trim(),
+    title: beforeImageData(text.slice(0, nl < 0 ? text.length : nl)).trim(),
     rest: nl < 0 ? "" : text.slice(nl + 1).replace(/^(?:[ \t]*\n)+/, ""),
   };
 }

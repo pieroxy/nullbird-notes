@@ -2,6 +2,7 @@ package net.pieroxy.notes.services;
 
 import net.pieroxy.notes.api.metadata.InvalidInputException;
 import net.pieroxy.notes.storage.ChangeRecord;
+import net.pieroxy.notes.storage.EncryptedText;
 import net.pieroxy.notes.storage.MetaWrite;
 import net.pieroxy.notes.storage.NoteHistory;
 import net.pieroxy.notes.storage.NoteMeta;
@@ -31,6 +32,8 @@ import net.pieroxy.notes.sync.NoteDefaults;
 import net.pieroxy.notes.sync.TagOptions;
 import net.pieroxy.notes.sync.TagPaths;
 import net.pieroxy.notes.sync.TagOptionsChange;
+import net.pieroxy.notes.sync.Vault;
+import net.pieroxy.notes.sync.VaultKeys;
 import net.pieroxy.notes.utils.Hashes;
 
 import java.io.IOException;
@@ -45,6 +48,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -58,12 +62,15 @@ import java.util.regex.Pattern;
  * while holding the user's store lock, so that no other change of that user lands in between.
  * <p>
  * A push's text is merged with what happened since the text it derives from (its ancestor), always
- * (see {@link Merge3}). Edits beat deletes, both ways. Nothing is ever dropped.
+ * (see {@link Merge3}). Edits beat deletes, both ways. Nothing is ever dropped. A password protected
+ * note's text (see {@link EncryptedText}) can't be merged: the push replaces it, and the text it
+ * replaces becomes a new note.
  * <p>
  * Tags and options change on their own (see {@link MetaChange}), never conflicting with the text.
  * <p>
  * A published note has a public link: a random token, kept as its {@link NoteOptions#PUBLISHED}
- * option, which only {@link #publish} and {@link #unpublish} change.
+ * option, which only {@link #publish} and {@link #unpublish} change. A password protected note can't
+ * be published.
  */
 public class NoteService implements Service {
   private final static Logger LOGGER = Logger.getLogger(NoteService.class.getName());
@@ -152,6 +159,7 @@ public class NoteService implements Service {
    * Gives the note a public link, or a new one replacing it with {@code newLink}.
    *
    * @return its token; null if there's no such note, or it's deleted.
+   * @throws InvalidInputException if it's password protected.
    */
   public String publish(String username, String noteId, boolean newLink) throws IOException {
     UserNoteStore store = noteStores.getStore(username);
@@ -160,6 +168,7 @@ public class NoteService implements Service {
     synchronized (store) {
       NoteMeta head = store.get(noteId);
       if (head == null || head.deleted()) return null;
+      if (EncryptedText.is(store.readContent(noteId))) throw new InvalidInputException("A password protected note can't be published.");
       old = head.options().get(NoteOptions.PUBLISHED);
       if (old != null && !newLink) return old;
       token = newToken();
@@ -209,11 +218,13 @@ public class NoteService implements Service {
     synchronized (store) {
       NoteMeta meta = store.get(ref.noteId());
       if (meta == null || meta.deleted() || !token.equals(meta.options().get(NoteOptions.PUBLISHED))) return null;
+      String content = store.readContent(meta.id());
+      if (EncryptedText.is(content)) return null;
       Map<String, String> own = meta.options();
       NoteDefaults defaults = store.noteDefaults();
       boolean nowrap = TagOptions.effective(own.get(NoteOptions.NOWRAP), tagValuesInOrder(store, meta.tags(), o -> o.wrap() == null ? null : !o.wrap()),
           defaults.isNowrap());
-      return new PublishedNote(ref.username(), meta, store.readContent(meta.id()),
+      return new PublishedNote(ref.username(), meta, content,
           TagOptions.effective(own.get(NoteOptions.MARKDOWN), tagValuesInOrder(store, meta.tags(), TagOptions::markdown), defaults.isMarkdown()),
           TagOptions.effective(own.get(NoteOptions.MONOSPACE), tagValuesInOrder(store, meta.tags(), TagOptions::monospace), defaults.isMonospace()),
           nowrap);
@@ -477,6 +488,25 @@ public class NoteService implements Service {
       UserNoteStore.StoredTagOptions now = store.setTagOptions(renamed);
       return now == null ? Map.of() : now.tags();
     }
+  }
+
+  /** Null while the user has none. */
+  public Vault vault(String username) throws IOException {
+    return noteStores.getStore(username).getVault();
+  }
+
+  /**
+   * Creates the user's vault ({@code baseRevision} 0) or replaces it.
+   *
+   * @return the vault now; null if {@code baseRevision} isn't its revision, nothing changed.
+   * @throws InvalidInputException if {@code keys} can't be stored.
+   */
+  public Vault saveVault(String username, int baseRevision, VaultKeys keys) throws IOException {
+    String invalid = keys == null ? "No keys." : keys.invalid();
+    if (invalid != null) throw new InvalidInputException(invalid);
+    Vault saved = noteStores.getStore(username).saveVault(baseRevision, keys);
+    if (saved != null) LOGGER.info(username + (baseRevision == 0 ? " created their vault" : " changed their vault"));
+    return saved;
   }
 
   /**
@@ -743,6 +773,14 @@ public class NoteService implements Service {
       }
       return baseGone(change);
     }
+    if (!head.deleted() && !ancestor.equals(current) && !ancestor.equals(text) && !current.equals(text)
+        && (EncryptedText.is(current) || EncryptedText.is(text))) {
+      String copyId = copy(store, head, current);
+      LOGGER.info("Note " + head.id() + " of " + username + ": password protected, a change from device " + deviceId
+          + " replaced the one made since, kept as note " + copyId);
+      NoteMeta committed = commit(store, head, new NoteWrite(text, false, change.changeId(), deviceId, submitted));
+      return applied(change, committed, splice(submitted, text));
+    }
     Merge3.Result merge = Merge3.merge(ancestor, current, text);
     String merged = merge.text();
     boolean wasMerged = !ancestor.equals(current);
@@ -757,6 +795,26 @@ public class NoteService implements Service {
     NoteMeta committed = commit(store, head, new NoteWrite(merged, false, change.changeId(), deviceId, submitted));
     return new PushResult(change.changeId(), wasMerged ? PushStatus.MERGED : PushStatus.APPLIED, null, null, info(committed),
         splice(submitted, merged));
+  }
+
+  /**
+   * A new note with {@code text}, the tags and options of {@code head}, unpublished, and its dates:
+   * where {@code head} was in a list sorted by date.
+   *
+   * @return its ID.
+   */
+  private static String copy(UserNoteStore store, NoteMeta head, String text) throws IOException {
+    String id = UUID.randomUUID().toString();
+    Map<String, String> options = new HashMap<>(head.options());
+    options.remove(NoteOptions.PUBLISHED);
+    Revision made = store.readRevision(head.id(), head.revision());
+    try {
+      store.importNote(id, new NoteWrite(text, false, null, made == null ? null : made.deviceId(), null, head.tags(), options),
+          head.createdAt(), head.modifiedAt());
+    } catch (StaleRevisionException e) {
+      throw new IllegalStateException("A new note's ID was taken", e);
+    }
+    return id;
   }
 
   private static PushResult baseGone(NoteChange change) {
