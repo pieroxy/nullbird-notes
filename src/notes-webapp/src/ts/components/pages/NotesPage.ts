@@ -587,6 +587,7 @@ export class NotesPage extends AbstractPage<NotesPageAttrs> {
     const tags = new Map([...notes, ...trashed].map((note) => [note.id, tagsOf(note)]));
     retainMergeMarks(new Set(tags.keys()));
     const tagOptions = engine.allTagOptions();
+    const noteDefaults = engine.noteDefaults();
     // Each tag's place in the user's order, for the notes' stripes.
     const rank = new Map(this.tagCounts(engine).map((count, i) => [count.tag, i]));
     const merged = (note: LocalNote) => noteHasMergeMark(note.id, note.text);
@@ -640,7 +641,7 @@ export class NotesPage extends AbstractPage<NotesPageAttrs> {
         onSelect: (id: string) => this.select(id),
         tagOptions,
         stripesOf: (note: LocalNote) => noteStripes(tags.get(note.id)!, tagOptions, rank),
-        isMarkdown: (note: LocalNote) => this.applied(engine, note).markdown,
+        isMarkdown: (note: LocalNote) => appliedOptions(optionsOf(note), tagsOf(note), tagOptions, rank, noteDefaults).markdown,
         isProtected: (note: LocalNote) => vault.isProtected(engine.get(note.id) ?? note),
       }),
       note: selected?.deleted
