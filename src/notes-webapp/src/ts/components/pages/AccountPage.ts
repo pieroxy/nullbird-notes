@@ -18,6 +18,7 @@ import { MailToNoteSection } from "../MailToNoteSection";
 import { SecondFactorSection } from "../SecondFactorSection";
 import { PageSection, sectionedPage } from "../SectionedPage";
 import { AbstractPage } from "./AbstractPage";
+import { VaultSection } from "../VaultSection";
 
 export interface AccountPageAttrs {
   /** From the route: /account/:section. Absent at /account. */
@@ -38,6 +39,7 @@ export class AccountPage extends AbstractPage<AccountPageAttrs> {
     // Export and import only: where neither is possible (see Platform), it has nothing to show.
     ...(Platform.canExport() || Platform.canImport() ? [{ id: "data", title: "Your notes", render: () => this.data() }] : []),
     { id: "mailtonote", title: "Mail to note", render: () => m(MailToNoteSection) },
+    { id: "vault", title: "Protected notes", render: () => m(VaultSection) },
     { id: "security", title: "Security", render: () => this.security() },
     { id: "accounts", title: "Accounts", render: () => this.accounts() },
     ...(NativeServers.available() ? [{ id: "servers", title: "Servers", render: () => this.servers() }] : []),

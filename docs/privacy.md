@@ -22,6 +22,9 @@ advertising and no third-party SDKs.
 - **Images.** An image you add to a note becomes part of it, and goes where the note goes. The app
   first shrinks it on your device; a photo is re-encoded, which removes its metadata, such as its
   location.
+- **Password protected notes.** The app encrypts their text with your vault password before
+  sending or storing it: the server, and the device's storage, only get it encrypted. Their title
+  isn't encrypted.
 - **Links.** Links in your notes open in your device's browser.
 
 Removing a server from the app, or uninstalling the app, deletes its data from your device.

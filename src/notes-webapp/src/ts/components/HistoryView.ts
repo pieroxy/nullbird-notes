@@ -28,6 +28,8 @@ export interface HistoryViewAttrs {
   onRestore: (text: string, at: number) => void;
   onRestoreAsNew: (text: string) => void;
   onCopy: (text: string) => void;
+  /** Each version's text as shown, from the server's: a protected note's decrypted (see Vault). */
+  decode?: (text: string) => Promise<string>;
 }
 
 interface Version {
@@ -253,7 +255,11 @@ export class HistoryView implements m.ClassComponent<HistoryViewAttrs> {
     if (this.versions.has(entry.revision)) return;
     const base = entries[index + 1]?.revision;
     ApiEndpoints.NoteVersion.call({ noteId: attrs.noteId, revision: entry.revision, base })
-      .then((output) => this.versions.set(entry.revision, { text: output.text, baseText: output.baseText }))
+      .then(async (output) => {
+        const decode = attrs.decode ?? ((text: string) => Promise.resolve(text));
+        const baseText = output.baseText === undefined ? undefined : await decode(output.baseText);
+        this.versions.set(entry.revision, { text: await decode(output.text), baseText });
+      })
       .catch((err: Error) => {
         if (this.selected === index) this.versionError = err.message;
       })

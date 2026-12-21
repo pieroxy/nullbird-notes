@@ -19,6 +19,8 @@ const ICONS = {
   "chevron-up": [["path", { d: "m18 15-6-6-6 6" }]],
   "chevron-down": [["path", { d: "m6 9 6 6 6-6" }]],
   check: [["path", { d: "M20 6 9 17l-5-5" }]],
+  lock: [["rect", { width: 18, height: 11, x: 3, y: 11, rx: 2, ry: 2 }], ["path", { d: "M7 11V7a5 5 0 0 1 10 0v4" }]],
+  "lock-open": [["rect", { width: 18, height: 11, x: 3, y: 11, rx: 2, ry: 2 }], ["path", { d: "M7 11V7a5 5 0 0 1 9.9-1" }]],
   "grip-vertical": [
     ["circle", { cx: 9, cy: 12, r: 1 }], ["circle", { cx: 9, cy: 5, r: 1 }], ["circle", { cx: 9, cy: 19, r: 1 }],
     ["circle", { cx: 15, cy: 12, r: 1 }], ["circle", { cx: 15, cy: 5, r: 1 }], ["circle", { cx: 15, cy: 19, r: 1 }],

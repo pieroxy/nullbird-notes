@@ -29,6 +29,8 @@ export interface NoteListAttrs extends NoteSearchAttrs {
   stripesOf: (note: LocalNote) => string[];
   /** Whether the note is Markdown, as it applies (its own option, its tags', the default): its title loses its leading #s. */
   isMarkdown: (note: LocalNote) => boolean;
+  /** Password protected (see Vault): marked with a lock. */
+  isProtected: (note: LocalNote) => boolean;
   /** Searching: notes of hidden tags that match too, not listed. */
   hiddenMatches: number;
   onShowHidden: () => void;
@@ -106,6 +108,7 @@ export class NoteList implements m.ClassComponent<NoteListAttrs> {
     }, [
       noteStripe(attrs.stripesOf(note)),
       m(".itemhead", [
+        attrs.isProtected(note) ? m("span.flag.lock", { title: "Password protected", "aria-label": "Password protected" }, icon("lock")) : null,
         m("span.title" + (title ? "" : ".untitled"), title || "New note"),
         publishedToken(note) ? m("span.flag", { title: "Published", "aria-label": "Published" }, icon("globe")) : null,
         isOn(note, PINNED) ? m("span.flag.star", { title: "Starred", "aria-label": "Starred" }, icon("star")) : null,

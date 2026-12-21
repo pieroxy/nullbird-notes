@@ -1496,6 +1496,11 @@ body.resizing {
     fill: currentColor;
   }
 
+  // Before the title, unlike the other flags: what the note is, not a state of it.
+  .flag.lock {
+    margin-right: -4px;
+  }
+
   .title {
     flex: 1;
     font-weight: 500;
@@ -1597,6 +1602,29 @@ body.resizing {
 
   &.none {
     justify-content: center;
+  }
+
+  // A password protected note, locked (see NotesPage.lockedNote).
+  &.lockednote {
+    justify-content: center;
+
+    .empty {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      color: var(--text-muted);
+      text-align: center;
+
+      p {
+        margin: 0;
+      }
+
+      svg.icon {
+        width: 32px;
+        height: 32px;
+      }
+    }
   }
 
   // The editor itself, in its shadow root, is styled by NoteEditor.
@@ -3001,6 +3029,21 @@ button.link {
   .buttons {
     display: flex;
     gap: 8px;
+  }
+
+  // Shown once, to write down (see VaultDialog).
+  .recoverykey {
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-family: var(--font-mono);
+    font-size: scaled(15px);
+    overflow-wrap: anywhere;
+    user-select: all;
+  }
+
+  button.link.forgot {
+    align-self: flex-start;
   }
 
   // Apart from the rest: what can't be taken back as easily.

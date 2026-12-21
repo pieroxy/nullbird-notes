@@ -2,6 +2,7 @@ import { LocalStore } from "./LocalStore";
 import { SyncApi } from "./SyncApi";
 import { SyncEngine } from "./SyncEngine";
 import { TabClaim } from "./TabClaim";
+import { vault } from "./Vault";
 
 /**
  * <ul>
@@ -130,7 +131,9 @@ export class NotesSession {
     this.setPhase("elsewhere");
   }
 
+  /** Protected notes lock first: what's being typed in one reaches the engine before it stops. */
   private async deactivate() {
+    await vault.lock();
     const engine = this.currentEngine;
     this.currentEngine = undefined;
     this.unsubscribe?.();
@@ -142,6 +145,7 @@ export class NotesSession {
 
   private async close() {
     await this.deactivate();
+    await vault.forget();
     this.claim?.close();
     this.claim = undefined;
     this.username = undefined;

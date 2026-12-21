@@ -41,6 +41,9 @@ import { noteStripes } from "../../utils/TagLook";
 import { TagOptions } from "../../auto/api-types";
 import { AbstractPage } from "./AbstractPage";
 import { AccountStorage } from "../../utils/AccountStorage";
+import { vault } from "../../sync/Vault";
+import { titleLine } from "../../utils/VaultCrypto";
+import { VaultDialog, VaultDialogMode } from "../VaultDialog";
 
 /** As in style.scss: one pane at a time. */
 const NARROW = "(max-width: 700px)";
@@ -118,6 +121,9 @@ export class NotesPage extends AbstractPage<NotesPageAttrs> {
   private insertCommand?: { text: string; focus: boolean; seq: number };
   /** The notes shown rendered, kept on this device (see ViewMode). */
   private viewing = new Set<string>();
+  /** The vault's dialog, and what to do once it's unlocked. */
+  private vaultDialog?: { mode: VaultDialogMode; then?: () => void };
+  private stopLockListener?: () => void;
   /** By physical key: [ and ] move around on other keyboard layouts. Cmd too, for macOS webviews: browsers keep Cmd+Shift+[ for tabs. */
   private readonly onKeyDown = (e: KeyboardEvent) => {
     if (this.onSearchKey(e)) {
@@ -146,6 +152,8 @@ export class NotesPage extends AbstractPage<NotesPageAttrs> {
   oninit({ attrs }: m.Vnode<NotesPageAttrs>) {
     this.followRoute(attrs.id);
     document.addEventListener("keydown", this.onKeyDown);
+    // Searched texts are kept folded: protected ones mustn't outlive the unlock.
+    this.stopLockListener = vault.onLock(() => this.searchIndex.retain(new Set()));
     const username = Auth.getUsername();
     if (username) {
       const last = attrs.id === undefined ? loadLastNote(username) : undefined;
@@ -171,13 +179,14 @@ export class NotesPage extends AbstractPage<NotesPageAttrs> {
   /** The notes stay open, for the other pages. */
   onremove() {
     document.removeEventListener("keydown", this.onKeyDown);
+    this.stopLockListener?.();
     this.stopSwipe?.();
     clearTimeout(this.swipeClear);
     clearTimeout(this.tagsClose);
     this.following?.stop();
     // Before it's judged empty: typing is reported a moment later (see NoteEditor).
     reportPendingEdits();
-    if (this.selectedId) this.engine?.discardIfEmpty(this.selectedId);
+    if (this.selectedId) this.discardIfEmpty(this.selectedId);
   }
 
   private get engine(): SyncEngine | undefined {
@@ -192,7 +201,8 @@ export class NotesPage extends AbstractPage<NotesPageAttrs> {
 
   render(): m.Children {
     const engine = session.phase === "active" ? this.engine : undefined;
-    const selected = engine && this.selectedId ? engine.get(this.selectedId) : undefined;
+    const stored = engine && this.selectedId ? engine.get(this.selectedId) : undefined;
+    const selected = stored && this.shown(stored);
     const layout = this.layout;
     // Narrow screens: the one pane shown.
     const shown = this.drawer ?? (this.selectedId ? "note" : "list");
@@ -223,6 +233,15 @@ export class NotesPage extends AbstractPage<NotesPageAttrs> {
       engine && this.tagSettings ? this.tagSettingsDialog(engine, this.tagSettings) : null,
       engine && this.starOrdering ? this.starOrderDialog(engine) : null,
       engine && selected && !selected.deleted && this.history ? this.historyView(engine, selected) : null,
+      this.vaultDialog ? m(VaultDialog, {
+        mode: this.vaultDialog.mode,
+        onDone: () => {
+          const then = this.vaultDialog?.then;
+          this.vaultDialog = undefined;
+          then?.();
+        },
+        onClose: () => (this.vaultDialog = undefined),
+      }) : null,
     ]);
   }
 
@@ -367,7 +386,7 @@ export class NotesPage extends AbstractPage<NotesPageAttrs> {
         this.flagItem(engine, open, "code", "Fixed-width font", MONOSPACE),
         this.flagItem(engine, open, "wrap-text", "Wrap long lines", NOWRAP),
         m(".menuseparator"),
-        menuItem("globe", publishedToken(open) ? "Published link…" : "Publish…", () => (this.publishing = true)),
+        vault.isProtected(engine.get(open.id) ?? open) ? null : menuItem("globe", publishedToken(open) ? "Published link…" : "Publish…", () => (this.publishing = true)),
         // Offline, said why on a click rather than just disabled.
         engine.status().state === "offline"
           ? menuItem("history", "History…", () => notify("The history is kept on the server: it can be seen once back online."), ".unavailable")
@@ -375,6 +394,9 @@ export class NotesPage extends AbstractPage<NotesPageAttrs> {
         menuItem("trash-2", "Delete note", () => this.deleteNote(engine, open.id), ".danger"),
         m(".menuseparator"),
       ] : null,
+      engine ? menuItem("lock", "New password protected note", () => this.newProtectedNote(engine)) : null,
+      vault.state() === "unlocked" ? menuItem("lock-open", "Lock protected notes", () => void vault.lock()) : null,
+      engine ? m(".menuseparator") : null,
       menuItem("user-round-cog", "Settings", () => Routing.goToScreen(Endpoints.ACCOUNT)),
       Auth.isAdmin() ? menuItem("monitor-cog", "Administration", () => Routing.goToScreen(Endpoints.ADMIN)) : null,
     ]);
@@ -455,21 +477,26 @@ export class NotesPage extends AbstractPage<NotesPageAttrs> {
 
   /** Restoring is an edit, undone from the toast; as a new note, one with the same tags. */
   private historyView(engine: SyncEngine, note: LocalNote): m.Children {
+    // A protected note: its versions decrypted, and what's restored encrypted again.
+    const isProtected = vault.isProtected(engine.get(note.id) ?? note);
+    const edit = (id: string, text: string) => isProtected ? vault.edit(engine, id, text) : engine.edit(id, text);
     return m(HistoryView, {
       noteId: note.id,
       title: titleAndExcerpt(note.text).title,
       current: note.text,
+      decode: isProtected ? (text: string) => vault.decrypt(text) : undefined,
       ...this.editorOptions(this.applied(engine, note)),
       onClose: () => (this.history = false),
       onRestore: (text: string, at: number) => {
         const before = note.text;
-        engine.edit(note.id, text);
+        edit(note.id, text);
         this.history = false;
-        notify("Restored the version of " + shortDate(at) + ".", () => engine.edit(note.id, before));
+        notify("Restored the version of " + shortDate(at) + ".", () => edit(note.id, before));
       },
       onRestoreAsNew: (text: string) => {
         const id = engine.create(tagsOf(note));
-        engine.edit(id, text);
+        if (isProtected) vault.addDraft(id);
+        edit(id, text);
         this.history = false;
         if (this.filter.trash) this.setFilter(NO_FILTER);
         this.clearSearch();
@@ -551,11 +578,12 @@ export class NotesPage extends AbstractPage<NotesPageAttrs> {
 
   private panes(engine: SyncEngine): PaneContents {
     this.followTagEvents(engine);
-    const selected = this.selectedId ? engine.get(this.selectedId) : undefined;
+    const stored = this.selectedId ? engine.get(this.selectedId) : undefined;
     // A deleted note is shown in the trash only. One gone, as Back or a link may lead to, is replaced in the history.
-    if (this.selectedId && (!selected || (selected.deleted && !this.filter.trash))) this.select(undefined, true);
-    const notes = engine.list();
-    const trashed = engine.trashed();
+    if (this.selectedId && (!stored || (stored.deleted && !this.filter.trash))) this.select(undefined, true);
+    const selected = stored && this.shown(stored);
+    const notes = engine.list().map((note) => this.shown(note));
+    const trashed = engine.trashed().map((note) => this.shown(note));
     const tags = new Map([...notes, ...trashed].map((note) => [note.id, tagsOf(note)]));
     retainMergeMarks(new Set(tags.keys()));
     const tagOptions = engine.allTagOptions();
@@ -613,13 +641,14 @@ export class NotesPage extends AbstractPage<NotesPageAttrs> {
         tagOptions,
         stripesOf: (note: LocalNote) => noteStripes(tags.get(note.id)!, tagOptions, rank),
         isMarkdown: (note: LocalNote) => this.applied(engine, note).markdown,
+        isProtected: (note: LocalNote) => vault.isProtected(engine.get(note.id) ?? note),
       }),
       note: selected?.deleted
         ? m(TrashedNote, {
           key: "trashed " + selected.id,
           note: selected,
           ...this.editorOptions(this.applied(engine, selected)),
-          loadText: () => engine.trashedText(selected.id),
+          loadText: () => engine.trashedText(selected.id).then((text) => vault.decrypt(text)),
           onRestore: async () => {
             await engine.restore(selected.id);
             notify("Restored.");
@@ -631,6 +660,8 @@ export class NotesPage extends AbstractPage<NotesPageAttrs> {
             notify("Deleted forever.");
           },
         })
+        : stored && selected && vault.isProtected(stored) && vault.plainOf(stored) === undefined
+        ? this.lockedNote(stored)
         : selected
         ? m(NoteEditor, {
           key: selected.id,
@@ -640,7 +671,7 @@ export class NotesPage extends AbstractPage<NotesPageAttrs> {
           viewing: this.viewing.has(selected.id) && this.canView(selected),
           onView: (viewing: boolean) => this.setViewing(selected.id, viewing),
           publishing: this.publishing ? { token: publishedToken(selected), onClose: () => (this.publishing = false) } : undefined,
-          onEdit: (text: string) => engine.edit(selected.id, text),
+          onEdit: (text: string) => stored && vault.isProtected(stored) ? vault.edit(engine, selected.id, text) : engine.edit(selected.id, text),
           onAddTag: (tag: string) => engine.addTag(selected.id, tag),
           onRemoveTag: (tag: string) => engine.removeTag(selected.id, tag),
           tagOptions,
@@ -689,6 +720,46 @@ export class NotesPage extends AbstractPage<NotesPageAttrs> {
     handle.addEventListener("pointermove", move);
     handle.addEventListener("pointerup", end);
     handle.addEventListener("pointercancel", end);
+  }
+
+  /**
+   * The note as the page shows it: a protected one decrypted while the vault is unlocked, its title
+   * alone otherwise (see Vault).
+   */
+  private shown(note: LocalNote): LocalNote {
+    if (!vault.isProtected(note)) return note;
+    const plain = vault.plainOf(note);
+    const text = plain ?? titleLine(note.text);
+    return text === note.text ? note : { ...note, text };
+  }
+
+  /** A protected note that can't be shown: locked, being decrypted, or not decryptable. */
+  private lockedNote(note: LocalNote): m.Children {
+    const state = vault.state();
+    return m("section.editor.lockednote", { key: "locked " + note.id }, m(".empty", [
+      icon("lock"),
+      state !== "unlocked"
+        ? [
+          m("p", "This note is password protected."),
+          m("button", { type: "button", onclick: () => (this.vaultDialog = { mode: "open" }) }, "Unlock"),
+        ]
+        : vault.failedToDecrypt(note)
+        ? m("p", "This note can't be decrypted with your vault: it may come from another one, or be damaged.")
+        : m("p", "Decrypting…"),
+    ]));
+  }
+
+  /** A new note, empty, protected from its first keystroke: once the vault is unlocked, created if need be. */
+  private newProtectedNote(engine: SyncEngine) {
+    const create = () => {
+      if (this.filter.trash) this.setFilter(NO_FILTER);
+      this.clearSearch();
+      const id = engine.create(this.filter.tags);
+      vault.addDraft(id);
+      this.select(id);
+    };
+    if (vault.state() === "unlocked") create();
+    else this.vaultDialog = { mode: "open", then: create };
   }
 
   private canView(note: LocalNote): boolean {
@@ -907,12 +978,17 @@ export class NotesPage extends AbstractPage<NotesPageAttrs> {
     Routing.goToNote(id, replace);
   }
 
+  /** Not a new protected note being encrypted: empty in the engine until then. */
+  private discardIfEmpty(id: string) {
+    if (!vault.isWriting(id)) this.engine?.discardIfEmpty(id);
+  }
+
   private open(id: string | undefined) {
     const username = Auth.getUsername();
     if (username) saveLastNote(username, id);
     if (this.selectedId && this.selectedId !== id) {
       reportPendingEdits();
-      this.engine?.discardIfEmpty(this.selectedId);
+      this.discardIfEmpty(this.selectedId);
     }
     if (id !== this.selectedId) {
       this.matchIndex = id && this.search.trim() ? 0 : -1;
