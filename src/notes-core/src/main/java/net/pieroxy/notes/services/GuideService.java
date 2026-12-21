@@ -5,6 +5,8 @@ import net.pieroxy.notes.storage.NoteOptions;
 import net.pieroxy.notes.storage.NoteWrite;
 import net.pieroxy.notes.storage.StaleRevisionException;
 import net.pieroxy.notes.storage.UserNoteStore;
+import net.pieroxy.notes.sync.TagOptions;
+import net.pieroxy.notes.sync.TagOptionsChange;
 import net.pieroxy.notes.utils.AtomicFiles;
 import net.pieroxy.notes.utils.BuildInfo;
 
@@ -24,7 +26,7 @@ import java.util.logging.Logger;
 /**
  * The guide: notes explaining the app, in the jar's {@code guide/} resources (see
  * {@link Index}). A user gets it when their store is created, the admin part too if they're an
- * admin then, and again whenever they ask.
+ * admin then, and again whenever they ask. Either way, its tag's notes then open rendered.
  * <p>
  * A release adding features may come with What's new notes: on the first start of that version,
  * every user with notes gets them. {@code <dataFolder>/guide.json} keeps the last version they were
@@ -108,6 +110,7 @@ public class GuideService implements Service {
   private void onStoreCreated(String username, UserNoteStore store) {
     try {
       int added = add(store, guide(isAdmin(username)));
+      openRendered(store);
       LOGGER.info(username + " got the guide: " + added + " notes");
     } catch (IOException | RuntimeException e) {
       LOGGER.log(Level.SEVERE, "Could not give the guide to " + username, e);
@@ -121,7 +124,9 @@ public class GuideService implements Service {
    */
   public int addGuide(String username) throws IOException {
     if (root == null) return 0;
-    int added = add(noteStores.getStore(username), guide(isAdmin(username)));
+    UserNoteStore store = noteStores.getStore(username);
+    int added = add(store, guide(isAdmin(username)));
+    openRendered(store);
     LOGGER.info(username + " added the guide again: " + added + " notes");
     return added;
   }
@@ -178,6 +183,17 @@ public class GuideService implements Service {
         LOGGER.log(Level.SEVERE, "Could not give What's new in " + String.join(", ", releases) + " to " + username, e);
       }
     }
+  }
+
+  /** {@link #TAG}'s other options kept; {@link #ADMIN_TAG} follows it, being nested. */
+  private static void openRendered(UserNoteStore store) throws IOException {
+    var stored = store.getTagOptions();
+    TagOptions o = stored == null ? null : stored.tags().get(TAG);
+    TagOptions rendered = o == null
+        ? new TagOptions(null, null, null, null, null, null, null, null, null, null, null, null, true)
+        : new TagOptions(o.dot(), o.stripe(), o.background(), o.text(), o.notes(), o.hidden(), o.markdown(), o.monospace(), o.wrap(),
+            o.font(), o.monoFont(), o.sort(), true);
+    store.setTagOptions(List.of(new TagOptionsChange(TAG, rendered)));
   }
 
   /** In order, each a millisecond older than the previous: the first on top of a list sorted by date. */

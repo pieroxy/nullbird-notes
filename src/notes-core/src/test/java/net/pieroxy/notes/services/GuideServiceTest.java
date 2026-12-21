@@ -4,6 +4,9 @@ import com.google.gson.Gson;
 import net.pieroxy.notes.config.Configuration;
 import net.pieroxy.notes.config.PasswordHasher;
 import net.pieroxy.notes.storage.NoteMeta;
+import net.pieroxy.notes.storage.UserNoteStore;
+import net.pieroxy.notes.sync.TagOptions;
+import net.pieroxy.notes.sync.TagOptionsChange;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -103,6 +106,7 @@ public class GuideServiceTest {
     assertEquals(List.of(GuideService.TAG), first.tags());
     assertEquals(Map.of("markdown", "true"), first.options());
     assertEquals(List.of(GuideService.ADMIN_TAG), notes("alice").get(2).tags());
+    assertEquals(Boolean.TRUE, stores.getStore("alice").getTagOptions().tags().get(GuideService.TAG).rendered());
   }
 
   @Test
@@ -121,6 +125,19 @@ public class GuideServiceTest {
     assertEquals(2, guide.addGuide("bob"));
     assertEquals(4, notes("bob").size());
     assertEquals(3, guide.addGuide("alice"));
+  }
+
+  @Test
+  public void addingItAgainOpensItsNotesRenderedKeepingTheTagsOtherOptions() throws IOException {
+    GuideService guide = started("1.0.0");
+    UserNoteStore store = stores.getStore("bob");
+    store.setTagOptions(List.of(new TagOptionsChange(GuideService.TAG, TagOptions.colors("red", null, null, null, null))));
+
+    guide.addGuide("bob");
+
+    TagOptions options = store.getTagOptions().tags().get(GuideService.TAG);
+    assertEquals("red", options.dot());
+    assertEquals(Boolean.TRUE, options.rendered());
   }
 
   @Test
