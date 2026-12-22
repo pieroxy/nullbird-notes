@@ -7,6 +7,7 @@ import { NativeServers } from "../../utils/NativeServers";
 import { Routing } from "../../utils/navigation/Routing";
 import { VersionInfo } from "../../utils/VersionInfo";
 import { logo } from "../Logo";
+import { PasswordInput } from "../PasswordInput";
 import { AbstractPage } from "./AbstractPage";
 
 export class LoginPage extends AbstractPage {
@@ -91,8 +92,7 @@ export class LoginPage extends AbstractPage {
         disabled: this.submitting,
         oninput: (e: Event) => (this.login = (e.target as HTMLInputElement).value),
       }),
-      m("input", {
-        type: "password",
+      m(PasswordInput, {
         placeholder: "Password",
         autocomplete: "current-password",
         value: this.password,

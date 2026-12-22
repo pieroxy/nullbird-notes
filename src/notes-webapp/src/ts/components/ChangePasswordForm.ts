@@ -1,6 +1,7 @@
 import m from "mithril";
 import { ApiEndpoints } from "../auto/ApiEndpoints";
 import { MIN_PASSWORD_LENGTH, newPasswordProblem } from "../utils/PasswordRules";
+import { PasswordInput } from "./PasswordInput";
 
 export interface ChangePasswordFormAttrs {
   username: string;
@@ -22,8 +23,8 @@ export class ChangePasswordForm implements m.ClassComponent<ChangePasswordFormAt
     const field = (label: string, value: string, autocomplete: string, set: (value: string) => void, hint?: string) =>
       m("label.field", [
         m("span.fieldlabel", label),
-        m("input", {
-          type: "password", autocomplete, value, disabled: this.submitting,
+        m(PasswordInput, {
+          autocomplete, value, disabled: this.submitting,
           oninput: (e: Event) => {
             set((e.target as HTMLInputElement).value);
             this.done = false;

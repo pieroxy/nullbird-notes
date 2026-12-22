@@ -2259,6 +2259,26 @@ svg.icon {
   height: 20px;
 }
 
+// A password field with its eye inside, on the right (see PasswordInput.ts).
+.passwordinput {
+  position: relative;
+  display: flex;
+
+  input {
+    flex: 1;
+    min-width: 0;
+    padding-right: 40px;
+  }
+
+  .reveal {
+    position: absolute;
+    top: 50%;
+    right: 4px;
+    transform: translateY(-50%);
+    color: var(--text-muted);
+  }
+}
+
 .dropdown {
   position: relative;
   min-width: 0;

@@ -1,6 +1,7 @@
 import m from "mithril";
 import { ApiEndpoints } from "../auto/ApiEndpoints";
 import { AdminMailOut, Security } from "../auto/api-types";
+import { PasswordInput } from "./PasswordInput";
 
 /** The form's fields, as typed. */
 interface Fields {
@@ -73,18 +74,20 @@ export class MailOutSection implements m.ClassComponent {
     const off = fields.host.trim() === "";
     const inClear = !off && fields.security === Security.NONE && fields.username.trim() !== "";
 
-    const text = (key: "host" | "port" | "username" | "password" | "from", label: string, hint: m.Children, attrs: Record<string, unknown> = {}) =>
-      m("label.field", [
+    const text = (key: "host" | "port" | "username" | "password" | "from", label: string, hint: m.Children, attrs: Record<string, unknown> = {}) => {
+      const input = {
+        type: "text", autocomplete: "off", spellcheck: false, ...attrs, value: fields[key], disabled: this.saving,
+        oninput: (e: Event) => {
+          fields[key] = (e.target as HTMLInputElement).value;
+          this.saved = false;
+        },
+      };
+      return m("label.field", [
         m("span.fieldlabel", label),
-        m("input", {
-          type: "text", autocomplete: "off", spellcheck: false, ...attrs, value: fields[key], disabled: this.saving,
-          oninput: (e: Event) => {
-            fields[key] = (e.target as HTMLInputElement).value;
-            this.saved = false;
-          },
-        }),
+        input.type === "password" ? m(PasswordInput, input) : m("input", input),
         m("span.fieldhint", hint),
       ]);
+    };
 
     return [
       m("h2", "Mail out"),

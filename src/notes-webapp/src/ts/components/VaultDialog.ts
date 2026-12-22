@@ -2,6 +2,7 @@ import m from "mithril";
 import { vault } from "../sync/Vault";
 import { MIN_PASSWORD_LENGTH, newPasswordProblem } from "../utils/PasswordRules";
 import { iconButton } from "./Icons";
+import { PasswordInput } from "./PasswordInput";
 import { notify } from "./Toasts";
 
 /**
@@ -211,8 +212,8 @@ export class VaultDialog implements m.ClassComponent<VaultDialogAttrs> {
   private field(label: string, value: string, autocomplete: string, set: (value: string) => void, hint?: string): m.Children {
     return m("label.field", [
       m("span.fieldlabel", label),
-      m("input", {
-        type: "password", autocomplete, value, disabled: this.busy,
+      m(PasswordInput, {
+        autocomplete, value, disabled: this.busy,
         oninput: (e: Event) => set((e.target as HTMLInputElement).value),
       }),
       hint ? m("span.fieldhint", hint) : null,

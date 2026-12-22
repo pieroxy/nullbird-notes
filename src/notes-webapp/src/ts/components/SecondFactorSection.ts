@@ -3,6 +3,7 @@ import { ApiEndpoints } from "../auto/ApiEndpoints";
 import { AccountResult, SecondFactorStatus } from "../auto/api-types";
 import { encodeQr, qrPath } from "../utils/QrCode";
 import { CopyableText } from "./CopyableText";
+import { PasswordInput } from "./PasswordInput";
 import { Platform } from "../utils/Platform";
 
 export interface SecondFactorSectionAttrs {
@@ -224,12 +225,13 @@ export class SecondFactorSection implements m.ClassComponent<SecondFactorSection
 
   private input(label: string, type: string, autocomplete: string, value: string, set: (value: string) => void, hint?: string,
     attrs: Record<string, unknown> = {}): m.Children {
+    const input = {
+      type, autocomplete, spellcheck: false, ...attrs, value, disabled: this.busy,
+      oninput: (e: Event) => set((e.target as HTMLInputElement).value),
+    };
     return m("label.field", [
       m("span.fieldlabel", label),
-      m("input", {
-        type, autocomplete, spellcheck: false, ...attrs, value, disabled: this.busy,
-        oninput: (e: Event) => set((e.target as HTMLInputElement).value),
-      }),
+      type === "password" ? m(PasswordInput, input) : m("input", input),
       hint ? m("span.fieldhint", hint) : null,
     ]);
   }
