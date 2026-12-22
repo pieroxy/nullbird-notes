@@ -29,6 +29,8 @@ export class VaultDialog implements m.ClassComponent<VaultDialogAttrs> {
   private busy = false;
   private error?: string;
   private onClose?: () => void;
+  /** The step whose first field got the focus: each step's, once. */
+  private focused?: Step;
   private readonly onKeyDown = (e: KeyboardEvent) => {
     if (e.key !== "Escape" || !this.onClose || this.step === "recoveryKey") return;
     e.stopPropagation();
@@ -76,7 +78,11 @@ export class VaultDialog implements m.ClassComponent<VaultDialogAttrs> {
       recover: "Forgot the vault password?",
     };
     return m(".modal", { onclick: (e: MouseEvent) => { if (e.target === e.currentTarget && this.step !== "recoveryKey") attrs.onClose(); } },
-      m(".dialog.vaultdialog", { role: "dialog", "aria-modal": "true", "aria-labelledby": "vaulttitle" }, [
+      m(".dialog.vaultdialog", {
+        role: "dialog", "aria-modal": "true", "aria-labelledby": "vaulttitle",
+        oncreate: ({ dom }: m.VnodeDOM) => this.focusFirstField(dom),
+        onupdate: ({ dom }: m.VnodeDOM) => this.focusFirstField(dom),
+      }, [
         m(".dialoghead", [
           m("h2#vaulttitle", titles[this.step]),
           this.step === "recoveryKey" ? null : iconButton("x", "Close", () => attrs.onClose(), "dialogclose"),
@@ -161,6 +167,14 @@ export class VaultDialog implements m.ClassComponent<VaultDialogAttrs> {
           attrs.onDone();
         });
     }
+  }
+
+  private focusFirstField(dom: Element) {
+    if (this.focused === this.step) return;
+    const input = dom.querySelector("input");
+    if (!input) return;
+    this.focused = this.step;
+    input.focus();
   }
 
   private goTo(step: Step) {
