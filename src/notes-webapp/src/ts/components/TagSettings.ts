@@ -1,5 +1,6 @@
 import m from "mithril";
 import { ask } from "./Toasts";
+import { ApiEndpoints } from "../auto/ApiEndpoints";
 import { FontFamily, NoteDefaults, TagOptions } from "../auto/api-types";
 import { refreshFonts } from "../utils/Fonts";
 import { SORT_ORDERS } from "../utils/NoteOptions";
@@ -74,6 +75,8 @@ export class TagSettings implements m.ClassComponent<TagSettingsAttrs> {
   private attrs?: TagSettingsAttrs;
   /** The fonts installed, to choose from: undefined offline, or before the server said. */
   private fonts?: FontFamily[];
+  /** Each mail to note address's tags: undefined offline, or before the server said. */
+  private mailTags?: string[][];
   /** Before the page's own keys: Escape puts the name back first, a second one closes. */
   private readonly onKeyDown = (e: KeyboardEvent) => {
     if (e.key !== "Escape" || this.busy || !this.attrs) return;
@@ -94,6 +97,10 @@ export class TagSettings implements m.ClassComponent<TagSettingsAttrs> {
       this.fonts = fonts;
       m.redraw();
     });
+    ApiEndpoints.MailToNote.call({})
+      .then((status) => (this.mailTags = status.addresses.map((address) => address.tags)))
+      .catch(() => undefined)
+      .finally(() => m.redraw());
   }
 
   oncreate() {
@@ -255,12 +262,30 @@ export class TagSettings implements m.ClassComponent<TagSettingsAttrs> {
         m("span", "Markdown notes open rendered, not in the editor"),
       ]),
       followed((o) => o.rendered, options.rendered, "Rendered"),
+      m("label.checkfield", [
+        m("input", {
+          type: "checkbox",
+          checked: options.protect === true,
+          onchange: (e: Event) => attrs.onOptions({ protect: (e.target as HTMLInputElement).checked ? true : undefined }),
+        }),
+        m("span", "New notes are password protected"),
+      ]),
+      followed((o) => o.protect, options.protect, "Password protected"),
+      this.mailWarning(tag, options.protect === true || attrs.inherited((o) => o.protect).value === true),
       m(".tagpreview", { "aria-hidden": "true" }, m(".previewnote", [
         noteStripe(options.notes ? [options.notes] : []),
         m("strong", "A note tagged " + tag),
         m("span.muted", "In the list"),
       ])),
     ]);
+  }
+
+  /** Mail to note can't encrypt: its notes with this tag, or one under it, arrive in clear. */
+  private mailWarning(tag: string, protect: boolean): m.Children {
+    const count = protect ? (this.mailTags ?? []).filter((tags) => tags.some((t) => isUnder(t, tag))).length : 0;
+    if (count === 0) return null;
+    return m("p.warning", { role: "alert" }, (count === 1 ? "A mail to note address gives" : count + " mail to note addresses give")
+      + " notes this tag: mail becomes a note in clear, as the server can't encrypt it.");
   }
 
   private async rename() {

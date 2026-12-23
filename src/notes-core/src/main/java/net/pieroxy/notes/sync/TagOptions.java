@@ -26,10 +26,13 @@ import java.util.regex.Pattern;
  * @param monoFont likewise, for its notes' fixed-width text.
  * @param sort     how the list is sorted while it's selected: one of {@link #SORTS}.
  * @param rendered its Markdown notes open rendered rather than in the editor: true, or absent.
+ * @param protect  its new notes password protected (see EncryptedText): true, or absent. Mail to
+ *                 note can't: the server has no key.
  */
 @TypeScriptType
 public record TagOptions(String dot, String stripe, String background, String text, String notes, Boolean hidden,
-                         Boolean markdown, Boolean monospace, Boolean wrap, String font, String monoFont, String sort, Boolean rendered) {
+                         Boolean markdown, Boolean monospace, Boolean wrap, String font, String monoFont, String sort, Boolean rendered,
+                         Boolean protect) {
   /** The palette: each has a strong and a pale shade per theme, in the web app's stylesheet. */
   public static final Set<String> COLORS = Set.of("red", "orange", "yellow", "green", "teal", "blue", "purple", "pink");
   /** Last modified first (the default), last created first, by title. */
@@ -38,7 +41,7 @@ public record TagOptions(String dot, String stripe, String background, String te
 
   /** Only colors. */
   public static TagOptions colors(String dot, String stripe, String background, String text, String notes) {
-    return new TagOptions(dot, stripe, background, text, notes, null, null, null, null, null, null, null, null);
+    return new TagOptions(dot, stripe, background, text, notes, null, null, null, null, null, null, null, null, null);
   }
 
   /** @return whether every value is one this server knows. */
@@ -55,7 +58,7 @@ public record TagOptions(String dot, String stripe, String background, String te
   /** @return the same options, flags absent rather than false: stored one way only. */
   public TagOptions normalized() {
     return new TagOptions(dot, stripe, background, text, notes, trueOrNull(hidden), markdown, monospace, wrap, font, monoFont, sort,
-        trueOrNull(rendered));
+        trueOrNull(rendered), trueOrNull(protect));
   }
 
   private static Boolean trueOrNull(Boolean flag) {
@@ -66,7 +69,7 @@ public record TagOptions(String dot, String stripe, String background, String te
   public boolean isEmpty() {
     return dot == null && stripe == null && background == null && text == null && notes == null && !Boolean.TRUE.equals(hidden)
         && markdown == null && monospace == null && wrap == null && font == null && monoFont == null && sort == null
-        && !Boolean.TRUE.equals(rendered);
+        && !Boolean.TRUE.equals(rendered) && !Boolean.TRUE.equals(protect);
   }
 
   /**

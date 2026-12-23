@@ -25,11 +25,11 @@ describe("VaultCrypto", () => {
     expect(a.length).toBeLessThan(plain.length / 10);
   });
 
-  test("a changed title, or another key, fails to decrypt", async () => {
+  test("a renamed note decrypts with its new title; another key fails", async () => {
     const { key } = await createVault("secret", ITERATIONS);
     const other = await createVault("secret", ITERATIONS);
     const text = await encryptNote(key, "Card\n1234");
-    await expect(decryptNote(key, "Bank" + text.slice(4))).rejects.toThrow();
+    expect(await decryptNote(key, "Card (Conflicted)" + text.slice(4))).toBe("Card (Conflicted)\n1234");
     await expect(decryptNote(other.key, text)).rejects.toThrow();
   });
 

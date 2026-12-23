@@ -9,9 +9,8 @@ import { VaultKeys } from "../auto/api-types";
  * changes.
  * <p>
  * A note's text is its title in clear, then {@link PREFIX} and, in base64, a random IV and its body
- * (everything after the title, its line break included), compressed then encrypted, with the title
- * as additional data: a title changed without the key makes the body fail to decrypt. As the
- * server's EncryptedText.
+ * (everything after the title, its line break included), compressed then encrypted. The title isn't
+ * bound to the body: the server renames a conflict's copy. As the server's EncryptedText.
  */
 export const PREFIX = "nbenc1:";
 const KDF = "PBKDF2-SHA256";
@@ -83,19 +82,19 @@ export async function encryptNote(key: CryptoKey, plain: string): Promise<string
   const title = nl < 0 ? plain : plain.slice(0, nl);
   const iv = random(IV_BYTES);
   const body = await transform(utf8(nl < 0 ? "" : plain.slice(nl)), new CompressionStream("deflate-raw"));
-  const encrypted = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: utf8(title) }, key, body));
+  const encrypted = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, body));
   const payload = new Uint8Array(IV_BYTES + encrypted.length);
   payload.set(iv);
   payload.set(encrypted, IV_BYTES);
   return title + "\n" + PREFIX + toBase64(payload);
 }
 
-/** @throws if it isn't an encrypted note's text, or not one of this key's, or its title was changed. */
+/** @throws if it isn't an encrypted note's text, or not one of this key's. */
 export async function decryptNote(key: CryptoKey, text: string): Promise<string> {
   const match = ENCRYPTED.exec(text);
   if (!match) throw new Error("Not a password protected note.");
   const payload = fromBase64(match[2]);
-  const body = await crypto.subtle.decrypt({ name: "AES-GCM", iv: payload.subarray(0, IV_BYTES), additionalData: utf8(match[1]) }, key,
+  const body = await crypto.subtle.decrypt({ name: "AES-GCM", iv: payload.subarray(0, IV_BYTES) }, key,
     payload.subarray(IV_BYTES));
   return match[1] + new TextDecoder().decode(await transform(new Uint8Array(body), new DecompressionStream("deflate-raw")));
 }

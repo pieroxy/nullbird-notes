@@ -109,6 +109,15 @@ export function ownValueFor(wanted: boolean, tagsSay: boolean | undefined, byDef
   return wanted ? "true" : "false";
 }
 
+/** The first of {@code tags} saying, itself or a tag above it, that its new notes are password protected. */
+export function protectingTag(tags: string[], tagOptions: { [tag: string]: TagOptions }): string | undefined {
+  for (const tag of tags) {
+    const said = nearest(tag, tagOptions, (options) => options.protect);
+    if (said.value === true) return tag;
+  }
+  return undefined;
+}
+
 /**
  * The list's order while {@code selected} tags filter it: the first of them, in the user's order, to
  * set one, or a tag above it; the most specific selected tags decide (see decidingTags).

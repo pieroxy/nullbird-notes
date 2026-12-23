@@ -3437,6 +3437,12 @@ $tag-colors: red, orange, yellow, green, teal, blue, purple, pink;
   font-size: scaled(12px);
 }
 
+.tagsettings .warning {
+  margin: 0 0 8px;
+  color: var(--status-offline);
+  font-size: scaled(13px);
+}
+
 // The starred notes to order (see StarOrderDialog.ts): one line each, its line above as in the menu.
 .starorderlist {
   margin: 0;

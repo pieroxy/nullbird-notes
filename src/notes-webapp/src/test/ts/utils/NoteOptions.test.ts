@@ -1,4 +1,4 @@
-import { activeSort, appliedOptions, ownValueFor } from "../../../ts/utils/NoteOptions";
+import { activeSort, appliedOptions, ownValueFor, protectingTag } from "../../../ts/utils/NoteOptions";
 
 const RANK = new Map([["journal", 0], ["code", 1]]);
 const TAGS = {
@@ -73,5 +73,13 @@ describe("NoteOptions, nested tags", () => {
 
   test("the list's order: the most specific selected tag, or one above it", () => {
     expect(activeSort(["code/sql"], options, rank)).toBe("title");
+  });
+
+  test("new notes are protected when a tag says so, itself or one above it", () => {
+    const options = { secrets: { protect: true }, work: {} };
+    expect(protectingTag(["work", "secrets/bank"], options)).toBe("secrets/bank");
+    expect(protectingTag(["secrets"], options)).toBe("secrets");
+    expect(protectingTag(["work", "secretsx"], options)).toBeUndefined();
+    expect(protectingTag([], options)).toBeUndefined();
   });
 });

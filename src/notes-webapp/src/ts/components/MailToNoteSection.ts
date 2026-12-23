@@ -4,6 +4,7 @@ import { MailToNoteEntry, MailToNoteResult, MailToNoteStatus, TagOptions } from 
 import { session } from "../sync/Session";
 import { isValidTag, tagsOf } from "../sync/Metadata";
 import { inOrder, NO_FILTER, tagCounts } from "../utils/TagFilter";
+import { protectingTag } from "../utils/NoteOptions";
 import { normalizeTag } from "../utils/TagTree";
 import { CopyableText } from "./CopyableText";
 import { TagEditor } from "./TagEditor";
@@ -19,6 +20,13 @@ function knownTags(): { tags: string[]; options: { [tag: string]: TagOptions } }
 
 function formatDate(iso: string | undefined): string {
   return iso ? new Date(iso).toLocaleDateString(undefined, { dateStyle: "medium" }) : "";
+}
+
+/** The server can't encrypt: mail becomes a note in clear, whatever its tags say. */
+function inClear(tags: string[], known: ReturnType<typeof knownTags>): m.Children {
+  const tag = protectingTag(tags, known.options);
+  return tag ? m("p.warning", { role: "alert" }, "\"" + tag + "\" says New notes are password protected, but mail becomes a note in"
+    + " clear: the server can't encrypt it.") : null;
 }
 
 /**
@@ -79,6 +87,7 @@ export class MailToNoteSection implements m.ClassComponent {
         },
         onRemove: (tag) => this.saveTags(entry, entry.tags.filter((t) => t !== tag)),
       }),
+      inClear(entry.tags, known),
       m(".buttons", m("button.secondary", { type: "button", disabled: this.busy, onclick: () => void this.remove(entry) }, "Delete")),
     ]);
   }
@@ -97,6 +106,7 @@ export class MailToNoteSection implements m.ClassComponent {
         },
         onRemove: (tag) => (this.draft = this.draft.filter((t) => t !== tag)),
       })),
+      inClear(this.draft, known),
       m(".buttons", m("button", { type: "button", disabled: this.busy, onclick: () => this.create() }, "Create address")),
       status.addresses.length >= status.max ? m("p.muted", "That's " + status.max + " addresses: the most you can have.") : null,
     ];

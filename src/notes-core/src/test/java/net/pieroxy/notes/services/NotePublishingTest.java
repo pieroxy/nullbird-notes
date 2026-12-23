@@ -157,7 +157,7 @@ public class NotePublishingTest {
   }
 
   private static TagOptions noteOptions(Boolean markdown, Boolean monospace, Boolean wrap) {
-    return new TagOptions(null, null, null, null, null, null, markdown, monospace, wrap, null, null, null, null);
+    return new TagOptions(null, null, null, null, null, null, markdown, monospace, wrap, null, null, null, null, null);
   }
 
   @Test

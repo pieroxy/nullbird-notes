@@ -55,6 +55,7 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.logging.Logger;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
@@ -775,7 +776,7 @@ public class NoteService implements Service {
     }
     if (!head.deleted() && !ancestor.equals(current) && !ancestor.equals(text) && !current.equals(text)
         && (EncryptedText.is(current) || EncryptedText.is(text))) {
-      String copyId = copy(store, head, current);
+      String copyId = copy(store, head, conflicted(current));
       LOGGER.info("Note " + head.id() + " of " + username + ": password protected, a change from device " + deviceId
           + " replaced the one made since, kept as note " + copyId);
       NoteMeta committed = commit(store, head, new NoteWrite(text, false, change.changeId(), deviceId, submitted));
@@ -795,6 +796,26 @@ public class NoteService implements Service {
     NoteMeta committed = commit(store, head, new NoteWrite(merged, false, change.changeId(), deviceId, submitted));
     return new PushResult(change.changeId(), wasMerged ? PushStatus.MERGED : PushStatus.APPLIED, null, null, info(committed),
         splice(submitted, merged));
+  }
+
+  private static final Pattern CONFLICTED = Pattern.compile("(.*?) ?\\(Conflicted(?: ([0-9]{1,9}))?\\)");
+
+  /**
+   * {@code text} with its title (first line) marked: {@code Bank} becomes {@code Bank (Conflicted)},
+   * which becomes {@code Bank (Conflicted 2)}, and so on.
+   */
+  static String conflicted(String text) {
+    int nl = text.indexOf('\n');
+    String title = nl < 0 ? text : text.substring(0, nl);
+    Matcher marked = CONFLICTED.matcher(title);
+    String marker;
+    if (marked.matches()) {
+      title = marked.group(1);
+      marker = "(Conflicted " + (marked.group(2) == null ? 2 : Integer.parseInt(marked.group(2)) + 1) + ")";
+    } else {
+      marker = "(Conflicted)";
+    }
+    return (title.isEmpty() ? marker : title + " " + marker) + (nl < 0 ? "" : text.substring(nl));
   }
 
   /**

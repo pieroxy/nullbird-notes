@@ -2,7 +2,7 @@ import m from "mithril";
 import { LocalNote } from "../../sync/LocalNote";
 import { isOn, MARKDOWN, MONOSPACE, NOWRAP, optionsOf, PINNED, publishedToken, retagged, STAR_BREAK, STAR_RANK, tagsOf } from "../../sync/Metadata";
 import { moveStar, starOrder } from "../../utils/StarOrder";
-import { activeSort, AppliedOptions, appliedOptions, decidingTags, defaultFlag, FlagKey, fromTags, ownValueFor, SortOrder } from "../../utils/NoteOptions";
+import { activeSort, AppliedOptions, appliedOptions, decidingTags, defaultFlag, FlagKey, fromTags, ownValueFor, protectingTag, SortOrder } from "../../utils/NoteOptions";
 import { tagFontValue, useTagFonts } from "../../utils/Fonts";
 import { compareNotes } from "../../sync/Outcomes";
 import { movesFor } from "../../sync/TagOrder";
@@ -922,6 +922,7 @@ export class NotesPage extends AbstractPage<NotesPageAttrs> {
 
   /** It gets the tags filtered on: otherwise it wouldn't be in the list it was created from. A search would hide it too: cleared. */
   private newNote(engine: SyncEngine) {
+    if (protectingTag(this.filter.tags, engine.allTagOptions())) return this.newProtectedNote(engine);
     if (this.filter.trash) this.setFilter(NO_FILTER);
     this.clearSearch();
     this.select(engine.create(this.filter.tags));

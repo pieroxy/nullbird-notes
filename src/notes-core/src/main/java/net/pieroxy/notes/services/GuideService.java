@@ -190,9 +190,9 @@ public class GuideService implements Service {
     var stored = store.getTagOptions();
     TagOptions o = stored == null ? null : stored.tags().get(TAG);
     TagOptions rendered = o == null
-        ? new TagOptions(null, null, null, null, null, null, null, null, null, null, null, null, true)
+        ? new TagOptions(null, null, null, null, null, null, null, null, null, null, null, null, true, null)
         : new TagOptions(o.dot(), o.stripe(), o.background(), o.text(), o.notes(), o.hidden(), o.markdown(), o.monospace(), o.wrap(),
-            o.font(), o.monoFont(), o.sort(), true);
+            o.font(), o.monoFont(), o.sort(), true, o.protect());
     store.setTagOptions(List.of(new TagOptionsChange(TAG, rendered)));
   }
 

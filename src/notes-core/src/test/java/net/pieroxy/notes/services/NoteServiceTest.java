@@ -849,7 +849,7 @@ public class NoteServiceTest {
 
     // Back to none; an unknown color or an invalid tag skipped, the rest applied.
     now = service.pushTagOptions("alice", List.of(new TagOptionsChange("home", null), new TagOptionsChange("art", colors("mauve", null)),
-        new TagOptionsChange("has space", colors("red", null)), new TagOptionsChange("art", new TagOptions(null, null, null, null, null, false, null, null, null, null, null, null, false))), null);
+        new TagOptionsChange("has space", colors("red", null)), new TagOptionsChange("art", new TagOptions(null, null, null, null, null, false, null, null, null, null, null, null, false, null))), null);
     assertEquals(Map.of("work", colors("red", "red")), now);
   }
 
@@ -883,18 +883,18 @@ public class NoteServiceTest {
 
   @Test
   public void aHiddenTagIsAnOptionOfItsOwn() throws Exception {
-    TagOptions hidden = new TagOptions(null, null, null, null, null, true, null, null, null, null, null, null, null);
+    TagOptions hidden = new TagOptions(null, null, null, null, null, true, null, null, null, null, null, null, null, null);
     Map<String, TagOptions> now = service.pushTagOptions("alice", List.of(new TagOptionsChange("archive", hidden),
-        new TagOptionsChange("work", new TagOptions("red", null, null, null, null, false, null, null, null, null, null, null, null))), null);
+        new TagOptionsChange("work", new TagOptions("red", null, null, null, null, false, null, null, null, null, null, null, null, null))), null);
     assertEquals(Map.of("archive", hidden, "work", colors("red", null)), now);
   }
 
   @Test
   public void optionsForTheNotesAreCheckedAndKept() throws Exception {
-    TagOptions journal = new TagOptions(null, null, null, null, "blue", null, true, false, null, "0123456789abcdef", "fedcba9876543210", "created", true);
+    TagOptions journal = new TagOptions(null, null, null, null, "blue", null, true, false, null, "0123456789abcdef", "fedcba9876543210", "created", true, true);
     Map<String, TagOptions> now = service.pushTagOptions("alice", List.of(new TagOptionsChange("journal", journal),
-        new TagOptionsChange("bad-sort", new TagOptions(null, null, null, null, null, null, null, null, null, null, null, "random", null)),
-        new TagOptionsChange("bad-font", new TagOptions(null, null, null, null, null, null, null, null, null, "../etc", null, null, null))), null);
+        new TagOptionsChange("bad-sort", new TagOptions(null, null, null, null, null, null, null, null, null, null, null, "random", null, null)),
+        new TagOptionsChange("bad-font", new TagOptions(null, null, null, null, null, null, null, null, null, "../etc", null, null, null, null))), null);
     assertEquals(Map.of("journal", journal), now);
   }
 
@@ -1003,11 +1003,21 @@ public class NoteServiceTest {
     assertNull(result.content());
     assertEquals(submitted, content(A));
     NoteMeta copy = stores.getStore("alice").list().stream().filter(n -> !n.id().equals(A)).findFirst().orElseThrow();
-    assertEquals("Card\nnbenc1:BBBB", content(copy.id()));
+    assertEquals("Card (Conflicted)\nnbenc1:BBBB", content(copy.id()));
     assertEquals(List.of("cards"), copy.tags());
     assertEquals(Map.of("pinned", "true"), copy.options());
     assertEquals(laptops.modifiedAt(), copy.modifiedAt());
     assertEquals(laptops.createdAt(), copy.createdAt());
+  }
+
+  @Test
+  public void aConflictCopysTitleIsMarkedAndNumberedWhenAlreadyMarked() {
+    assertEquals("Card (Conflicted)\nnbenc1:AAAA", NoteService.conflicted("Card\nnbenc1:AAAA"));
+    assertEquals("Card (Conflicted 2)\nnbenc1:AAAA", NoteService.conflicted("Card (Conflicted)\nnbenc1:AAAA"));
+    assertEquals("Card (Conflicted 3)", NoteService.conflicted("Card (Conflicted 2)"));
+    assertEquals("(Conflicted)\nnbenc1:AAAA", NoteService.conflicted("\nnbenc1:AAAA"));
+    assertEquals("(Conflicted 2)\nx", NoteService.conflicted("(Conflicted)\nx"));
+    assertEquals("Card (Conflicted) notes (Conflicted)", NoteService.conflicted("Card (Conflicted) notes"));
   }
 
   @Test

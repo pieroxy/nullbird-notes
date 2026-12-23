@@ -855,5 +855,5 @@ function hasWork(note: LocalNote): boolean {
 export function hasOptions(options: TagOptions): boolean {
   // Flags that only mean something on: off is the same as unset.
   return Object.entries(options).some(([key, value]) => value !== undefined && value !== null
-    && !((key === "hidden" || key === "rendered") && value === false));
+    && !((key === "hidden" || key === "rendered" || key === "protect") && value === false));
 }
