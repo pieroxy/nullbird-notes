@@ -1,5 +1,7 @@
 import m from "mithril";
 import { LOCK_AFTER, vault } from "../sync/Vault";
+import { biometryName, NativeVaultKey } from "../utils/NativeVaultKey";
+import { notify } from "./Toasts";
 import { VaultDialog, VaultDialogMode } from "./VaultDialog";
 
 /** Settings › Protected notes: the vault, its password, locking. */
@@ -8,6 +10,7 @@ export class VaultSection implements m.ClassComponent {
   private dialog?: VaultDialogMode;
 
   oninit() {
+    void NativeVaultKey.refresh();
     vault.load()
       .catch((err: Error) => (this.error = err.message))
       .finally(() => m.redraw());
@@ -35,6 +38,7 @@ export class VaultSection implements m.ClassComponent {
             button("Change the vault password", "change", ".secondary"),
             button("Forgot it?", "recover", ".secondary"),
           ]),
+          this.biometrics(),
         ],
       this.dialog ? m(VaultDialog, {
         mode: this.dialog,
@@ -42,5 +46,28 @@ export class VaultSection implements m.ClassComponent {
         onClose: () => (this.dialog = undefined),
       }) : null,
     ];
+  }
+
+  /** In the apps, on a device with biometrics enrolled. */
+  private biometrics(): m.Children {
+    const kind = NativeVaultKey.biometry();
+    if (!kind) return null;
+    const on = vault.biometricsOn();
+    return m("label.checkfield", [
+      m("input", {
+        type: "checkbox",
+        checked: on,
+        onchange: (e: Event) => {
+          // The dialog turns it on, once the password is given: unchecked until then.
+          (e.target as HTMLInputElement).checked = on;
+          if (on) {
+            vault.declineBiometrics();
+            void vault.disableBiometrics().then(() => notify(biometryName(kind) + " is off on this device."));
+          }
+          else this.dialog = "biometrics";
+        },
+      }),
+      m("span", [m("strong", "Unlock with " + biometryName(kind)), ": on this device, instead of typing the vault password."]),
+    ]);
   }
 }

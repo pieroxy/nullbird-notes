@@ -19,6 +19,7 @@ import { SecondFactorSection } from "../SecondFactorSection";
 import { PageSection, sectionedPage } from "../SectionedPage";
 import { AbstractPage } from "./AbstractPage";
 import { VaultSection } from "../VaultSection";
+import { vault } from "../../sync/Vault";
 
 export interface AccountPageAttrs {
   /** From the route: /account/:section. Absent at /account. */
@@ -232,6 +233,8 @@ export class AccountPage extends AbstractPage<AccountPageAttrs> {
     this.loggingOut = true;
     const username = Auth.getUsername();
     if (username) {
+      // Logging in again doesn't bring the biometrics back.
+      await vault.disableBiometrics();
       await session.destroy(username);
       saveFilter(username, NO_FILTER);
     }

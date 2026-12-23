@@ -4,7 +4,9 @@ import { Vault as StoredVault, VaultKeys } from "../auto/api-types";
 import { notify } from "../components/Toasts";
 import { AccountStorage } from "../utils/AccountStorage";
 import { ApiError, ApiErrorKind } from "../utils/api/Api";
-import { createVault, decryptNote, encryptNote, isEncrypted, unlock, withNewPassword } from "../utils/VaultCrypto";
+import { Auth } from "../utils/Auth";
+import { NativeVaultKey } from "../utils/NativeVaultKey";
+import { createVault, decryptNote, encryptNote, isEncrypted, keyCheck, keyFromRaw, rawKey, unlock, withNewPassword } from "../utils/VaultCrypto";
 import { LocalNote } from "./LocalNote";
 import { reportPendingEdits } from "./PendingEdits";
 import { SyncEngine } from "./SyncEngine";
@@ -22,6 +24,10 @@ export type VaultState = "unknown" | "none" | "locked" | "unlocked";
 export const LOCK_AFTER = 5 * 60_000;
 const CHECK_EVERY = 10_000;
 const CACHE_KEY = "notes.vault";
+/** The data key's check (see keyCheck), while the app keeps the key behind biometrics. */
+const BIOMETRICS_KEY = "notes.vault.biometrics";
+/** Set once the user said no to biometrics, offered or on: they're not offered again. */
+const BIOMETRICS_DECLINED = "notes.vault.biometrics.declined";
 const ACTIVITY = ["keydown", "pointerdown", "wheel", "touchstart"];
 
 interface Decrypted {
@@ -43,6 +49,9 @@ interface Write {
  * is decrypted again. Locking forgets the key and every decrypted text.
  * <p>
  * The vault's keys are kept on this device too, wrapped as on the server: it unlocks offline.
+ * <p>
+ * In the apps, the data key itself may be kept by the app, behind the device's biometrics (see
+ * NativeVaultKey): it then unlocks without the password.
  */
 class VaultSession {
   private stored?: StoredVault | null;
@@ -92,6 +101,50 @@ class VaultSession {
 
   async unlock(password: string) {
     this.unlocked(await unlock(this.keys(), password));
+  }
+
+  /** The app keeps the data key behind biometrics, from now on; unlocked with it. */
+  async enableBiometrics(password: string) {
+    const raw = await rawKey(this.keys(), password);
+    await NativeVaultKey.save(this.account(), raw);
+    storeItem(BIOMETRICS_KEY, await keyCheck(raw));
+    this.unlocked(await keyFromRaw(raw));
+  }
+
+  async disableBiometrics() {
+    removeItem(BIOMETRICS_KEY);
+    await NativeVaultKey.forget(this.account());
+    m.redraw();
+  }
+
+  /** Not offered after a password unlock any more. */
+  declineBiometrics() {
+    storeItem(BIOMETRICS_DECLINED, "true");
+  }
+
+  biometricsDeclined(): boolean {
+    return readItem(BIOMETRICS_DECLINED) !== null;
+  }
+
+  /** On for this account, on this device: the app may still have lost the key (see unlockWithBiometrics). */
+  biometricsOn(): boolean {
+    return readItem(BIOMETRICS_KEY) !== null;
+  }
+
+  /**
+   * After the app's prompt. gone: the app no longer has the key (a face or finger enrolled since, for
+   * one), or not this vault's; biometrics are then off.
+   * @throws if the app refused.
+   */
+  async unlockWithBiometrics(): Promise<"unlocked" | "cancelled" | "gone"> {
+    const loaded = await NativeVaultKey.load(this.account());
+    if ("error" in loaded && loaded.error === "cancelled") return "cancelled";
+    if ("error" in loaded || await keyCheck(loaded.key) !== readItem(BIOMETRICS_KEY)) {
+      await this.disableBiometrics();
+      return "gone";
+    }
+    this.unlocked(await keyFromRaw(loaded.key));
+    return "unlocked";
   }
 
   /** A new password, from the current one: the notes don't change. */
@@ -233,18 +286,20 @@ class VaultSession {
     if (!output.saved) throw new Error("The vault password was just changed from another device: use the new one.");
   }
 
+  private account(): string {
+    const username = Auth.getUsername();
+    if (!username) throw new Error("You're not logged in.");
+    return username;
+  }
+
   private setStored(vault: StoredVault | null) {
     this.stored = vault;
-    try {
-      AccountStorage.setItem(CACHE_KEY, JSON.stringify(vault));
-    } catch {
-      // Unavailable (private browsing): only online, then.
-    }
+    storeItem(CACHE_KEY, JSON.stringify(vault));
   }
 
   private cached(): StoredVault | null | undefined {
     try {
-      const value = AccountStorage.getItem(CACHE_KEY);
+      const value = readItem(CACHE_KEY);
       return value === null ? undefined : JSON.parse(value) as StoredVault | null;
     } catch {
       return undefined;
@@ -262,6 +317,31 @@ class VaultSession {
     };
     setInterval(check, CHECK_EVERY);
     document.addEventListener("visibilitychange", check);
+  }
+}
+
+/** Storage unavailable (private browsing): nothing is kept. */
+function storeItem(key: string, value: string) {
+  try {
+    AccountStorage.setItem(key, value);
+  } catch {
+    // See above.
+  }
+}
+
+function readItem(key: string): string | null {
+  try {
+    return AccountStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function removeItem(key: string) {
+  try {
+    AccountStorage.removeItem(key);
+  } catch {
+    // See storeItem.
   }
 }
 

@@ -61,6 +61,24 @@ export async function unlock(keys: VaultKeys, password: string): Promise<CryptoK
   return dataKey(await rawWithPassword(keys, password));
 }
 
+/**
+ * The data key's bytes, for the device's biometrics to keep (see NativeVaultKey): nowhere else.
+ * @throws WrongSecretError if it's not the vault password.
+ */
+export function rawKey(keys: VaultKeys, password: string): Promise<Uint8Array<ArrayBuffer>> {
+  return rawWithPassword(keys, password);
+}
+
+/** The data key from its bytes, as {@link rawKey} gave them. */
+export function keyFromRaw(raw: Uint8Array<ArrayBuffer>): Promise<CryptoKey> {
+  return dataKey(raw);
+}
+
+/** Tells whether bytes are the data key, without being it: its SHA-256, in base64. */
+export async function keyCheck(raw: Uint8Array<ArrayBuffer>): Promise<string> {
+  return toBase64(new Uint8Array(await crypto.subtle.digest("SHA-256", raw)));
+}
+
 /** @throws WrongSecretError if it's not the recovery key. */
 export async function unlockWithRecoveryKey(keys: VaultKeys, recoveryKey: string): Promise<CryptoKey> {
   return dataKey(await rawWithRecoveryKey(keys, recoveryKey));
@@ -193,13 +211,13 @@ function utf8(text: string): Uint8Array<ArrayBuffer> {
   return new TextEncoder().encode(text) as Uint8Array<ArrayBuffer>;
 }
 
-function toBase64(bytes: Uint8Array): string {
+export function toBase64(bytes: Uint8Array): string {
   let binary = "";
   for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
   return btoa(binary);
 }
 
-function fromBase64(text: string): Uint8Array<ArrayBuffer> {
+export function fromBase64(text: string): Uint8Array<ArrayBuffer> {
   const binary = atob(text);
   const out = new Uint8Array(binary.length);
   for (let i = 0; i < binary.length; i++) out[i] = binary.charCodeAt(i);

@@ -1,15 +1,17 @@
 import m from "mithril";
 import { vault } from "../sync/Vault";
+import { biometryName, NativeVaultKey } from "../utils/NativeVaultKey";
 import { MIN_PASSWORD_LENGTH, newPasswordProblem } from "../utils/PasswordRules";
 import { iconButton } from "./Icons";
 import { PasswordInput } from "./PasswordInput";
 import { notify } from "./Toasts";
 
 /**
- * open: unlocks the vault, or creates it if the user has none. change: a new vault password.
- * recover: a new vault password from the recovery key.
+ * open: unlocks the vault (with the biometrics first, when on), or creates it if the user has none.
+ * change: a new vault password. recover: a new vault password from the recovery key. biometrics:
+ * the app keeps the data key behind the biometrics, from the password.
  */
-export type VaultDialogMode = "open" | "change" | "recover";
+export type VaultDialogMode = "open" | "change" | "recover" | "biometrics";
 
 export interface VaultDialogAttrs {
   mode: VaultDialogMode;
@@ -18,7 +20,8 @@ export interface VaultDialogAttrs {
   onClose: () => void;
 }
 
-type Step = "loading" | "create" | "recoveryKey" | "unlock" | "change" | "recover";
+/** offer: after a password unlock, the biometrics, once per device. */
+type Step = "loading" | "create" | "recoveryKey" | "unlock" | "change" | "recover" | "biometrics" | "offer";
 
 /** The vault's passwords, as a dialog over the page. */
 export class VaultDialog implements m.ClassComponent<VaultDialogAttrs> {
@@ -41,11 +44,13 @@ export class VaultDialog implements m.ClassComponent<VaultDialogAttrs> {
   };
 
   oninit({ attrs }: m.Vnode<VaultDialogAttrs>) {
+    void NativeVaultKey.refresh();
     vault.load()
       .then((state) => {
         if (attrs.mode === "open") {
           if (state === "unlocked") return attrs.onDone();
           this.step = state === "none" ? "create" : "unlock";
+          if (this.step === "unlock" && vault.biometricsOn()) this.withBiometrics(attrs);
         } else if (state === "none") {
           notify("You have no vault yet.");
           attrs.onClose();
@@ -69,7 +74,9 @@ export class VaultDialog implements m.ClassComponent<VaultDialogAttrs> {
   }
 
   view({ attrs }: m.Vnode<VaultDialogAttrs>): m.Children {
-    this.onClose = attrs.onClose;
+    // Unlocked already: what was asked goes on.
+    const close = this.step === "offer" ? attrs.onDone : attrs.onClose;
+    this.onClose = close;
     const titles: { [step in Step]: string } = {
       loading: "Protected notes",
       create: "Create your vault",
@@ -77,8 +84,10 @@ export class VaultDialog implements m.ClassComponent<VaultDialogAttrs> {
       unlock: "Unlock your protected notes",
       change: "Change the vault password",
       recover: "Forgot the vault password?",
+      biometrics: "Unlock with " + biometryName(NativeVaultKey.biometry() ?? "biometrics"),
+      offer: "Unlocked",
     };
-    return m(".modal", { onclick: (e: MouseEvent) => { if (e.target === e.currentTarget && this.step !== "recoveryKey") attrs.onClose(); } },
+    return m(".modal", { onclick: (e: MouseEvent) => { if (e.target === e.currentTarget && this.step !== "recoveryKey") close(); } },
       m(".dialog.vaultdialog", {
         role: "dialog", "aria-modal": "true", "aria-labelledby": "vaulttitle",
         oncreate: ({ dom }: m.VnodeDOM) => this.focusFirstField(dom),
@@ -86,7 +95,7 @@ export class VaultDialog implements m.ClassComponent<VaultDialogAttrs> {
       }, [
         m(".dialoghead", [
           m("h2#vaulttitle", titles[this.step]),
-          this.step === "recoveryKey" ? null : iconButton("x", "Close", () => attrs.onClose(), "dialogclose"),
+          this.step === "recoveryKey" ? null : iconButton("x", "Close", () => close(), "dialogclose"),
         ]),
         this.body(attrs),
       ]));
@@ -128,11 +137,31 @@ export class VaultDialog implements m.ClassComponent<VaultDialogAttrs> {
         return this.form(attrs, "Unlock", [
           this.field("Vault password", this.password, "current-password", (v) => (this.password = v)),
           m("button.link.forgot", { type: "button", onclick: () => this.goTo("recover") }, "Forgot it?"),
+          vault.biometricsOn() ? m("button.secondary", { type: "button", disabled: this.busy, onclick: () => this.withBiometrics(attrs) },
+            "Use " + biometryName(NativeVaultKey.biometry() ?? "biometrics")) : null,
         ], async () => {
           if (!this.password) return notify("Enter your vault password.");
           await vault.unlock(this.password);
-          attrs.onDone();
+          if (NativeVaultKey.biometry() && !vault.biometricsOn() && !vault.biometricsDeclined()) this.step = "offer";
+          else attrs.onDone();
         });
+      case "offer": {
+        const name = biometryName(NativeVaultKey.biometry() ?? "biometrics");
+        return [
+          m("p", "Unlock with " + name + " next time, on this device? The password still works."),
+          m(".buttons", [
+            m("button.secondary", {
+              type: "button", disabled: this.busy,
+              onclick: () => {
+                vault.declineBiometrics();
+                attrs.onDone();
+              },
+            }, "Not now"),
+            m("button", { type: "button", disabled: this.busy, onclick: () => this.turnOn(attrs) }, this.busy ? "Working…" : "Turn on"),
+          ]),
+          m("p.muted", "You can change it in Settings › Protected notes."),
+        ];
+      }
       case "change":
         return this.form(attrs, "Change the password", [
           m("p.muted", "Your protected notes stay as they are: only the password that unlocks them changes, on every device."),
@@ -167,13 +196,57 @@ export class VaultDialog implements m.ClassComponent<VaultDialogAttrs> {
           notify("Vault password changed.");
           attrs.onDone();
         });
+      case "biometrics":
+        return this.form(attrs, "Turn on", [
+          m("p.muted", "On this device, your vault password once more, then " + biometryName(NativeVaultKey.biometry() ?? "biometrics")
+            + " unlocks your protected notes. The password still works."),
+          this.field("Vault password", this.password, "current-password", (v) => (this.password = v)),
+        ], async () => {
+          if (!this.password) return notify("Enter your vault password.");
+          await vault.enableBiometrics(this.password);
+          attrs.onDone();
+        });
     }
+  }
+
+  /** From the offer: unlocked either way, what was asked goes on. */
+  private turnOn(attrs: VaultDialogAttrs) {
+    if (this.busy) return;
+    this.busy = true;
+    vault.enableBiometrics(this.password)
+      .then(() => notify(biometryName(NativeVaultKey.biometry() ?? "biometrics") + " is on."))
+      .catch((err: Error) => notify(err.message))
+      .finally(() => {
+        this.busy = false;
+        attrs.onDone();
+        m.redraw();
+      });
+  }
+
+  /** The app's prompt: the password stays there if it's cancelled or fails. */
+  private withBiometrics(attrs: VaultDialogAttrs) {
+    if (this.busy) return;
+    this.busy = true;
+    this.error = undefined;
+    const name = biometryName(NativeVaultKey.biometry() ?? "biometrics");
+    vault.unlockWithBiometrics()
+      .then((result) => {
+        if (result === "unlocked") attrs.onDone();
+        else if (result === "gone") notify(name + " no longer unlocks your protected notes on this device: use the password, then turn it"
+          + " on again in Settings.");
+      })
+      .catch((err: Error) => (this.error = err.message))
+      .finally(() => {
+        this.busy = false;
+        m.redraw();
+      });
   }
 
   private focusFirstField(dom: Element) {
     if (this.focused === this.step) return;
     const input = dom.querySelector("input");
-    if (!input) return;
+    // Disabled, it can't take the focus: once enabled, then.
+    if (!input || input.disabled) return;
     this.focused = this.step;
     input.focus();
   }

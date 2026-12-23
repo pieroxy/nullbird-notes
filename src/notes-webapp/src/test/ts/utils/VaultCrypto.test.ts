@@ -1,5 +1,6 @@
 import {
-  createVault, decryptNote, encryptNote, isEncrypted, parseRecoveryKey, unlock, unlockWithRecoveryKey, withNewPassword, WrongSecretError,
+  createVault, decryptNote, encryptNote, isEncrypted, keyCheck, keyFromRaw, parseRecoveryKey, rawKey, unlock, unlockWithRecoveryKey,
+  withNewPassword, WrongSecretError,
 } from "../../../ts/utils/VaultCrypto";
 
 /** Fast: the tests aren't about the derivation's cost. */
@@ -66,5 +67,17 @@ describe("VaultCrypto", () => {
     expect(isEncrypted("Card\nnbenc1:AbC+/9==")).toBe(true);
     expect(isEncrypted("Card\nnbenc1:AbC\n")).toBe(false);
     expect(isEncrypted("Card\n\nnbenc1:AbC")).toBe(false);
+  });
+
+  test("the raw key, as the app keeps it, unlocks the same notes; its check tells it apart", async () => {
+    const vault = await createVault("secret", ITERATIONS);
+    const other = await createVault("secret", ITERATIONS);
+    const text = await encryptNote(vault.key, "Card\n1234");
+    const raw = await rawKey(vault.keys, "secret");
+    expect(raw.length).toBe(32);
+    expect(await decryptNote(await keyFromRaw(raw), text)).toBe("Card\n1234");
+    expect(await keyCheck(raw)).toBe(await keyCheck(await rawKey(vault.keys, "secret")));
+    expect(await keyCheck(raw)).not.toBe(await keyCheck(await rawKey(other.keys, "secret")));
+    await expect(rawKey(vault.keys, "wrong")).rejects.toBeInstanceOf(WrongSecretError);
   });
 });
