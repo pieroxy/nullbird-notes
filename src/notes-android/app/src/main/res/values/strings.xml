@@ -31,5 +31,9 @@
     <string name="remove_message">Its notes will be removed from this device, and you\'ll be logged out of it. Changes not yet synced with the server will be lost.</string>
     <string name="remove_confirm">Remove</string>
 
+    <string name="biometric_unlock_title">Unlock your protected notes</string>
+    <string name="biometric_save_title">Unlock your protected notes with biometrics</string>
+    <string name="biometric_cancel">Use the password</string>
+
     <string name="webview_too_old">Notes needs Android System WebView %1$d or later. Update it from the Play Store, then open Notes again.</string>
 </resources>

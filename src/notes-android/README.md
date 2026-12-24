@@ -29,9 +29,10 @@ All in `app/src/main/java/net/pieroxy/notes/android/`:
 - `WebAppStore`: a server's copies on the device, each file checked against the manifest
   (`AppManifest`).
 - `OriginEraser`: what a removed server leaves in the webview, deleted.
+- `VaultKeys`: each account's vault key, behind the biometrics (Keystore, BiometricPrompt; Android 9+).
 - `SettingsActivity`: the servers, opened, added, removed. Opened from a launcher shortcut.
 
-Only `MainActivity`, `SetupActivity`, `SettingsActivity`, `OriginEraser` and `NotesApp` use Android: the rest is plain
+Only `MainActivity`, `SetupActivity`, `SettingsActivity`, `OriginEraser`, `VaultKeys` and `NotesApp` use Android: the rest is plain
 Java, tested by the unit tests in `app/src/test`.
 
 ## Testing against a local server

@@ -27,12 +27,16 @@ import android.widget.TextView;
 import android.window.OnBackInvokedCallback;
 import android.window.OnBackInvokedDispatcher;
 
+import org.json.JSONException;
+import org.json.JSONObject;
+
 import java.io.ByteArrayInputStream;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.Base64;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -205,6 +209,28 @@ public final class MainActivity extends Activity {
       case REPORT_ACCOUNTS:
         servers.setAccounts(serverId, call.accounts);
         answer(port, call, null);
+        break;
+      case BIOMETRICS:
+        answer(port, call, VaultKeys.available(this) ? "biometrics" : null);
+        break;
+      case VAULT_KEY_SAVE:
+        VaultKeys.save(this, webApp.server, call.account, call.key, error -> {
+          if (error == null) answer(port, call, true);
+          else port.postMessage(new WebMessage(Bridge.refusal(call.id, error.equals("cancelled") ? "Not turned on." : error)));
+        });
+        break;
+      case VAULT_KEY_LOAD:
+        VaultKeys.load(this, webApp.server, call.account, (key, error) -> {
+          try {
+            answer(port, call, key != null ? new JSONObject().put("key", Base64.getEncoder().encodeToString(key)) : new JSONObject().put("error", error));
+          } catch (JSONException e) {
+            throw new IllegalStateException(e);
+          }
+        });
+        break;
+      case VAULT_KEY_FORGET:
+        VaultKeys.forget(this, webApp.server, call.account);
+        answer(port, call, true);
         break;
     }
   }

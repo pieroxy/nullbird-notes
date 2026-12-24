@@ -2,8 +2,10 @@ package net.pieroxy.notes.android;
 
 import org.junit.Test;
 
+import java.util.Base64;
 import java.util.List;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
@@ -34,6 +36,27 @@ public class BridgeCallTest {
     assertEquals(List.of("alice", "b.o_b-2"), report.accounts);
     assertNull(report.url);
     assertEquals(List.of(), parse("{\"id\":6,\"name\":\"reportAccounts\",\"args\":{\"accounts\":[]}}").accounts);
+  }
+
+  @Test
+  public void theVaultKeyCalls() throws Exception {
+    byte[] key = new byte[BridgeCall.VAULT_KEY_BYTES];
+    key[0] = 7;
+    String base64 = Base64.getEncoder().encodeToString(key);
+    assertEquals(BridgeCall.Kind.BIOMETRICS, parse("{\"id\":1,\"name\":\"biometrics\"}").kind);
+    BridgeCall save = parse("{\"id\":2,\"name\":\"vaultKeySave\",\"args\":{\"account\":\"alice\",\"key\":\"" + base64 + "\"}}");
+    assertEquals(BridgeCall.Kind.VAULT_KEY_SAVE, save.kind);
+    assertEquals("alice", save.account);
+    assertArrayEquals(key, save.key);
+    BridgeCall load = parse("{\"id\":3,\"name\":\"vaultKeyLoad\",\"args\":{\"account\":\"alice\"}}");
+    assertEquals(BridgeCall.Kind.VAULT_KEY_LOAD, load.kind);
+    assertEquals("alice", load.account);
+    assertEquals(BridgeCall.Kind.VAULT_KEY_FORGET, parse("{\"id\":4,\"name\":\"vaultKeyForget\",\"args\":{\"account\":\"alice\"}}").kind);
+    assertInvalid(5, "{\"id\":5,\"name\":\"vaultKeyLoad\"}");
+    assertInvalid(5, "{\"id\":5,\"name\":\"vaultKeyLoad\",\"args\":{\"account\":\"Alice\"}}");
+    assertInvalid(5, "{\"id\":5,\"name\":\"vaultKeySave\",\"args\":{\"account\":\"alice\"}}");
+    assertInvalid(5, "{\"id\":5,\"name\":\"vaultKeySave\",\"args\":{\"account\":\"alice\",\"key\":\"AAAA\"}}");
+    assertInvalid(5, "{\"id\":5,\"name\":\"vaultKeySave\",\"args\":{\"account\":\"alice\",\"key\":\"not base64!\"}}");
   }
 
   @Test

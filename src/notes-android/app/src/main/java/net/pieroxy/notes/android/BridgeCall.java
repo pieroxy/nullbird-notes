@@ -5,6 +5,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.Collections;
 import java.util.List;
 import java.util.regex.Pattern;
@@ -15,6 +16,8 @@ import java.util.regex.Pattern;
  */
 final class BridgeCall {
   static final int MAX_ACCOUNTS = 100;
+  /** The vault's data key: AES-256. */
+  static final int VAULT_KEY_BYTES = 32;
   private static final Pattern USERNAME = Pattern.compile("[a-z0-9][a-z0-9._-]{0,63}");
 
   enum Kind {
@@ -28,6 +31,16 @@ final class BridgeCall {
     REMOVE_SERVER,
     /** The {@link #accounts} logged in on the page's server, for the app to show next to it. */
     REPORT_ACCOUNTS,
+    /** The biometrics the device unlocks with: "biometrics", or null for none (see VaultKeys). */
+    BIOMETRICS,
+    /** The vault's data {@link #key} of {@link #account} on the page's server, to keep behind the biometrics. */
+    VAULT_KEY_SAVE,
+    /**
+     * That key, after the biometrics: {@code { key }} in base64, or {@code { error }}: "cancelled",
+     * or "gone" (none kept, or invalidated by a fingerprint enrolled since).
+     */
+    VAULT_KEY_LOAD,
+    VAULT_KEY_FORGET,
   }
 
   static final class InvalidCallException extends Exception {
@@ -46,12 +59,22 @@ final class BridgeCall {
   final String url;
   /** For REPORT_ACCOUNTS. */
   final List<String> accounts;
+  /** For the VAULT_KEY_ calls. */
+  final String account;
+  /** For VAULT_KEY_SAVE. */
+  final byte[] key;
 
   private BridgeCall(long id, Kind kind, String url, List<String> accounts) {
+    this(id, kind, url, accounts, null, null);
+  }
+
+  private BridgeCall(long id, Kind kind, String url, List<String> accounts, String account, byte[] key) {
     this.id = id;
     this.kind = kind;
     this.url = url;
     this.accounts = accounts;
+    this.account = account;
+    this.key = key;
   }
 
   /** @param message as the page sent it: {@code { id, name, args }}, as JSON. */
@@ -88,8 +111,30 @@ final class BridgeCall {
         }
         return new BridgeCall(id, Kind.REPORT_ACCOUNTS, null, Collections.unmodifiableList(accounts));
       }
+      case "biometrics":
+        return new BridgeCall(id, Kind.BIOMETRICS, null, null);
+      case "vaultKeySave":
+      case "vaultKeyLoad":
+      case "vaultKeyForget": {
+        Object account = args == null ? null : args.opt("account");
+        if (!(account instanceof String) || !USERNAME.matcher((String) account).matches()) throw new InvalidCallException(id, name + ": not a username.");
+        if (name.equals("vaultKeyLoad")) return new BridgeCall(id, Kind.VAULT_KEY_LOAD, null, null, (String) account, null);
+        if (name.equals("vaultKeyForget")) return new BridgeCall(id, Kind.VAULT_KEY_FORGET, null, null, (String) account, null);
+        byte[] key = decoded(args.opt("key"));
+        if (key == null || key.length != VAULT_KEY_BYTES) throw new InvalidCallException(id, "vaultKeySave: not a key.");
+        return new BridgeCall(id, Kind.VAULT_KEY_SAVE, null, null, (String) account, key);
+      }
       default:
         throw new InvalidCallException(id, "Unknown call.");
+    }
+  }
+
+  private static byte[] decoded(Object base64) {
+    if (!(base64 instanceof String)) return null;
+    try {
+      return Base64.getDecoder().decode((String) base64);
+    } catch (IllegalArgumentException e) {
+      return null;
     }
   }
 

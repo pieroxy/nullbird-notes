@@ -56,7 +56,7 @@ public final class NotesApp extends Application {
   }
 
   /**
-   * Unlists the server, deletes its web app, its cookies and, once its page has gone, its webview
+   * Unlists the server, deletes its web app, its cookies, its vault keys (see VaultKeys) and, once its page has gone, its webview
    * data (the notes on the device; see OriginEraser): each server is its own origin. The one in use: the next one
    * takes its place (see ServerStore.remove).
    *
@@ -70,6 +70,7 @@ public final class NotesApp extends Application {
       webAppServerId = null;
     }
     deleteCookies(removed.url);
+    VaultKeys.forgetServer(this, removed.url);
     main.postDelayed(() -> OriginEraser.erase(this, removed.url), ERASE_DELAY_MS);
     return removed;
   }
