@@ -31,6 +31,7 @@ describe("Platform", () => {
     expect(load(undefined).appVersion()).toBe("Web");
     expect(load({ platform: "ios", serverUrl: "https://a.b", appVersion: "1.1.0" }).appVersion()).toBe("iOS 1.1.0");
     expect(load({ platform: "android", serverUrl: "https://a.b", appVersion: "1.0.0" }).appVersion()).toBe("Android 1.0.0");
+    expect(load({ platform: "macos", serverUrl: "https://a.b", appVersion: "1.4.0" }).appVersion()).toBe("macOS 1.4.0");
     expect(load({ platform: "android", serverUrl: "https://a.b" }).appVersion()).toBe("Android");
     for (const appVersion of [3, "", "1.0 <b>", "x".repeat(41)]) {
       const platform = load({ platform: "ios", serverUrl: "https://a.b", appVersion });

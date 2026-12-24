@@ -7,7 +7,7 @@
  * learns to do something, only its flag changes.
  */
 export interface NativeInfo {
-  platform: "ios" | "android";
+  platform: "ios" | "macos" | "android";
   /** The server's address, as https://host[:port]: the page's own may be the app's (nullbird-notes://app on iOS). */
   serverUrl: string;
   /** The app's own version (1.1.0): absent from the apps that predate it, which run the latest web app all the same. */
@@ -29,7 +29,7 @@ function readNative(): NativeInfo | undefined {
   const said = typeof window === "undefined" ? undefined : (window as NativeWindow).NullbirdNative;
   if (!said || typeof said !== "object") return undefined;
   const { platform, serverUrl, appVersion, call } = said as Partial<NativeInfo>;
-  if (platform !== "ios" && platform !== "android") return undefined;
+  if (platform !== "ios" && platform !== "macos" && platform !== "android") return undefined;
   if (typeof serverUrl !== "string" || !/^https:\/\/[^/?#]+$/.test(serverUrl)) return undefined;
   // Shown, not relied on: an invalid one is left out, the app is still the app.
   const version = typeof appVersion === "string" && /^[\w.+-]{1,40}$/.test(appVersion) ? appVersion : undefined;
@@ -44,10 +44,10 @@ export const Platform = {
     return native !== undefined;
   },
 
-  /** What runs the web app, as shown with its version: "iOS 1.1.0", "Android 1.0.0", or "Web" in a browser. */
+  /** What runs the web app, as shown with its version: "iOS 1.1.0", "macOS 1.4.0", "Android 1.0.0", or "Web" in a browser. */
   appVersion(): string {
     if (native === undefined) return "Web";
-    const name = native.platform === "ios" ? "iOS" : "Android";
+    const name = { ios: "iOS", macos: "macOS", android: "Android" }[native.platform];
     return native.appVersion ? name + " " + native.appVersion : name;
   },
 
