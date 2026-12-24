@@ -15,7 +15,8 @@ words, both versions are kept, one after the other, below the line
 |---|---|
 | `src/notes-core` | Java backend: embedded Tomcat, JSON API, JSON files on disk. Builds the runnable jar. |
 | `src/notes-webapp` | Web UI: TypeScript + mithril. Bundled into the jar. |
-| `src/notes-apple` | iOS app (Swift). See its README. |
+| `src/notes-ios` | iOS app (Swift). See its README. |
+| `src/notes-apple` | The Apple apps' shared Swift code and its tests. See its README. |
 | `src/notes-android` | Android app (Java). See its README. |
 | `docs` | The native apps' design, the privacy policy. |
 | `resources/store` | The stores' sample notes and screenshots. |

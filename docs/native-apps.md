@@ -205,6 +205,9 @@ The proxy's cookies are in the shared `HTTPCookieStorage`, by the server's domai
 session is its own. Cookies don't tell ports apart, though: two servers on the same host, on two
 ports, share their cookies.
 
+The code is in `src/notes-ios`, and the part a Mac app would share in `src/notes-apple` (see their
+READMEs).
+
 ## Android: the server's own origin
 
 Android can intercept `https://` requests, but its interception API can't read POST bodies, so a proxy

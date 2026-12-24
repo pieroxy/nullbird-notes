@@ -1,6 +1,6 @@
 // swift-tools-version:5.9
-// The app's platform-independent code (NullbirdNotes/Core), as a package: only for its unit tests,
-// which run with `swift test` on macOS or Linux. The app itself is built from NullbirdNotes.xcodeproj.
+// The apps' platform-independent code (Core), as a package: only for its unit tests,
+// which run with `swift test` on macOS or Linux. The app is built from ../notes-ios.
 import PackageDescription
 
 let package = Package(
@@ -15,6 +15,6 @@ let package = Package(
     .target(
       name: "NotesCore",
       dependencies: [.product(name: "Crypto", package: "swift-crypto", condition: .when(platforms: [.linux]))],
-      path: "NullbirdNotes/Core"),
+      path: "Core"),
     .testTarget(name: "NotesCoreTests", dependencies: ["NotesCore"], path: "Tests/NotesCoreTests"),
   ])
