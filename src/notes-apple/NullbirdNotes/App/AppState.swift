@@ -8,6 +8,7 @@ final class AppState {
 
   let servers: ServerStore
   private var current: (id: UUID, webApp: WebApp)?
+  private var leftoversErased = false
 
   private init() {
     let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -46,7 +47,7 @@ final class AppState {
   }
 
   /// Deletes the notes the removed server left on the device. If its store is still in use (its
-  /// webview not quite gone), `eraseLeftovers` deletes it at the next launch.
+  /// webview not quite gone), `eraseLeftovers` deletes it later.
   func eraseData(of server: ServerStore.Server) async {
     if server.defaultDataStore {
       await eraseDefaultDataStore()
@@ -55,8 +56,11 @@ final class AppState {
     }
   }
 
-  /// The data stores of servers no longer listed: those `eraseData` couldn't delete.
+  /// The data stores of servers no longer listed: those `eraseData` couldn't delete. Once per launch,
+  /// and only once a webview exists: before that, listing the data stores crashes WebKit.
   func eraseLeftovers() async {
+    if leftoversErased { return }
+    leftoversErased = true
     let listed = servers.servers()
     let ids = Set(listed.filter { !$0.defaultDataStore }.map(\.id))
     for id in await WKWebsiteDataStore.allDataStoreIdentifiers where !ids.contains(id) {

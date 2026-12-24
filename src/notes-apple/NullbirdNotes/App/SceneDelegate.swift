@@ -24,7 +24,6 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate, ServerNavigator {
     showRoot()
     window.makeKeyAndVisible()
     if connectionOptions.shortcutItem?.type == AppDelegate.settingsShortcut { showSettings() }
-    Task { await AppState.shared.eraseLeftovers() }
   }
 
   func windowScene(_ windowScene: UIWindowScene, performActionFor shortcutItem: UIApplicationShortcutItem,

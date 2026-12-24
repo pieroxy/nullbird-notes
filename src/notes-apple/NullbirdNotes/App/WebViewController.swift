@@ -65,6 +65,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     super.viewDidLoad()
     webView.load(URLRequest(url: Routes.start))
     Task { await webApp.checkForUpdate() }
+    Task { await AppState.shared.eraseLeftovers() }
     NotificationCenter.default.addObserver(self, selector: #selector(foreground), name: UIApplication.willEnterForegroundNotification, object: nil)
     NotificationCenter.default.addObserver(self, selector: #selector(keyboardWillChangeFrame), name: UIResponder.keyboardWillChangeFrameNotification, object: nil)
   }
