@@ -1,6 +1,6 @@
 # Apple apps' shared code
 
-The Swift code the Apple apps share (see `../notes-ios`). Each app's project includes these folders.
+The Swift code the Apple apps share (see `../notes-ios` and `../notes-mac`). Each app's project includes these folders.
 
 - `Core/`: Foundation only, unit tested.
   - `ServerAddress`: the address the user types, as https://host[:port].
@@ -12,6 +12,9 @@ The Swift code the Apple apps share (see `../notes-ios`). Each app's project inc
   - `Bridge`, `ProxyHeaders`: what the page is told and what it may ask (`BridgeCall`), and which
     headers pass through the app.
 - `Shared/`: Foundation, WebKit and Security, no UI framework.
+  - `WebAppView`: a server's webview, and the web app's calls (see `BridgeCall`); what's left to the
+    window around it is its `WebAppHost`.
+  - `ServerSetup`: a server added: probed, its web app downloaded.
   - `SchemeHandler`: everything the webview loads: the copy's files, and the proxy to the server.
   - `AppState`: the servers, and each one's webview data store.
   - `VaultKeychain`: each account's vault key, in the Keychain behind Face ID or Touch ID.

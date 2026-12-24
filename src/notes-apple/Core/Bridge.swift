@@ -1,6 +1,6 @@
 import Foundation
 
-/// Tells the web app it's in the iOS app: `window.NullbirdNative` (see Platform.ts in the web app),
+/// Tells the web app it's in an Apple app: `window.NullbirdNative` (see Platform.ts in the web app),
 /// run by the webview before the page's own script (a WKUserScript, which the CSP doesn't apply to).
 ///
 /// Its `call(name, args)` asks the app for something (see `BridgeCall`), and returns a Promise of the
@@ -10,13 +10,14 @@ enum Bridge {
   /// The message handler's name: `window.webkit.messageHandlers.nullbird`.
   static let handlerName = "nullbird"
 
-  /// `version`: the app's own (its CFBundleShortVersionString), shown with the web app's.
-  static func script(server: String, version: String) -> String {
+  /// `platform`: "ios" or "macos". `version`: the app's own (its CFBundleShortVersionString), shown with
+  /// the web app's.
+  static func script(platform: String, server: String, version: String) -> String {
     """
     (function () {
       var handler = window.webkit.messageHandlers.\(handlerName);
       window.NullbirdNative = Object.freeze({
-        platform: "ios",
+        platform: \(quote(platform)),
         serverUrl: \(quote(server)),
         appVersion: \(quote(version)),
         call: function (name, args) { return handler.postMessage({ name: name, args: args === undefined ? null : args }); }

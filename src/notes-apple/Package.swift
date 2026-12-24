@@ -1,6 +1,7 @@
 // swift-tools-version:5.9
 // The apps' platform-independent code (Core), as a package: only for its unit tests,
-// which run with `swift test` on macOS or Linux. The app is built from ../notes-ios.
+// which run with `swift test` on macOS or Linux. The apps are built from ../notes-ios and
+// ../notes-mac.
 import PackageDescription
 
 let package = Package(

@@ -1,13 +1,13 @@
 import Foundation
 import WebKit
 
-/// The servers, and the web app of the one in use, for every screen.
+/// The servers, and their web apps, for every screen.
 @MainActor
 final class AppState {
   static let shared = AppState()
 
   let servers: ServerStore
-  private var current: (id: UUID, webApp: WebApp)?
+  private var webApps: [UUID: WebApp] = [:]
   private var leftoversErased = false
 
   private init() {
@@ -17,12 +17,17 @@ final class AppState {
 
   /// The server in use and its web app, or nil: no server set up yet.
   var active: (server: ServerStore.Server, webApp: WebApp)? {
-    guard let server = servers.current() else { return nil }
-    if current?.id != server.id {
-      guard let installed = servers.store(for: server.id).installed() else { return nil }
-      current = (server.id, WebApp(installed: installed, store: servers.store(for: server.id)))
-    }
-    return (server, current!.webApp)
+    guard let server = servers.current(), let webApp = webApp(for: server.id) else { return nil }
+    return (server, webApp)
+  }
+
+  /// One per server, whichever windows show it. Nil: not listed, or its copy can't be read.
+  func webApp(for id: UUID) -> WebApp? {
+    if let webApp = webApps[id] { return webApp }
+    guard servers.server(id) != nil, let installed = servers.store(for: id).installed() else { return nil }
+    let webApp = WebApp(installed: installed, store: servers.store(for: id))
+    webApps[id] = webApp
+    return webApp
   }
 
   /// Where the server's webview keeps the notes on the device, its settings and its tab's account:
@@ -38,7 +43,7 @@ final class AppState {
   /// to `eraseData`, once no webview uses it.
   func remove(_ id: UUID) -> ServerStore.Server? {
     guard let server = servers.remove(id) else { return nil }
-    if current?.id == id { current = nil }
+    webApps[id] = nil
     VaultKeychain.forget(server: server.url)
     if let url = URL(string: server.url) {
       for cookie in HTTPCookieStorage.shared.cookies(for: url) ?? [] { HTTPCookieStorage.shared.deleteCookie(cookie) }

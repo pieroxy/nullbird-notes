@@ -1,6 +1,6 @@
 # Native apps
 
-The iOS app (Swift) and the Android app (Java) are thin containers around the web app. They exist to be
+The iOS and macOS apps (Swift) and the Android app (Java) are thin containers around the web app. They exist to be
 on the stores, and later to offer native features through a bridge. In v1, each app:
 
 - asks for the server's address once;
@@ -15,9 +15,9 @@ cookie.
 
 | Topic | Decision |
 |---|---|
-| Stack | Fully native: Swift on iOS, Java on Android. No cross-platform framework. |
+| Stack | Fully native: Swift on iOS (UIKit) and macOS (AppKit, not Catalyst), Java on Android. No cross-platform framework. |
 | Getting the web app | `GET /app/manifest.json`, then each file separately, checked against its SHA-256. No ZIP: iOS has no public API to unzip. |
-| Loading on iOS | Custom scheme `nullbird-notes://app/`: files from the local copy, everything else proxied to the server. |
+| Loading on iOS and macOS | Custom scheme `nullbird-notes://app/`: files from the local copy, everything else proxied to the server. |
 | Loading on Android | The server's own `https://` origin: files in the manifest answered from the local copy, everything else goes to the network untouched. |
 | Updates | Downloaded in the background. The switch happens through the existing build check (409 → "Reload"). |
 | Several servers | A list in the app, each server with its own web app copy and its own data (see below). Web app: Settings › Servers; app: the settings shortcut. |
@@ -75,7 +75,7 @@ The native app defines this object **before the page's script runs**:
 window.NullbirdNative = { platform: "ios", serverUrl: "https://notes.example.com" };
 ```
 
-- `platform`: `"ios"` or `"android"`.
+- `platform`: `"ios"`, `"macos"` or `"android"`.
 - `serverUrl`: exactly `https://host` or `https://host:port`, with no path and no trailing slash
   (`^https://[^/?#]+$`).
 - `appVersion` (optional): the app's version, shown next to the web app's.
@@ -151,36 +151,38 @@ The app also switches when it's opened and a newer copy is ready.
 
 ### Several servers
 
-The app keeps a list of servers, and shows one at a time. The same server (its normalized address)
+The app keeps a list of servers, and shows one at a time; the Mac app shows each in its own window. The same server (its normalized address)
 is never listed twice. Each server has:
 
 - its own copy of the web app, in its own folder, updated on its own;
-- its own webview data (IndexedDB, local storage, the tab's account). On iOS the page's origin is the
-  same for every server, so each server has its own `WKWebsiteDataStore(forIdentifier:)` (iOS 17);
+- its own webview data (IndexedDB, local storage, the tab's account). On iOS and macOS the page's origin is
+  the same for every server, so each server has its own `WKWebsiteDataStore(forIdentifier:)` (iOS 17,
+  macOS 14);
   the server set up before this existed keeps the default store, where its notes are. On Android
   each server is its own origin already;
 - the accounts its web app last reported, shown in the lists.
 
 Adding a server goes through the setup screen (address, probe, download) without switching to it.
-Switching replaces the webview with the other server's. Removing one, after confirmation, deletes
+Switching replaces the webview with the other server's; on the Mac, it opens or brings up the
+other server's window. Removing one, after confirmation, deletes
 its copy, its data store and its session cookie: unsynced changes are lost. Removing the one shown
 switches to the next, or back to the setup when none is left. A data store still in use when it's
 removed is deleted at the next launch.
 
 The web app lists the servers in Settings › Servers, and on the login page (logged out, or the server
-down, Settings can't be reached). The app's settings shortcut lists them too, natively: the way out
-when a server's page won't open.
+down, Settings can't be reached). The app's settings list them too, natively: the way out when a
+server's page won't open (iOS: the settings shortcut; Mac: Settings… and File › Open Server).
 
 ### Leaving the web app
 
-Any navigation outside the app's own origin (`nullbird-notes://app/` on iOS, the server's origin on
+Any navigation outside the app's own origin (`nullbird-notes://app/` on iOS and macOS, the server's origin on
 Android) opens in the system browser, never in the webview. This covers links in notes and published
 note links (`/p/…`), which are on the server's origin but aren't part of the app. On Android, check this
 case by path.
 
-## iOS: `nullbird-notes://app/`
+## iOS and macOS: `nullbird-notes://app/`
 
-iOS doesn't let an app intercept `https://` requests, so the webview loads a custom scheme handled by a
+Both apps share this part (`src/notes-apple`). iOS doesn't let an app intercept `https://` requests, so the webview loads a custom scheme handled by a
 `WKURLSchemeHandler`. Everything the page loads goes through that handler: one origin, so the
 web app needs no change. Its paths are already relative (`/api/…`, `publicPath: '/'`), and its routes
 are in the fragment (`#!/…`).
@@ -205,8 +207,8 @@ The proxy's cookies are in the shared `HTTPCookieStorage`, by the server's domai
 session is its own. Cookies don't tell ports apart, though: two servers on the same host, on two
 ports, share their cookies.
 
-The code is in `src/notes-ios`, and the part a Mac app would share in `src/notes-apple` (see their
-READMEs).
+The code is in `src/notes-ios` and `src/notes-mac`, and the part they share in `src/notes-apple` (see
+their READMEs).
 
 ## Android: the server's own origin
 

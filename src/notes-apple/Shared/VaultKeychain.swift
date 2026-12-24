@@ -4,7 +4,8 @@ import Security
 
 /// The vault's data keys (see BridgeCall.vaultKeySave), one per server and account, in the Keychain
 /// behind the biometrics enrolled now: on this device only, never backed up, and deleted by iOS when
-/// a face or finger is enrolled or removed. Reading one is what shows the prompt.
+/// a face or finger is enrolled or removed. Reading one is what shows the prompt. In the data protection
+/// keychain, which macOS needs for the biometrics (iOS has no other).
 enum VaultKeychain {
   private static let service = "net.pieroxy.notes.vault-key"
 
@@ -72,6 +73,7 @@ enum VaultKeychain {
       kSecClass as String: kSecClassGenericPassword,
       kSecAttrService as String: service,
       kSecAttrLabel as String: server,
+      kSecUseDataProtectionKeychain as String: true,
     ] as CFDictionary)
   }
 
@@ -81,6 +83,7 @@ enum VaultKeychain {
       kSecAttrService as String: service,
       kSecAttrAccount as String: server + " " + account,
       kSecAttrLabel as String: server,
+      kSecUseDataProtectionKeychain as String: true,
     ]
   }
 }

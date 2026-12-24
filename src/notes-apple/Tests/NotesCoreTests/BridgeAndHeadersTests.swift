@@ -3,8 +3,8 @@ import XCTest
 
 final class BridgeAndHeadersTests: XCTestCase {
   func testTheBridgeDefinesWhatPlatformTsReads() {
-    let script = Bridge.script(server: "https://notes.example.com:8443", version: "1.1.0")
-    XCTAssertTrue(script.contains("platform: \"ios\",\n"))
+    let script = Bridge.script(platform: "macos", server: "https://notes.example.com:8443", version: "1.1.0")
+    XCTAssertTrue(script.contains("platform: \"macos\",\n"))
     XCTAssertTrue(script.contains("serverUrl: \"https:\\/\\/notes.example.com:8443\",\n"))
     XCTAssertTrue(script.contains("appVersion: \"1.1.0\",\n"))
     XCTAssertTrue(script.contains("var handler = window.webkit.messageHandlers.nullbird;"))

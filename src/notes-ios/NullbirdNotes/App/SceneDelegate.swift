@@ -105,10 +105,3 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate, ServerNavigator {
     presenter.present(sheet, animated: true)
   }
 }
-
-/// A server as shown to the user: its address without https://.
-enum ServerName {
-  static func of(_ url: String) -> String {
-    url.hasPrefix("https://") ? String(url.dropFirst("https://".count)) : url
-  }
-}

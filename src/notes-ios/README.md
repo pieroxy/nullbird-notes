@@ -12,17 +12,15 @@ New files need no project change. iOS 17 or later, for a webview data store per 
 
 ## Not on the Mac
 
-The app doesn't run on Macs: on a Mac, typing in it is broken (an empty grey bar over the bottom of
-the window, misplaced autocorrect, copy giving an empty clipboard, the compose key moving the caret).
-These are bugs of iPad apps on the Mac, which only Mac-specific workarounds would get around. Use
-the web app in Safari instead (File › Add to Dock gives it its own window).
+Not for Macs: typing in an iPad app on the Mac is broken (an empty grey bar over the bottom of the
+window, misplaced autocorrect, copy giving an empty clipboard). Macs get the macOS app
+(`../notes-mac`).
 
 ## Code
 
 `NullbirdNotes/App/`: UIKit.
 
-- `WebViewController`: a server's webview, answering the web app's calls; links out of the app open
-  in the browser.
+- `WebViewController`: a server's webview (`WebAppView`), the whole screen, above the keyboard.
 - `SetupViewController`: a server added, the first one or another (in a sheet, with Cancel).
 - `SettingsViewController`: the servers, switched, added, removed. It opens from the app's quick
   action (long press on its icon › Settings).

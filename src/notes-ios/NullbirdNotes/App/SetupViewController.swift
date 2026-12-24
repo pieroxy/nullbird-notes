@@ -7,8 +7,7 @@ final class SetupViewController: UIViewController, UITextFieldDelegate {
   var onFinished: ((Bool) -> Void)?
 
   private let adding: Bool
-  private var task: Task<Void, Never>?
-  private var cancelled = false
+  private let setup = ServerSetup()
 
   private let address = UITextField()
   private let connect = UIButton(configuration: .filled())
@@ -100,41 +99,18 @@ final class SetupViewController: UIViewController, UITextFieldDelegate {
   }
 
   private func start() {
-    let server: String
-    do {
-      server = try ServerAddress.normalize(address.text ?? "")
-    } catch {
-      return show(error.localizedDescription, working: false)
-    }
-    address.text = server
-    let servers = AppState.shared.servers
-    let new: ServerStore.NewServer
-    do {
-      new = try servers.begin(url: server)
-    } catch {
-      return show(Self.message(for: error), working: false)
-    }
-    show("Connecting…", working: true)
-    task = Task { @MainActor in
-      do {
-        let manifest = try await new.store.fetchManifest(server: server)
-        if cancelled { return servers.discard(new) }
-        show("Downloading the app…", working: true)
-        let copy = try await new.store.download(server: server, manifest: manifest)
-        if cancelled { return servers.discard(new) }
-        try servers.add(new, copy: copy, makeCurrent: !adding)
-        onFinished?(true)
-      } catch {
-        servers.discard(new)
-        if !cancelled { show(Self.message(for: error), working: false) }
+    let kept = setup.start(address: address.text ?? "", makeCurrent: !adding) { [weak self] status in
+      switch status {
+      case .working(let message): self?.show(message, working: true)
+      case .failed(let message): self?.show(message, working: false)
+      case .added: self?.onFinished?(true)
       }
     }
+    if let kept { address.text = kept }
   }
 
-  /// Stops the download, if one is under way: its files are deleted once it stops.
   private func cancel() {
-    cancelled = true
-    task?.cancel()
+    setup.cancel()
     onFinished?(false)
   }
 
@@ -143,30 +119,5 @@ final class SetupViewController: UIViewController, UITextFieldDelegate {
     working ? spinner.startAnimating() : spinner.stopAnimating()
     connect.isEnabled = !working
     address.isEnabled = !working
-  }
-
-  static func message(for error: Error) -> String {
-    switch error {
-    case let duplicate as ServerStore.Duplicate:
-      return duplicate.errorDescription ?? ""
-    case is AppManifest.Invalid, is FetchError:
-      return "This doesn't look like a Nullbird Notes server, or it's too old for the app."
-    case is WebAppStore.CorruptDownload:
-      return "The download was damaged. Try again."
-    case let urlError as URLError:
-      switch urlError.code {
-      case .serverCertificateUntrusted, .serverCertificateHasBadDate, .serverCertificateNotYetValid,
-           .serverCertificateHasUnknownRoot, .secureConnectionFailed, .clientCertificateRejected, .clientCertificateRequired:
-        return "This server's certificate isn't valid."
-      case .cannotFindHost, .cannotConnectToHost, .notConnectedToInternet, .timedOut, .networkConnectionLost, .dnsLookupFailed:
-        return "Can't reach this server. Check the address and your connection."
-      case .appTransportSecurityRequiresSecureConnection:
-        return "Only https:// addresses are allowed."
-      default:
-        return "Something went wrong: \(urlError.localizedDescription)"
-      }
-    default:
-      return "Something went wrong: \(error.localizedDescription)"
-    }
   }
 }
