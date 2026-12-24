@@ -34,6 +34,20 @@ describe("VaultCrypto", () => {
     await expect(decryptNote(other.key, text)).rejects.toThrow();
   });
 
+  test("a note encrypted with its title as additional data still decrypts, under that title only", async () => {
+    const vault = await createVault("secret", ITERATIONS);
+    const raw = await rawKey(vault.keys, "secret");
+    const key = await crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["encrypt"]);
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const body = new Uint8Array(await new Response(new Blob([new TextEncoder().encode("\n1234")]).stream()
+      .pipeThrough(new CompressionStream("deflate-raw"))).arrayBuffer());
+    const encrypted = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: new TextEncoder().encode("Card") }, key,
+      body));
+    const text = "Card\nnbenc1:" + btoa(String.fromCharCode(...iv, ...encrypted));
+    expect(await decryptNote(vault.key, text)).toBe("Card\n1234");
+    await expect(decryptNote(vault.key, "Renamed" + text.slice(4))).rejects.toThrow();
+  });
+
   test("the password and the recovery key unlock the same key; wrong ones don't", async () => {
     const vault = await createVault("secret", ITERATIONS);
     const text = await encryptNote(vault.key, "Card\n1234");

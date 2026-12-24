@@ -112,8 +112,10 @@ export async function decryptNote(key: CryptoKey, text: string): Promise<string>
   const match = ENCRYPTED.exec(text);
   if (!match) throw new Error("Not a password protected note.");
   const payload = fromBase64(match[2]);
-  const body = await crypto.subtle.decrypt({ name: "AES-GCM", iv: payload.subarray(0, IV_BYTES) }, key,
-    payload.subarray(IV_BYTES));
+  const params = { name: "AES-GCM", iv: payload.subarray(0, IV_BYTES) };
+  const body = await crypto.subtle.decrypt(params, key, payload.subarray(IV_BYTES))
+    // An older note: its title as additional data. Saving it encrypts it without.
+    .catch(() => crypto.subtle.decrypt({ ...params, additionalData: utf8(match[1]) }, key, payload.subarray(IV_BYTES)));
   return match[1] + new TextDecoder().decode(await transform(new Uint8Array(body), new DecompressionStream("deflate-raw")));
 }
 
