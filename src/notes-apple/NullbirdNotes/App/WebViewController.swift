@@ -140,6 +140,30 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     case .reportAccounts(let accounts):
       servers.setAccounts(serverID, accounts)
       reply(nil, nil)
+    case .biometrics:
+      reply(VaultKeychain.biometry() ?? NSNull(), nil)
+    case .vaultKeySave(let account, let key):
+      do {
+        try VaultKeychain.save(key, server: server.url, account: account)
+        reply(true, nil)
+      } catch {
+        reply(nil, "The key couldn't be kept: \(error.localizedDescription)")
+      }
+    case .vaultKeyLoad(let account):
+      let server = server.url
+      Task.detached {
+        let loaded = VaultKeychain.load(server: server, account: account, reason: "Unlock your protected notes")
+        await MainActor.run {
+          switch loaded {
+          case .key(let key): reply(["key": key.base64EncodedString()], nil)
+          case .cancelled: reply(["error": "cancelled"], nil)
+          case .gone: reply(["error": "gone"], nil)
+          }
+        }
+      }
+    case .vaultKeyForget(let account):
+      VaultKeychain.forget(server: server.url, account: account)
+      reply(true, nil)
     }
   }
 

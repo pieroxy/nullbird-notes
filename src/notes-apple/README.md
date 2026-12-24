@@ -31,6 +31,7 @@ the web app in Safari instead (File › Add to Dock gives it its own window).
 - `NullbirdNotes/App/`: UIKit and WebKit.
   - `SchemeHandler`: everything the webview loads: the copy's files, and the proxy to the server.
   - `AppState`: the servers, and each one's webview data store.
+  - `VaultKeychain`: each account's vault key, in the Keychain behind Face ID or Touch ID.
   - `WebViewController`: a server's webview, answering the web app's calls; links out of the app open
     in the browser.
   - `SetupViewController`: a server added, the first one or another (in a sheet, with Cancel).

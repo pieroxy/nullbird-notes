@@ -31,12 +31,14 @@ final class AppState {
     server.defaultDataStore ? .default() : WKWebsiteDataStore(forIdentifier: server.id)
   }
 
-  /// Unlists the server, deletes its web app and its session cookie (kept by the proxy's URLSession).
+  /// Unlists the server, deletes its web app, its session cookie (kept by the proxy's URLSession) and
+  /// its vault keys (see VaultKeychain).
   /// The one in use: the next one takes its place (see ServerStore.remove). Its webview data is left
   /// to `eraseData`, once no webview uses it.
   func remove(_ id: UUID) -> ServerStore.Server? {
     guard let server = servers.remove(id) else { return nil }
     if current?.id == id { current = nil }
+    VaultKeychain.forget(server: server.url)
     if let url = URL(string: server.url) {
       for cookie in HTTPCookieStorage.shared.cookies(for: url) ?? [] { HTTPCookieStorage.shared.deleteCookie(cookie) }
     }

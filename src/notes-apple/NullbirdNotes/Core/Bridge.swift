@@ -59,12 +59,22 @@ enum BridgeCall: Equatable {
   case removeServer(url: String)
   /// The accounts logged in on the page's server, for the app to show next to it.
   case reportAccounts([String])
+  /// The biometrics the device unlocks with: "faceid", "touchid", "opticid", or null for none.
+  case biometrics
+  /// The vault's data key of this account on the page's server, to keep behind the biometrics.
+  case vaultKeySave(account: String, key: Data)
+  /// That key, after the biometrics: `{ key }` in base64, or `{ error }`: "cancelled", or "gone"
+  /// (none kept, or invalidated by a face or finger enrolled since).
+  case vaultKeyLoad(account: String)
+  case vaultKeyForget(account: String)
 
   struct Invalid: Error, Equatable, CustomStringConvertible {
     let description: String
   }
 
   static let maxAccounts = 100
+  /// The vault's data key: AES-256.
+  static let vaultKeyBytes = 32
 
   /// - Parameter body: the message, as WebKit hands it over: `{ name, args }`.
   /// - Throws: `Invalid` if it isn't a call, or its arguments aren't as they should be.
@@ -84,6 +94,15 @@ enum BridgeCall: Equatable {
       let accounts = list.compactMap { $0 as? String }.filter(isUsername)
       guard accounts.count == list.count else { throw Invalid(description: "reportAccounts: not usernames.") }
       return .reportAccounts(accounts)
+    case "biometrics": return .biometrics
+    case "vaultKeySave", "vaultKeyLoad", "vaultKeyForget":
+      guard let account = args?["account"] as? String, isUsername(account) else { throw Invalid(description: "\(name): not a username.") }
+      if name == "vaultKeyLoad" { return .vaultKeyLoad(account: account) }
+      if name == "vaultKeyForget" { return .vaultKeyForget(account: account) }
+      guard let text = args?["key"] as? String, let key = Data(base64Encoded: text), key.count == vaultKeyBytes else {
+        throw Invalid(description: "vaultKeySave: not a key.")
+      }
+      return .vaultKeySave(account: account, key: key)
     default:
       throw Invalid(description: "Unknown call.")
     }

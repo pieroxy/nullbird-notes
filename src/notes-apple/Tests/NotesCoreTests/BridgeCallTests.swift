@@ -21,6 +21,19 @@ final class BridgeCallTests: XCTestCase {
     XCTAssertEqual(try call("reportAccounts", ["accounts": [Any]()]), .reportAccounts([]))
   }
 
+  func testTheVaultKeyCalls() throws {
+    let key = Data(repeating: 7, count: BridgeCall.vaultKeyBytes)
+    XCTAssertEqual(try call("biometrics"), .biometrics)
+    XCTAssertEqual(try call("vaultKeySave", ["account": "alice", "key": key.base64EncodedString()]), .vaultKeySave(account: "alice", key: key))
+    XCTAssertEqual(try call("vaultKeyLoad", ["account": "alice"]), .vaultKeyLoad(account: "alice"))
+    XCTAssertEqual(try call("vaultKeyForget", ["account": "alice"]), .vaultKeyForget(account: "alice"))
+    assertInvalid(try self.call("vaultKeyLoad"))
+    assertInvalid(try self.call("vaultKeyLoad", ["account": "Alice"]))
+    assertInvalid(try self.call("vaultKeySave", ["account": "alice"]))
+    assertInvalid(try self.call("vaultKeySave", ["account": "alice", "key": Data(count: 16).base64EncodedString()]))
+    assertInvalid(try self.call("vaultKeySave", ["account": "alice", "key": "not base64!"]))
+  }
+
   func testAnythingElseIsRefused() {
     assertInvalid(try BridgeCall.parse("servers"))
     assertInvalid(try BridgeCall.parse(["args": NSNull()]))
