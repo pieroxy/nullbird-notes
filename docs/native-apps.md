@@ -92,6 +92,10 @@ window.NullbirdNative = { platform: "ios", serverUrl: "https://notes.example.com
 | `switchServer` | `{ url }` | The app shows that server's web app in place of the page |
 | `removeServer` | `{ url }` | `true` if removed, `false` if cancelled. The app asks first. The page's own server: the app shows the next one, or its setup |
 | `reportAccounts` | `{ accounts: [username] }` | The accounts logged in on the page's server, sent whenever they change, for the app to show |
+| `biometrics` | | `"faceid"`, `"touchid"`, `"opticid"`, `"biometrics"` (Android), or `null`: none enrolled |
+| `vaultKeySave` | `{ account, key }` | `true` once kept: the vault's data key (32 bytes, base64) of that account on the page's server, behind the biometrics enrolled now. Android asks for them first; refused if cancelled |
+| `vaultKeyLoad` | `{ account }` | After the biometrics: `{ key }`, or `{ error: "cancelled" }`, or `{ error: "gone" }` (none kept, or invalidated by a face or finger enrolled since) |
+| `vaultKeyForget` | `{ account }` | `true`. Removing a server forgets all its accounts' keys too |
 
 The app answers only the app's own page, in the main frame, and checks every argument (an address
 as `ServerAddress` makes it, usernames as the server allows them).
