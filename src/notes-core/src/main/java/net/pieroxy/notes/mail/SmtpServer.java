@@ -25,12 +25,14 @@ import java.util.stream.Collectors;
 
 /**
  * Accepts SMTP connections, one {@link SmtpSession} thread each, up to {@code maxConnections} at
- * once. {@link #stop()} closes the connections in progress too.
+ * once. {@link #stop()} closes the connections in progress too, and returns once the port is free.
  * <p>
  * Copied from MOM's smtp-sink-core: a fix here likely applies there.
  */
 public class SmtpServer {
   private final static Logger LOGGER = Logger.getLogger(SmtpServer.class.getName());
+  /** Far more than it takes: only so that stopping can't hang. */
+  private final static long STOP_TIMEOUT_MS = 5000;
 
   private final MailInConfiguration config;
   private final Set<String> acceptedDomains;
@@ -90,6 +92,12 @@ public class SmtpServer {
       serverSocket.close();
     } catch (IOException ignored) {
       // Closing anyway.
+    }
+    // The accept in progress holds the port until it returns: listening again would fail until then.
+    try {
+      acceptThread.join(STOP_TIMEOUT_MS);
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
     }
     sessions.shutdownNow();
     // A session blocked reading isn't interrupted by shutdownNow: closing its socket ends it.
