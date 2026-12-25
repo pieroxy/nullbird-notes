@@ -1732,6 +1732,8 @@ body.resizing {
   font-size: var(--editor-font-size);
   line-height: 1.5;
   overflow-wrap: break-word;
+  // Focused only for the keyboard to scroll it.
+  outline: none;
 
   &.monospace {
     font-family: var(--font-mono);

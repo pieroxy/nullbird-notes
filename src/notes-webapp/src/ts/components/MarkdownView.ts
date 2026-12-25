@@ -86,6 +86,8 @@ export class MarkdownView implements m.ClassComponent<MarkdownViewAttrs> {
     const ctx: Context = { attrs, matches: attrs.find?.matches.slice(0, MAX_MATCHES) ?? [], current: attrs.find?.current ?? -1 };
     const onEditAt = attrs.onEditAt;
     return m(".mdview" + (attrs.monospace ? ".monospace" : ""), onEditAt ? {
+      // In the note's pane, which it scrolls: with the focus, the keyboard scrolls it.
+      tabindex: 0,
       onpointerdown: (e: PointerEvent & { redraw?: boolean }) => {
         this.pointerType = e.pointerType;
         e.redraw = false;

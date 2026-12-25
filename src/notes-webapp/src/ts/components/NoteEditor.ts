@@ -599,14 +599,17 @@ export class NoteEditor implements m.ClassComponent<NoteEditorAttrs> {
 
   /**
    * Shown, it gets the focus, unless a search is on and the view wasn't clicked to edit: the search
-   * field keeps it, and a phone keeps its keyboard down.
+   * field keeps it, and a phone keeps its keyboard down. Hidden, the view gets it, for the keyboard
+   * to scroll it; likewise, not from the search field.
    */
   private showOrHide(attrs: NoteEditorAttrs) {
     if (attrs.viewing === this.wasViewing) return;
     this.wasViewing = attrs.viewing;
     const view = this.editor!;
     if (attrs.viewing) {
+      const editing = view.hasFocus;
       view.contentDOM.blur();
+      if (editing || !attrs.find) this.dom!.querySelector<HTMLElement>(".mdview")?.focus({ preventScroll: true });
       return;
     }
     view.requestMeasure();
