@@ -7,6 +7,7 @@ import net.pieroxy.notes.api.metadata.Endpoint;
 import net.pieroxy.notes.api.metadata.Required;
 import net.pieroxy.notes.api.metadata.TypeScriptType;
 import net.pieroxy.notes.export.ImportSummary;
+import net.pieroxy.notes.services.ImportService;
 import net.pieroxy.notes.services.IServiceProvider;
 
 /** Runs the import the caller uploaded to /import (see ImportServlet), as its token says. */
@@ -19,7 +20,7 @@ public class ImportRunApi extends AbstractAuthenticatedEndpoint<ImportRunApiInpu
 
   @Override
   public ImportSummary processAuthenticated(ImportRunApiInput input) throws Exception {
-    return serviceProvider.getImportService().run(input.getUsername(), input.getClientAddress(), input.getToken());
+    return serviceProvider.get(ImportService.class).run(input.getUsername(), input.getClientAddress(), input.getToken());
   }
 }
 

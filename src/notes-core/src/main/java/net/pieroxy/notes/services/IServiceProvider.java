@@ -5,29 +5,46 @@ package net.pieroxy.notes.services;
  * restriction; a {@link Service#init} receives a view narrowed to that service's own
  * {@link Service#getDependencies()} instead. Depend on this interface rather than the concrete
  * class unless you need {@link ServiceProvider#init()}/{@link ServiceProvider#destroy()}.
+ * <p>
+ * Only the services every app shares have a getter; an app's own come from {@link #get}.
  */
 public interface IServiceProvider {
-  SettingsService getSettingsService();
+  /** @throws IllegalStateException if there's no such service, or this view doesn't expose it. */
+  <T extends Service> T get(Class<T> type);
 
-  SessionService getSessionService();
+  default SettingsService getSettingsService() {
+    return get(SettingsService.class);
+  }
 
-  ClientGuardService getClientGuardService();
+  default SessionService getSessionService() {
+    return get(SessionService.class);
+  }
 
-  NoteStoreService getNoteStoreService();
+  default ClientGuardService getClientGuardService() {
+    return get(ClientGuardService.class);
+  }
 
-  NoteService getNoteService();
+  default NoteStoreService getNoteStoreService() {
+    return get(NoteStoreService.class);
+  }
 
-  ImportService getImportService();
+  default FontService getFontService() {
+    return get(FontService.class);
+  }
 
-  FontService getFontService();
+  default WebServerService getWebServerService() {
+    return get(WebServerService.class);
+  }
 
-  WebServerService getWebServerService();
+  default SecondFactorService getSecondFactorService() {
+    return get(SecondFactorService.class);
+  }
 
-  SecondFactorService getSecondFactorService();
+  default BackupService getBackupService() {
+    return get(BackupService.class);
+  }
 
-  BackupService getBackupService();
-
-  MailInService getMailInService();
-
-  GuideService getGuideService();
+  default MailInService getMailInService() {
+    return get(MailInService.class);
+  }
 }

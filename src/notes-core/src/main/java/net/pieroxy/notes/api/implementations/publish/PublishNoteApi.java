@@ -8,6 +8,7 @@ import net.pieroxy.notes.api.metadata.InvalidInputException;
 import net.pieroxy.notes.api.metadata.NotFoundException;
 import net.pieroxy.notes.api.metadata.Required;
 import net.pieroxy.notes.api.metadata.TypeScriptType;
+import net.pieroxy.notes.services.NoteService;
 import net.pieroxy.notes.services.IServiceProvider;
 import net.pieroxy.notes.storage.UserNoteStore;
 
@@ -21,7 +22,7 @@ public class PublishNoteApi extends AbstractAuthenticatedEndpoint<PublishNoteApi
   @Override
   public PublishNoteApiOutput processAuthenticated(PublishNoteApiInput input) throws Exception {
     if (!UserNoteStore.NOTE_ID_PATTERN.matcher(input.getNoteId()).matches()) throw new InvalidInputException("Invalid noteId.");
-    String token = serviceProvider.getNoteService().publish(input.getUsername(), input.getNoteId(), input.isNewLink());
+    String token = serviceProvider.get(NoteService.class).publish(input.getUsername(), input.getNoteId(), input.isNewLink());
     if (token == null) throw new NotFoundException("No such note: it may not be synced yet.");
     return new PublishNoteApiOutput(token);
   }

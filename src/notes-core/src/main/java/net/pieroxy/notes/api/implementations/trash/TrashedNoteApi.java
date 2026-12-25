@@ -8,6 +8,7 @@ import net.pieroxy.notes.api.metadata.InvalidInputException;
 import net.pieroxy.notes.api.metadata.NotFoundException;
 import net.pieroxy.notes.api.metadata.Required;
 import net.pieroxy.notes.api.metadata.TypeScriptType;
+import net.pieroxy.notes.services.NoteService;
 import net.pieroxy.notes.services.IServiceProvider;
 import net.pieroxy.notes.storage.UserNoteStore;
 
@@ -21,7 +22,7 @@ public class TrashedNoteApi extends AbstractAuthenticatedEndpoint<TrashedNoteApi
   @Override
   public TrashedNoteApiOutput processAuthenticated(TrashedNoteApiInput input) throws Exception {
     if (!UserNoteStore.NOTE_ID_PATTERN.matcher(input.getNoteId()).matches()) throw new InvalidInputException("Invalid noteId.");
-    String text = serviceProvider.getNoteService().trashedText(input.getUsername(), input.getNoteId());
+    String text = serviceProvider.get(NoteService.class).trashedText(input.getUsername(), input.getNoteId());
     if (text == null) throw new NotFoundException("No such note in the trash.");
     return new TrashedNoteApiOutput(text);
   }

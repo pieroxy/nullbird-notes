@@ -6,6 +6,7 @@ import net.pieroxy.notes.api.metadata.AuthenticatedApiInput;
 import net.pieroxy.notes.api.metadata.Endpoint;
 import net.pieroxy.notes.api.metadata.Required;
 import net.pieroxy.notes.api.metadata.TypeScriptType;
+import net.pieroxy.notes.services.NoteService;
 import net.pieroxy.notes.services.IServiceProvider;
 import net.pieroxy.notes.sync.NoteRequest;
 import net.pieroxy.notes.sync.NotesResult;
@@ -21,7 +22,7 @@ public class GetNotesApi extends AbstractAuthenticatedEndpoint<GetNotesApiInput,
 
   @Override
   public NotesResult processAuthenticated(GetNotesApiInput input) throws Exception {
-    return serviceProvider.getNoteService().getNotes(input.getUsername(), input.getNotes());
+    return serviceProvider.get(NoteService.class).getNotes(input.getUsername(), input.getNotes());
   }
 }
 

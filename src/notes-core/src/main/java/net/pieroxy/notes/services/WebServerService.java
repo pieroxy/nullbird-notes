@@ -6,11 +6,8 @@ import net.pieroxy.notes.utils.BuildInfo;
 import net.pieroxy.notes.webserver.AccessValve;
 import net.pieroxy.notes.webserver.AppManifest;
 import net.pieroxy.notes.webserver.AppManifestServlet;
-import net.pieroxy.notes.webserver.ExportServlet;
 import net.pieroxy.notes.webserver.FontServlet;
-import net.pieroxy.notes.webserver.ImportServlet;
 import net.pieroxy.notes.webserver.MimeTypes;
-import net.pieroxy.notes.webserver.PublishedPageServlet;
 import net.pieroxy.notes.webserver.SecurityHeadersFilter;
 import net.pieroxy.notes.webserver.WebappResourceExtractor;
 import org.apache.catalina.LifecycleException;
@@ -25,11 +22,12 @@ import org.apache.tomcat.util.modeler.Registry;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-/** Embedded Tomcat serving the webapp's static files and {@code /api/*}. */
+/** Embedded Tomcat serving the webapp's static files, {@code /api/*}, and what its {@link WebApp} adds. */
 public class WebServerService implements Service {
   private final static Logger LOGGER = Logger.getLogger(WebServerService.class.getName());
   // Below this, compressing costs more (CPU, framing overhead) than it saves on the wire.
@@ -37,14 +35,20 @@ public class WebServerService implements Service {
   private final static String COMPRESSIBLE_MIME_TYPES =
       "text/html,text/css,application/javascript,image/svg+xml,application/json,font/ttf,font/otf";
 
+  private final WebApp app;
   private IServiceProvider serviceProvider;
   private Tomcat tomcat;
 
+  public WebServerService(WebApp app) {
+    this.app = app;
+  }
+
   @Override
   public List<Class<? extends Service>> getDependencies() {
-    return List.of(SettingsService.class, SessionService.class, ClientGuardService.class, NoteStoreService.class, NoteService.class,
-        ImportService.class, FontService.class, SecondFactorService.class, BackupService.class,
-        MailInService.class, GuideService.class);
+    List<Class<? extends Service>> dependencies = new ArrayList<>(List.of(SettingsService.class, SessionService.class, ClientGuardService.class,
+        NoteStoreService.class, FontService.class, SecondFactorService.class, BackupService.class, MailInService.class));
+    dependencies.addAll(app.services());
+    return dependencies;
   }
 
   @Override
@@ -83,16 +87,15 @@ public class WebServerService implements Service {
       // Async: a long poll waits for changes without holding a thread (see BaseApiEndpoint).
       tomcat.addServlet("", "api", new ApiServlet(endpointServiceProvider())).setAsyncSupported(true);
       ctx.addServletMappingDecoded("/api/*", "api");
-      tomcat.addServlet("", "export", new ExportServlet(endpointServiceProvider()));
-      ctx.addServletMappingDecoded(ExportServlet.PATH, "export");
-      tomcat.addServlet("", "import", new ImportServlet(endpointServiceProvider()));
-      ctx.addServletMappingDecoded(ImportServlet.PATH, "import");
       tomcat.addServlet("", "fonts", new FontServlet(endpointServiceProvider()));
       ctx.addServletMappingDecoded(FontServlet.PATH, "fonts");
       tomcat.addServlet("", "appManifest", new AppManifestServlet(AppManifest.of(BuildInfo.ID, webappDir)));
       ctx.addServletMappingDecoded(AppManifestServlet.PATH, "appManifest");
-      tomcat.addServlet("", "published", new PublishedPageServlet());
-      ctx.addServletMappingDecoded(PublishedPageServlet.PATH, "published");
+      app.servlets(endpointServiceProvider()).forEach((path, servlet) -> {
+        String name = servlet.getClass().getSimpleName();
+        tomcat.addServlet("", name, servlet);
+        ctx.addServletMappingDecoded(path, name);
+      });
       addSecurityHeaders(ctx);
       addMimeTypes(ctx);
 
@@ -129,63 +132,8 @@ public class WebServerService implements Service {
     IServiceProvider scoped = serviceProvider;
     return new IServiceProvider() {
       @Override
-      public SettingsService getSettingsService() {
-        return scoped.getSettingsService();
-      }
-
-      @Override
-      public SessionService getSessionService() {
-        return scoped.getSessionService();
-      }
-
-      @Override
-      public ClientGuardService getClientGuardService() {
-        return scoped.getClientGuardService();
-      }
-
-      @Override
-      public NoteStoreService getNoteStoreService() {
-        return scoped.getNoteStoreService();
-      }
-
-      @Override
-      public NoteService getNoteService() {
-        return scoped.getNoteService();
-      }
-
-      @Override
-      public ImportService getImportService() {
-        return scoped.getImportService();
-      }
-
-      @Override
-      public FontService getFontService() {
-        return scoped.getFontService();
-      }
-
-      @Override
-      public WebServerService getWebServerService() {
-        return WebServerService.this;
-      }
-
-      @Override
-      public SecondFactorService getSecondFactorService() {
-        return scoped.getSecondFactorService();
-      }
-
-      @Override
-      public BackupService getBackupService() {
-        return scoped.getBackupService();
-      }
-
-      @Override
-      public MailInService getMailInService() {
-        return scoped.getMailInService();
-      }
-
-      @Override
-      public GuideService getGuideService() {
-        return scoped.getGuideService();
+      public <T extends Service> T get(Class<T> type) {
+        return type == WebServerService.class ? type.cast(WebServerService.this) : scoped.get(type);
       }
     };
   }

@@ -56,7 +56,7 @@ public class ImportServlet extends HttpServlet {
       return;
     }
     try {
-      answer(res, HttpServletResponse.SC_OK, ApiResponse.buildOkResult(serviceProvider.getImportService()
+      answer(res, HttpServletResponse.SC_OK, ApiResponse.buildOkResult(serviceProvider.get(ImportService.class)
           .check(session.getUsername(), req.getRemoteAddr(), req.getParameter("name"), req.getInputStream())));
     } catch (InvalidInputException e) {
       answer(res, HttpServletResponse.SC_BAD_REQUEST, ApiResponse.buildErrResult(e.getMessage()));

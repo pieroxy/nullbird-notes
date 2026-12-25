@@ -6,6 +6,7 @@ import net.pieroxy.notes.api.metadata.AuthenticatedApiInput;
 import net.pieroxy.notes.api.metadata.Endpoint;
 import net.pieroxy.notes.api.metadata.Required;
 import net.pieroxy.notes.api.metadata.TypeScriptType;
+import net.pieroxy.notes.services.NoteService;
 import net.pieroxy.notes.services.IServiceProvider;
 
 /**
@@ -20,7 +21,7 @@ public class RenameTagApi extends AbstractAuthenticatedEndpoint<RenameTagApiInpu
 
   @Override
   public TagEditOutput processAuthenticated(RenameTagApiInput input) throws Exception {
-    return new TagEditOutput(serviceProvider.getNoteService().renameTag(input.getUsername(), input.getDeviceId(), input.getFrom(), input.getTo()));
+    return new TagEditOutput(serviceProvider.get(NoteService.class).renameTag(input.getUsername(), input.getDeviceId(), input.getFrom(), input.getTo()));
   }
 }
 

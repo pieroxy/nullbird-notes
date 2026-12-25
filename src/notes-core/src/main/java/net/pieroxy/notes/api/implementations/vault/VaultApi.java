@@ -5,6 +5,7 @@ import net.pieroxy.notes.api.metadata.ApiMethod;
 import net.pieroxy.notes.api.metadata.AuthenticatedApiInput;
 import net.pieroxy.notes.api.metadata.Endpoint;
 import net.pieroxy.notes.api.metadata.TypeScriptType;
+import net.pieroxy.notes.services.NoteService;
 import net.pieroxy.notes.services.IServiceProvider;
 import net.pieroxy.notes.sync.Vault;
 
@@ -17,7 +18,7 @@ public class VaultApi extends AbstractAuthenticatedEndpoint<VaultApiInput, Vault
 
   @Override
   public VaultApiOutput processAuthenticated(VaultApiInput input) throws Exception {
-    return new VaultApiOutput(serviceProvider.getNoteService().vault(input.getUsername()));
+    return new VaultApiOutput(serviceProvider.get(NoteService.class).vault(input.getUsername()));
   }
 }
 

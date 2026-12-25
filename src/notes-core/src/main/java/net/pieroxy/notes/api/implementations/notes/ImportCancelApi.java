@@ -6,6 +6,7 @@ import net.pieroxy.notes.api.metadata.AuthenticatedApiInput;
 import net.pieroxy.notes.api.metadata.Endpoint;
 import net.pieroxy.notes.api.metadata.Required;
 import net.pieroxy.notes.api.metadata.TypeScriptType;
+import net.pieroxy.notes.services.ImportService;
 import net.pieroxy.notes.services.IServiceProvider;
 
 /** Drops the import the caller uploaded to /import, unless another file replaced it since. */
@@ -18,7 +19,7 @@ public class ImportCancelApi extends AbstractAuthenticatedEndpoint<ImportCancelA
 
   @Override
   public ImportCancelApiOutput processAuthenticated(ImportCancelApiInput input) {
-    serviceProvider.getImportService().cancel(input.getUsername(), input.getToken());
+    serviceProvider.get(ImportService.class).cancel(input.getUsername(), input.getToken());
     return new ImportCancelApiOutput();
   }
 }

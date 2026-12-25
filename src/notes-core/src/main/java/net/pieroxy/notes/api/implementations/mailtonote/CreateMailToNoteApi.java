@@ -7,6 +7,7 @@ import net.pieroxy.notes.api.metadata.Endpoint;
 import net.pieroxy.notes.api.metadata.Required;
 import net.pieroxy.notes.api.metadata.TypeScriptType;
 import net.pieroxy.notes.services.IServiceProvider;
+import net.pieroxy.notes.services.MailToNoteService;
 
 import java.util.List;
 import java.util.logging.Logger;
@@ -23,7 +24,7 @@ public class CreateMailToNoteApi extends AbstractAuthenticatedEndpoint<CreateMai
   @Override
   public MailToNoteResult processAuthenticated(CreateMailToNoteApiInput input) throws Exception {
     try {
-      var address = serviceProvider.getMailInService().createAddress(input.getUsername(), input.getTags());
+      var address = serviceProvider.get(MailToNoteService.class).createAddress(input.getUsername(), input.getTags());
       LOGGER.info("User \"" + input.getUsername() + "\" created the mail-to-note address " + MailToNoteResult.shortId(address.getId())
           + "… from " + input.getClientAddress());
       return MailToNoteResult.done();

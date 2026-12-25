@@ -9,7 +9,7 @@ import net.pieroxy.notes.api.metadata.TypeScriptType;
 import net.pieroxy.notes.config.MailToNoteAddress;
 import net.pieroxy.notes.config.UserCredential;
 import net.pieroxy.notes.services.IServiceProvider;
-import net.pieroxy.notes.services.MailInService;
+import net.pieroxy.notes.services.MailToNoteService;
 
 import java.util.List;
 
@@ -25,7 +25,7 @@ public class MailToNoteApi extends AbstractAuthenticatedEndpoint<MailToNoteApiIn
     String domain = serviceProvider.getMailInService().domain();
     UserCredential user = serviceProvider.getSettingsService().getUser(input.getUsername());
     List<MailToNoteAddress> addresses = user == null ? List.of() : user.getMailToNote();
-    return new MailToNoteStatus(domain != null, MailInService.MAX_ADDRESSES, addresses.stream()
+    return new MailToNoteStatus(domain != null, MailToNoteService.MAX_ADDRESSES, addresses.stream()
         .map(a -> new MailToNoteEntry(a.getId(), domain == null ? null : a.getId() + "@" + domain, a.getTags(), a.getCreatedAt())).toList());
   }
 }

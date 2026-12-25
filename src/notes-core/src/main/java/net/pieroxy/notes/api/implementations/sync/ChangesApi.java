@@ -6,6 +6,7 @@ import net.pieroxy.notes.api.metadata.AuthenticatedApiInput;
 import net.pieroxy.notes.api.metadata.Endpoint;
 import net.pieroxy.notes.api.metadata.Required;
 import net.pieroxy.notes.api.metadata.TypeScriptType;
+import net.pieroxy.notes.services.NoteService;
 import net.pieroxy.notes.services.IServiceProvider;
 import net.pieroxy.notes.sync.ChangesPage;
 
@@ -28,9 +29,9 @@ public class ChangesApi extends AbstractAsyncAuthenticatedEndpoint<ChangesApiInp
   @Override
   public CompletableFuture<ChangesPage> processAuthenticatedAsync(ChangesApiInput input) throws Exception {
     if (Boolean.TRUE.equals(input.getWait())) {
-      return serviceProvider.getNoteService().awaitChanges(input.getUsername(), input.getSince(), LONG_POLL_MILLIS);
+      return serviceProvider.get(NoteService.class).awaitChanges(input.getUsername(), input.getSince(), LONG_POLL_MILLIS);
     }
-    return CompletableFuture.completedFuture(serviceProvider.getNoteService().changes(input.getUsername(), input.getSince()));
+    return CompletableFuture.completedFuture(serviceProvider.get(NoteService.class).changes(input.getUsername(), input.getSince()));
   }
 }
 

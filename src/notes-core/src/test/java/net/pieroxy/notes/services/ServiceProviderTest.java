@@ -36,7 +36,7 @@ public class ServiceProviderTest {
   private ServiceProvider buildServiceProvider() {
     SettingsService settingsService = new SettingsService(new Configuration(), new File(tmp.getRoot(), "credentials.json"), tmp.getRoot());
     return new ServiceProvider(settingsService, new SessionService(), new ClientGuardService(), new NoteStoreService(), new NoteService(),
-        new ImportService(), new FontService(), new WebServerService(), new SecondFactorService(), new BackupService(), new MailInService(), GuideService.none());
+        new ImportService(), new FontService(), new WebServerService(new NotesWebApp()), new SecondFactorService(), new BackupService(), new MailInService(), GuideService.none());
   }
 
   @Test
@@ -61,5 +61,21 @@ public class ServiceProviderTest {
     IServiceProvider scoped = serviceProvider.scopedFor(new FakeService(List.of()));
 
     scoped.getSettingsService();
+  }
+
+  @Test
+  public void anAppsOwnServicesAreFoundByClass() {
+    NoteService notes = new NoteService();
+    assertSame(notes, new ServiceProvider(notes).get(NoteService.class));
+  }
+
+  @Test(expected = IllegalStateException.class)
+  public void aServiceNotRegisteredIsAnError() {
+    new ServiceProvider(new NoteService()).get(ImportService.class);
+  }
+
+  @Test(expected = IllegalArgumentException.class)
+  public void aServiceGivenTwiceIsAnError() {
+    new ServiceProvider(new NoteService(), new NoteService());
   }
 }

@@ -6,6 +6,7 @@ import net.pieroxy.notes.api.metadata.AuthenticatedApiInput;
 import net.pieroxy.notes.api.metadata.Endpoint;
 import net.pieroxy.notes.api.metadata.Required;
 import net.pieroxy.notes.api.metadata.TypeScriptType;
+import net.pieroxy.notes.services.GuideService;
 import net.pieroxy.notes.services.IServiceProvider;
 
 /** Adds the guide to the logged-in user's notes again, the admin part too for an admin (see GuideService). */
@@ -17,7 +18,7 @@ public class AddGuideApi extends AbstractAuthenticatedEndpoint<AddGuideApiInput,
 
   @Override
   public AddGuideApiOutput processAuthenticated(AddGuideApiInput input) throws Exception {
-    return new AddGuideApiOutput(serviceProvider.getGuideService().addGuide(input.getUsername()));
+    return new AddGuideApiOutput(serviceProvider.get(GuideService.class).addGuide(input.getUsername()));
   }
 }
 

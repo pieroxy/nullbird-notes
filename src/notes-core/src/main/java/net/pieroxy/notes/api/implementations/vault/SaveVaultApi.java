@@ -23,7 +23,7 @@ public class SaveVaultApi extends AbstractAuthenticatedEndpoint<SaveVaultApiInpu
 
   @Override
   public SaveVaultApiOutput processAuthenticated(SaveVaultApiInput input) throws Exception {
-    NoteService notes = serviceProvider.getNoteService();
+    NoteService notes = serviceProvider.get(NoteService.class);
     Vault saved = notes.saveVault(input.getUsername(), input.getBaseRevision(), input.getKeys());
     return saved != null ? new SaveVaultApiOutput(true, saved) : new SaveVaultApiOutput(false, notes.vault(input.getUsername()));
   }

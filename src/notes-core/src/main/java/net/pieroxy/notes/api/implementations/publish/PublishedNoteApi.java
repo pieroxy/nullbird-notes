@@ -24,7 +24,7 @@ public class PublishedNoteApi extends AbstractApiEndpoint<PublishedNoteApiInput,
 
   @Override
   public PublishedNoteApiOutput process(PublishedNoteApiInput input, ApiContext context) throws Exception {
-    NoteService.PublishedNote note = serviceProvider.getNoteService().findPublished(input.getToken());
+    NoteService.PublishedNote note = serviceProvider.get(NoteService.class).findPublished(input.getToken());
     if (note == null || serviceProvider.getSettingsService().getUser(note.username()) == null) {
       throw new NotFoundException("This note isn't published, or its link has changed.");
     }

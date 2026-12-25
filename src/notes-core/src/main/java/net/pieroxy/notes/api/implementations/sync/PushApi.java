@@ -46,7 +46,7 @@ public class PushApi extends AbstractAuthenticatedEndpoint<PushApiInput, PushApi
       throw new InvalidInputException("At most " + MAX_CHANGES_PER_PUSH + " changes and " + MAX_CHANGES_PER_PUSH
           + " metadata changes per push.");
     }
-    NoteService notes = serviceProvider.getNoteService();
+    NoteService notes = serviceProvider.get(NoteService.class);
     List<PushResult> results = new ArrayList<>();
     for (NoteChange change : input.getChanges()) {
       results.add(notes.push(input.getUsername(), input.getDeviceId(), change));

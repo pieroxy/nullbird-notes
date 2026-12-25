@@ -6,6 +6,7 @@ import net.pieroxy.notes.api.metadata.AuthenticatedApiInput;
 import net.pieroxy.notes.api.metadata.Endpoint;
 import net.pieroxy.notes.api.metadata.Required;
 import net.pieroxy.notes.api.metadata.TypeScriptType;
+import net.pieroxy.notes.services.NoteService;
 import net.pieroxy.notes.services.IServiceProvider;
 
 /** Removes a tag from every note; the notes stay (see NoteService#deleteTag). Online only. */
@@ -17,7 +18,7 @@ public class DeleteTagApi extends AbstractAuthenticatedEndpoint<DeleteTagApiInpu
 
   @Override
   public TagEditOutput processAuthenticated(DeleteTagApiInput input) throws Exception {
-    return new TagEditOutput(serviceProvider.getNoteService().deleteTag(input.getUsername(), input.getDeviceId(), input.getTag()));
+    return new TagEditOutput(serviceProvider.get(NoteService.class).deleteTag(input.getUsername(), input.getDeviceId(), input.getTag()));
   }
 }
 

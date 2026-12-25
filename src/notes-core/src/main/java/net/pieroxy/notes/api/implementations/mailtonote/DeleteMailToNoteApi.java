@@ -7,6 +7,7 @@ import net.pieroxy.notes.api.metadata.Endpoint;
 import net.pieroxy.notes.api.metadata.Required;
 import net.pieroxy.notes.api.metadata.TypeScriptType;
 import net.pieroxy.notes.services.IServiceProvider;
+import net.pieroxy.notes.services.MailToNoteService;
 
 import java.util.logging.Logger;
 
@@ -21,7 +22,7 @@ public class DeleteMailToNoteApi extends AbstractAuthenticatedEndpoint<DeleteMai
 
   @Override
   public MailToNoteResult processAuthenticated(DeleteMailToNoteApiInput input) throws Exception {
-    if (!serviceProvider.getMailInService().removeAddress(input.getUsername(), input.getId())) return MailToNoteResult.done();
+    if (!serviceProvider.get(MailToNoteService.class).removeAddress(input.getUsername(), input.getId())) return MailToNoteResult.done();
     LOGGER.info("User \"" + input.getUsername() + "\" deleted the mail-to-note address " + MailToNoteResult.shortId(input.getId())
         + "… from " + input.getClientAddress());
     return MailToNoteResult.done();

@@ -7,6 +7,7 @@ import net.pieroxy.notes.api.metadata.Endpoint;
 import net.pieroxy.notes.api.metadata.Required;
 import net.pieroxy.notes.api.metadata.TypeScriptType;
 import net.pieroxy.notes.services.IServiceProvider;
+import net.pieroxy.notes.services.MailToNoteService;
 
 import java.util.List;
 
@@ -20,7 +21,7 @@ public class SetMailToNoteTagsApi extends AbstractAuthenticatedEndpoint<SetMailT
   @Override
   public MailToNoteResult processAuthenticated(SetMailToNoteTagsApiInput input) throws Exception {
     try {
-      boolean found = serviceProvider.getMailInService().setTags(input.getUsername(), input.getId(), input.getTags());
+      boolean found = serviceProvider.get(MailToNoteService.class).setTags(input.getUsername(), input.getId(), input.getTags());
       return found ? MailToNoteResult.done() : MailToNoteResult.refused(MailToNoteResult.GONE);
     } catch (IllegalArgumentException e) {
       return MailToNoteResult.refused(e.getMessage());

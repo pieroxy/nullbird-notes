@@ -8,6 +8,7 @@ import net.pieroxy.notes.api.metadata.InvalidInputException;
 import net.pieroxy.notes.api.metadata.NotFoundException;
 import net.pieroxy.notes.api.metadata.Required;
 import net.pieroxy.notes.api.metadata.TypeScriptType;
+import net.pieroxy.notes.services.NoteService;
 import net.pieroxy.notes.services.IServiceProvider;
 import net.pieroxy.notes.storage.UserNoteStore;
 
@@ -21,7 +22,7 @@ public class UnpublishNoteApi extends AbstractAuthenticatedEndpoint<UnpublishNot
   @Override
   public UnpublishNoteApiOutput processAuthenticated(UnpublishNoteApiInput input) throws Exception {
     if (!UserNoteStore.NOTE_ID_PATTERN.matcher(input.getNoteId()).matches()) throw new InvalidInputException("Invalid noteId.");
-    if (!serviceProvider.getNoteService().unpublish(input.getUsername(), input.getNoteId())) throw new NotFoundException("No such note.");
+    if (!serviceProvider.get(NoteService.class).unpublish(input.getUsername(), input.getNoteId())) throw new NotFoundException("No such note.");
     return new UnpublishNoteApiOutput();
   }
 }

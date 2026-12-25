@@ -4,7 +4,6 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonParseException;
 import net.pieroxy.notes.config.BackupConfiguration;
-import net.pieroxy.notes.storage.UserNoteStore;
 import net.pieroxy.notes.utils.AtomicFiles;
 
 import java.io.BufferedOutputStream;
@@ -35,6 +34,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -50,10 +50,9 @@ import java.util.zip.ZipOutputStream;
  * only if something changed since the last one, the oldest ones beyond the number to keep deleted.
  *
  * <p>A backup holds config.json and credentials.json (secrets included: password hashes, second
- * factors, the SMTP password: readable by the server's user only), and {@code data/users} and
- * {@code data/fonts}: the rest of the data folder is rebuilt on startup, logs, or files waiting to be
- * imported. Each user's notes are copied while their store is locked: a note is never caught half
- * written.
+ * factors, the SMTP password: readable by the server's user only), {@code data/fonts}, and what each
+ * {@link BackupSource} adds: the users' notes, in {@code data/users}. The rest of the data folder is
+ * rebuilt on startup, logs, or files waiting to be imported.
  *
  * <p>The folder is never created: a drive that isn't mounted must fail, not fill the server's own
  * disk. It's checked before every backup as when the admin chose it (see {@link #check}). A backup is
@@ -101,8 +100,8 @@ public class BackupService implements Service {
 
   private final Clock clock;
   private final SecureRandom random = new SecureRandom();
+  private final List<BackupSource> sources = new CopyOnWriteArrayList<>();
   private SettingsService settings;
-  private NoteStoreService stores;
   private Path dataFolder;
   private ScheduledExecutorService executor;
   private volatile BackupConfiguration config;
@@ -121,13 +120,12 @@ public class BackupService implements Service {
 
   @Override
   public List<Class<? extends Service>> getDependencies() {
-    return List.of(SettingsService.class, NoteStoreService.class);
+    return List.of(SettingsService.class);
   }
 
   @Override
   public void init(IServiceProvider serviceProvider) {
     settings = serviceProvider.getSettingsService();
-    stores = serviceProvider.getNoteStoreService();
     dataFolder = settings.getDataFolder().toPath().toAbsolutePath().normalize();
   }
 
@@ -146,6 +144,11 @@ public class BackupService implements Service {
   @Override
   public void destroy() {
     if (executor != null) executor.shutdownNow();
+  }
+
+  /** Its data goes in every backup from now on. To call from {@link Service#init}: before the first one is made. */
+  public void addSource(BackupSource source) {
+    sources.add(source);
   }
 
   /** The settings now in effect, as saved by the admin; null: no more backups. */
@@ -344,7 +347,7 @@ public class BackupService implements Service {
     }
   }
 
-  /** config.json, credentials.json, then data/fonts and each user's data/users/{name}, the user's store locked. */
+  /** config.json, credentials.json, then data/fonts and what the sources add. */
   private void writeZip(Path file) throws IOException {
     try {
       Files.createFile(file, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
@@ -356,13 +359,7 @@ public class BackupService implements Service {
       addFile(zip, settings.getConfigFile().toPath(), "config.json");
       addFile(zip, settings.getCredentialsFile().toPath(), "credentials.json");
       addTree(zip, dataFolder.resolve("fonts"), "data/fonts/");
-      for (String username : stores.usernamesWithData()) {
-        UserNoteStore store = stores.getStore(username);
-        // Its methods are synchronized: no commit while it's copied.
-        synchronized (store) {
-          addTree(zip, dataFolder.resolve("users").resolve(username), "data/users/" + username + "/");
-        }
-      }
+      for (BackupSource source : sources) source.addTo((dir, prefix) -> addTree(zip, dir, prefix));
     }
     try (FileChannel channel = FileChannel.open(file, StandardOpenOption.WRITE)) {
       channel.force(true);
@@ -407,8 +404,8 @@ public class BackupService implements Service {
   }
 
   /**
-   * What a backup would hold, in short: config.json, credentials.json, the fonts' index, and each
-   * user's store and last change (every change to a store moves it on).
+   * What a backup would hold, in short: config.json, credentials.json, the fonts' index, and the
+   * sources' own fingerprints.
    */
   String fingerprint() throws IOException {
     MessageDigest sha;
@@ -422,10 +419,7 @@ public class BackupService implements Service {
       sha.update((file.getFileName() + ":" + content.length + "\n").getBytes(StandardCharsets.UTF_8));
       sha.update(content);
     }
-    for (String username : stores.usernamesWithData().stream().sorted().toList()) {
-      UserNoteStore store = stores.getStore(username);
-      sha.update((username + ":" + store.getStoreId() + ":" + store.getLastSeq() + "\n").getBytes(StandardCharsets.UTF_8));
-    }
+    for (BackupSource source : sources) sha.update(source.fingerprint().getBytes(StandardCharsets.UTF_8));
     return HexFormat.of().formatHex(sha.digest());
   }
 

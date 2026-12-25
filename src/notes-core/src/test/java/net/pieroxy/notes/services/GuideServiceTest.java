@@ -75,7 +75,7 @@ public class GuideServiceTest {
     settings.start();
     stores = new NoteStoreService();
     provider = new ServiceProvider(settings, new SessionService(), new ClientGuardService(), stores, new NoteService(),
-        new ImportService(), new FontService(), new WebServerService(), new SecondFactorService(), new BackupService(), new MailInService(),
+        new ImportService(), new FontService(), new WebServerService(new NotesWebApp()), new SecondFactorService(), new BackupService(), new MailInService(),
         GuideService.none());
     stores.init(provider);
   }

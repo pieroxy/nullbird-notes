@@ -63,7 +63,7 @@ public class SecondFactorServiceTest {
       }
     });
     ServiceProvider provider = new ServiceProvider(settings, new SessionService(), new ClientGuardService(), new NoteStoreService(),
-        new NoteService(), new ImportService(), new FontService(), new WebServerService(), service, new BackupService(), new MailInService(), GuideService.none());
+        new NoteService(), new ImportService(), new FontService(), new WebServerService(new NotesWebApp()), service, new BackupService(), new MailInService(), GuideService.none());
     service.init(provider.scopedFor(service));
   }
 

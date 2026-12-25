@@ -6,6 +6,7 @@ import net.pieroxy.notes.api.metadata.AuthenticatedApiInput;
 import net.pieroxy.notes.api.metadata.Endpoint;
 import net.pieroxy.notes.api.metadata.Required;
 import net.pieroxy.notes.api.metadata.TypeScriptType;
+import net.pieroxy.notes.services.NoteService;
 import net.pieroxy.notes.services.IServiceProvider;
 
 import java.util.List;
@@ -19,7 +20,7 @@ public class PurgeNotesApi extends AbstractAuthenticatedEndpoint<PurgeNotesApiIn
 
   @Override
   public PurgeNotesApiOutput processAuthenticated(PurgeNotesApiInput input) throws Exception {
-    return new PurgeNotesApiOutput(serviceProvider.getNoteService().purge(input.getUsername(), input.getNoteIds()));
+    return new PurgeNotesApiOutput(serviceProvider.get(NoteService.class).purge(input.getUsername(), input.getNoteIds()));
   }
 }
 

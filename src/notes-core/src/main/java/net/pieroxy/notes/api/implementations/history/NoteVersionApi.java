@@ -25,7 +25,7 @@ public class NoteVersionApi extends AbstractAuthenticatedEndpoint<NoteVersionApi
   @Override
   public NoteVersionApiOutput processAuthenticated(NoteVersionApiInput input) throws Exception {
     if (!UserNoteStore.NOTE_ID_PATTERN.matcher(input.getNoteId()).matches()) throw new InvalidInputException("Invalid noteId.");
-    NoteService notes = serviceProvider.getNoteService();
+    NoteService notes = serviceProvider.get(NoteService.class);
     String text = notes.revisionText(input.getUsername(), input.getNoteId(), input.getRevision());
     if (text == null) throw new NotFoundException("This version isn't kept anymore.");
     String baseText = null;

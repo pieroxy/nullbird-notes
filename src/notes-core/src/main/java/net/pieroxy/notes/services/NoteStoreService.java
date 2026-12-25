@@ -23,8 +23,9 @@ import java.util.logging.Logger;
 /**
  * Each user's {@link UserNoteStore}, under {@code <dataFolder>/users/<username>}, opened on first
  * use. Thins out old revisions shortly after startup, then daily (see {@link UserNoteStore#thin}).
+ * Gives them all to the backups.
  */
-public class NoteStoreService implements Service {
+public class NoteStoreService implements Service, BackupSource {
   private final static Logger LOGGER = Logger.getLogger(NoteStoreService.class.getName());
   /** Not right at startup: it reads every revision file. */
   private static final Duration FIRST_THINNING = Duration.ofMinutes(1);
@@ -46,12 +47,13 @@ public class NoteStoreService implements Service {
 
   @Override
   public List<Class<? extends Service>> getDependencies() {
-    return List.of(SettingsService.class);
+    return List.of(SettingsService.class, BackupService.class);
   }
 
   @Override
   public void init(IServiceProvider serviceProvider) {
     usersDir = serviceProvider.getSettingsService().getDataFolder().toPath().resolve("users");
+    serviceProvider.getBackupService().addSource(this);
   }
 
   @Override
@@ -79,6 +81,29 @@ public class NoteStoreService implements Service {
         LOGGER.log(Level.SEVERE, "Could not thin out the revisions of " + username, e);
       }
     }
+  }
+
+  /** Each user's folder, their store locked: no note is caught half written. */
+  @Override
+  public void addTo(Backup backup) throws IOException {
+    for (String username : usernamesWithData()) {
+      UserNoteStore store = getStore(username);
+      // Its methods are synchronized: no commit while it's copied.
+      synchronized (store) {
+        backup.addTree(usersDir.resolve(username), "data/users/" + username + "/");
+      }
+    }
+  }
+
+  /** Each user's store and last change: every change to a store moves it on. */
+  @Override
+  public String fingerprint() throws IOException {
+    StringBuilder all = new StringBuilder();
+    for (String username : usernamesWithData().stream().sorted().toList()) {
+      UserNoteStore store = getStore(username);
+      all.append(username).append(':').append(store.getStoreId()).append(':').append(store.getLastSeq()).append('\n');
+    }
+    return all.toString();
   }
 
   /** The users with a data folder, removed ones included; none if it can't be listed. */

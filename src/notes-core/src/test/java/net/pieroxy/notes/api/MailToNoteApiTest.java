@@ -3,7 +3,7 @@ package net.pieroxy.notes.api;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import net.pieroxy.notes.services.MailInService;
+import net.pieroxy.notes.services.MailToNoteService;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
@@ -184,11 +184,11 @@ public class MailToNoteApiTest {
     create(alice);
     String recipient = "<" + addresses(alice).get(0).getAsJsonObject().get("id").getAsString() + "@notes.example.com>";
 
-    List<String> recipients = java.util.Collections.nCopies(MailInService.MAX_MAILS_PER_DAY + 1, recipient);
+    List<String> recipients = java.util.Collections.nCopies(MailToNoteService.MAX_MAILS_PER_DAY + 1, recipient);
     List<String> codes = mails(recipients, "Subject: again\r\n\r\nhello");
 
     assertEquals(List.of("450"), codes.subList(codes.size() - 1, codes.size()));
-    assertEquals(MailInService.MAX_MAILS_PER_DAY, alice.get("Changes", "{\"since\": 0, \"wait\": false}").result().getAsJsonArray("notes").size());
+    assertEquals(MailToNoteService.MAX_MAILS_PER_DAY, alice.get("Changes", "{\"since\": 0, \"wait\": false}").result().getAsJsonArray("notes").size());
   }
 
   /**

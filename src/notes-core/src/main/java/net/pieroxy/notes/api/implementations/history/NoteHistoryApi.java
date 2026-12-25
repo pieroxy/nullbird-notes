@@ -8,6 +8,7 @@ import net.pieroxy.notes.api.metadata.InvalidInputException;
 import net.pieroxy.notes.api.metadata.NotFoundException;
 import net.pieroxy.notes.api.metadata.Required;
 import net.pieroxy.notes.api.metadata.TypeScriptType;
+import net.pieroxy.notes.services.NoteService;
 import net.pieroxy.notes.services.IServiceProvider;
 import net.pieroxy.notes.storage.NoteHistory;
 import net.pieroxy.notes.storage.UserNoteStore;
@@ -24,7 +25,7 @@ public class NoteHistoryApi extends AbstractAuthenticatedEndpoint<NoteHistoryApi
   @Override
   public NoteHistoryApiOutput processAuthenticated(NoteHistoryApiInput input) throws Exception {
     if (!UserNoteStore.NOTE_ID_PATTERN.matcher(input.getNoteId()).matches()) throw new InvalidInputException("Invalid noteId.");
-    List<NoteHistory.Entry> entries = serviceProvider.getNoteService().history(input.getUsername(), input.getNoteId());
+    List<NoteHistory.Entry> entries = serviceProvider.get(NoteService.class).history(input.getUsername(), input.getNoteId());
     if (entries == null) throw new NotFoundException("No history yet: this note isn't on the server yet.");
     return new NoteHistoryApiOutput(entries.stream().map(e -> new HistoryEntry(e.revision(), e.from(), e.to(), e.saves(), e.kind())).toList());
   }
