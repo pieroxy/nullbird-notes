@@ -18,19 +18,19 @@ import java.util.logging.Logger;
 
 /**
  * Extracts the webapp's static files (see {@code src/notes-webapp}, built and embedded under the
- * "webapp/" classpath resource by the Maven build) to a real directory on disk: Tomcat's static
+ * app's WebApp#webFolder of the classpath by the Maven build) to a real directory on disk: Tomcat's static
  * file serving needs an actual docBase, not classpath resources inside a jar. Runs fresh on every
  * startup — the target directory is wiped first — so an upgraded jar's UI is never served stale.
  */
 public class WebappResourceExtractor {
   private final static Logger LOGGER = Logger.getLogger(WebappResourceExtractor.class.getName());
-  private final static String RESOURCE_ROOT = "webapp/";
 
-  public static void extract(File targetDir) throws IOException {
+  /** @param folder of the classpath, without slashes around. */
+  public static void extract(String folder, File targetDir) throws IOException {
     deleteRecursively(targetDir);
     Files.createDirectories(targetDir.toPath());
 
-    URL index = WebappResourceExtractor.class.getClassLoader().getResource(RESOURCE_ROOT + "index.html");
+    URL index = WebappResourceExtractor.class.getClassLoader().getResource(folder + "/index.html");
     if (index == null) {
       LOGGER.log(Level.WARNING, "No webapp resources found — did the frontend build run? (see src/notes-webapp)");
       return;
@@ -38,7 +38,7 @@ public class WebappResourceExtractor {
 
     // Packaged as a jar (production) vs. run from exploded classes (tests, IDE).
     if (index.openConnection() instanceof JarURLConnection connection) {
-      extractFromJar(connection, targetDir);
+      extractFromJar(connection, folder + "/", targetDir);
     } else {
       try {
         extractFromDirectory(new File(index.toURI()).getParentFile(), targetDir);
@@ -48,14 +48,14 @@ public class WebappResourceExtractor {
     }
   }
 
-  private static void extractFromJar(JarURLConnection connection, File targetDir) throws IOException {
+  private static void extractFromJar(JarURLConnection connection, String root, File targetDir) throws IOException {
     connection.setUseCaches(false);
     try (JarFile jar = connection.getJarFile()) {
       Enumeration<JarEntry> entries = jar.entries();
       while (entries.hasMoreElements()) {
         JarEntry entry = entries.nextElement();
-        if (entry.isDirectory() || !entry.getName().startsWith(RESOURCE_ROOT)) continue;
-        File out = new File(targetDir, entry.getName().substring(RESOURCE_ROOT.length()));
+        if (entry.isDirectory() || !entry.getName().startsWith(root)) continue;
+        File out = new File(targetDir, entry.getName().substring(root.length()));
         Files.createDirectories(out.getParentFile().toPath());
         try (InputStream in = jar.getInputStream(entry)) {
           Files.copy(in, out.toPath(), StandardCopyOption.REPLACE_EXISTING);

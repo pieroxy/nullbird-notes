@@ -13,7 +13,6 @@ import java.util.logging.Logger;
  */
 public final class SecondFactorNotice {
   private final static Logger LOGGER = Logger.getLogger(SecondFactorNotice.class.getName());
-  private static final String IF_NOT_YOU = "If you didn't do it, someone knows your Notes password: change it, and set up two-step verification again.\n";
 
   private SecondFactorNotice() {
   }
@@ -25,11 +24,11 @@ public final class SecondFactorNotice {
    */
   static void mailChanged(IServiceProvider serviceProvider, String username, String oldAddress, String newAddress) {
     if (newAddress == null) {
-      send(serviceProvider, username, oldAddress, "Notes: two-step verification by mail turned off",
-          "Two-step verification by mail was turned off for your Notes account \"" + username + "\".\n\n");
+      send(serviceProvider, username, oldAddress, "two-step verification by mail turned off",
+          "Two-step verification by mail was turned off for your " + serviceProvider.getApp().name() + " account \"" + username + "\".\n\n");
     } else {
-      send(serviceProvider, username, oldAddress, "Notes: two-step verification address changed",
-          "Codes for your Notes account \"" + username + "\" are now mailed to " + newAddress + ", no longer to this address.\n\n");
+      send(serviceProvider, username, oldAddress, "two-step verification address changed",
+          "Codes for your " + serviceProvider.getApp().name() + " account \"" + username + "\" are now mailed to " + newAddress + ", no longer to this address.\n\n");
     }
   }
 
@@ -44,11 +43,11 @@ public final class SecondFactorNotice {
     if (to == null || to.isBlank()) return;
     String username = user.getUsername();
     if (removed) {
-      send(serviceProvider, username, to, "Notes: authenticator app turned off",
-          "Codes from an authenticator app are no longer asked for your Notes account \"" + username + "\".\n\n");
+      send(serviceProvider, username, to, "authenticator app turned off",
+          "Codes from an authenticator app are no longer asked for your " + serviceProvider.getApp().name() + " account \"" + username + "\".\n\n");
     } else {
-      send(serviceProvider, username, to, "Notes: authenticator app changed",
-          "Codes for your Notes account \"" + username + "\" now come from a newly set up authenticator app: the previous one no longer works.\n\n");
+      send(serviceProvider, username, to, "authenticator app changed",
+          "Codes for your " + serviceProvider.getApp().name() + " account \"" + username + "\" now come from a newly set up authenticator app: the previous one no longer works.\n\n");
     }
   }
 
@@ -60,14 +59,17 @@ public final class SecondFactorNotice {
   public static void resetByAdmin(IServiceProvider serviceProvider, UserCredential user) {
     String to = user.mailFactor() != null ? user.mailFactor().getAddress() : user.getEmail();
     if (to == null || to.isBlank()) return;
-    send(serviceProvider, user.getUsername(), to, "Notes: two-step verification reset",
-        "An administrator turned off two-step verification for your Notes account \"" + user.getUsername() + "\": "
+    send(serviceProvider, user.getUsername(), to, "two-step verification reset",
+        "An administrator turned off two-step verification for your " + serviceProvider.getApp().name() + " account \"" + user.getUsername() + "\": "
             + "only your password is asked at login now. Set it up again in Settings, Security.\n\n");
   }
 
-  private static void send(IServiceProvider serviceProvider, String username, String to, String subject, String what) {
+  private static void send(IServiceProvider serviceProvider, String username, String to, String what, String details) {
+    String app = serviceProvider.getApp().name();
+    String subject = app + ": " + what;
     try {
-      serviceProvider.getSecondFactorService().sendNotice(new Mail(to, subject, what + IF_NOT_YOU));
+      serviceProvider.getSecondFactorService().sendNotice(new Mail(to, subject, details
+          + "If you didn't do it, someone knows your " + app + " password: change it, and set up two-step verification again.\n"));
       LOGGER.info("2FA notice for \"" + username + "\" sent to " + to + ": " + subject);
     } catch (IOException | IllegalArgumentException e) {
       LOGGER.warning("2FA notice for \"" + username + "\" to " + to + " not sent: " + e.getMessage());

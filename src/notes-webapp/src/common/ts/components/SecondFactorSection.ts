@@ -7,6 +7,8 @@ import { PasswordInput } from "./PasswordInput";
 import { Platform } from "../utils/Platform";
 
 export interface SecondFactorSectionAttrs {
+  /** As users see the app, and what authenticator apps list the account under. */
+  appName: string;
   username: string;
 }
 
@@ -32,9 +34,10 @@ function formatDate(iso: string | undefined): string {
   return iso ? ", since " + new Date(iso).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }) : "";
 }
 
-/** As the apps list it: "Notes", then the account on this server, by the server's name. */
-function otpauthUri(username: string, secret: string): string {
-  return "otpauth://totp/Notes:" + encodeURIComponent(username + "@" + new URL(Platform.serverOrigin()).hostname) + "?secret=" + secret + "&issuer=Notes";
+/** As the authenticator apps list it: the app's name, then the account on this server, by the server's name. */
+function otpauthUri(appName: string, username: string, secret: string): string {
+  const issuer = encodeURIComponent(appName);
+  return "otpauth://totp/" + issuer + ":" + encodeURIComponent(username + "@" + new URL(Platform.serverOrigin()).hostname) + "?secret=" + secret + "&issuer=" + issuer;
 }
 
 /** The key in groups of 4, easier to type. */
@@ -84,7 +87,7 @@ export class SecondFactorSection implements m.ClassComponent<SecondFactorSection
       m("p.muted", "After your password, a code is asked at login: your password alone doesn't let anyone in."),
       m("h3", "Authenticator app"),
       m("p", status.totp ? "On" + formatDate(status.totp.confirmedAt) + "." : "Off."),
-      totpStep ? this.totpStep(status, attrs.username) : step.kind === "status" ? this.totpButtons(status) : null,
+      totpStep ? this.totpStep(status, attrs) : step.kind === "status" ? this.totpButtons(status) : null,
       m("h3", "Mail"),
       m("p", status.mail ? ["Codes are mailed to ", m("strong", status.mail.address), formatDate(status.mail.confirmedAt) + "."] : "Off."),
       mailStep ? this.mailStep(status, attrs.username) : step.kind === "status" ? this.mailButtons(status) : null,
@@ -118,7 +121,7 @@ export class SecondFactorSection implements m.ClassComponent<SecondFactorSection
     return status.mail?.address ?? (status.contactEmail || undefined);
   }
 
-  private totpStep(status: SecondFactorStatus, username: string): m.Children {
+  private totpStep(status: SecondFactorStatus, { appName, username }: SecondFactorSectionAttrs): m.Children {
     const step = this.step;
     const noticeTo = this.totpNoticeTo(status);
     switch (step.kind) {
@@ -129,10 +132,10 @@ export class SecondFactorSection implements m.ClassComponent<SecondFactorSection
         ], "Next", !this.password);
       case "totpCode":
         return this.form(username, () => this.confirmTotp(), [
-          m("p", "Add Notes to an authenticator app, for example Apple Passwords (iPhone, Mac), Google Authenticator (Android) "
+          m("p", "Add " + appName + " to an authenticator app, for example Apple Passwords (iPhone, Mac), Google Authenticator (Android) "
             + "or Ente Auth (any device): they keep your codes when you change phones."),
-          this.qrCode(otpauthUri(username, step.secret)),
-          m("a.button.secondary.otpauthlink", { href: otpauthUri(username, step.secret) }, "Open in my authenticator app"),
+          this.qrCode(otpauthUri(appName, username, step.secret)),
+          m("a.button.secondary.otpauthlink", { href: otpauthUri(appName, username, step.secret) }, "Open in my authenticator app"),
           m(".totpkey", [
             m("p.muted", "Or type this key in the app, as a time-based key:"),
             m(CopyableText, {

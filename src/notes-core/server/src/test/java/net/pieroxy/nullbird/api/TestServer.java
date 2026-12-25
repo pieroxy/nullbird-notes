@@ -208,12 +208,12 @@ class TestServer implements AutoCloseable {
     /** @return the session cookie's value, null if none. */
     String sessionCookie() {
       return cookies.getCookieStore().getCookies().stream()
-          .filter(c -> c.getName().equals(ServletApiContext.SESSION_COOKIE)).map(HttpCookie::getValue).findFirst().orElse(null);
+          .filter(c -> c.getName().equals(new NotesWebApp().sessionCookie())).map(HttpCookie::getValue).findFirst().orElse(null);
     }
 
     /** Sends {@code value} as the session cookie from now on, as a client ignoring the server's cookies would. */
     void setSessionCookie(String value) {
-      HttpCookie cookie = new HttpCookie(ServletApiContext.SESSION_COOKIE, value);
+      HttpCookie cookie = new HttpCookie(new NotesWebApp().sessionCookie(), value);
       cookie.setPath("/");
       cookie.setVersion(0);
       cookies.getCookieStore().add(URI.create(base()), cookie);

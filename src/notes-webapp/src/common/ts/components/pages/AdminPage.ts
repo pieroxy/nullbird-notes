@@ -41,19 +41,19 @@ export class AdminPage extends AbstractPage<AdminPageAttrs> {
     if (username) attrs.app.open(username);
   }
 
-  getPageTitle(): string {
-    return "Administration - Notes";
+  getPageTitle({ attrs }: m.Vnode<AdminPageAttrs>): string {
+    return "Administration - " + attrs.app.name;
   }
 
   render({ attrs }: m.Vnode<AdminPageAttrs>): m.Children {
     this.username = attrs.username;
     return sectionedPage({
+      app: attrs.app,
       route: Endpoints.ADMIN,
       title: "Administration",
       sections: this.sections,
       section: attrs.username !== undefined ? "users" : attrs.section,
       className: "adminpage",
-      status: attrs.app.syncStatus(),
       otherPage: { route: Endpoints.ACCOUNT, title: "Settings", icon: "user-round-cog" },
     });
   }

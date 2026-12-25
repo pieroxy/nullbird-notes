@@ -97,7 +97,7 @@ export class BackupSection implements m.ClassComponent {
             type: "text", autocomplete: "off", spellcheck: false, placeholder: "/mnt/backups/notes", value: fields.folder, disabled: this.busy,
             oninput: (e: Event) => (fields.folder = (e.target as HTMLInputElement).value),
           }),
-          m("span.fieldhint", "A full path to a folder of the server that exists, empty or with backups only. Notes never creates it: "
+          m("span.fieldhint", "A full path to a folder of the server that exists, empty or with backups only. It's never created for you: "
             + "if its drive isn't mounted, the backup fails rather than fill this server's disk. With Docker, a folder of a mounted volume."),
         ]),
         m("label.field", [

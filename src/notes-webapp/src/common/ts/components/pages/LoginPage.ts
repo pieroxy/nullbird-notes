@@ -2,15 +2,19 @@ import m from "mithril";
 import { ApiEndpoints } from "../../auto/ApiEndpoints";
 import { LoginApiOutput } from "../../auto/api-types";
 import { Auth, AuthStatus } from "../../utils/Auth";
+import { HostApp } from "../../utils/HostApp";
 import { Endpoints } from "../../utils/navigation/Endpoints";
 import { NativeServers } from "../../utils/NativeServers";
 import { Routing } from "../../utils/navigation/Routing";
 import { VersionInfo } from "../../utils/VersionInfo";
-import { logo } from "../Logo";
 import { PasswordInput } from "../PasswordInput";
 import { AbstractPage } from "./AbstractPage";
 
-export class LoginPage extends AbstractPage {
+export interface LoginPageAttrs {
+  app: HostApp;
+}
+
+export class LoginPage extends AbstractPage<LoginPageAttrs> {
   private login = "";
   private password = "";
   private submitting = false;
@@ -30,18 +34,18 @@ export class LoginPage extends AbstractPage {
     Auth.getStatus();
   }
 
-  getPageTitle(): string {
-    return "Notes - Login";
+  getPageTitle({ attrs }: m.Vnode<LoginPageAttrs>): string {
+    return attrs.app.name + " - Login";
   }
 
-  render(): m.Children {
+  render({ attrs: { app } }: m.Vnode<LoginPageAttrs>): m.Children {
     return m("main.loginpage",
       m("form", { onsubmit: (e: Event) => (this.challenge ? this.submitCode(e) : this.submit(e)) }, [
-        m("h1", logo()),
+        m("h1", app.logo()),
         // Keyed: switching steps creates the fields anew, so that the code field doesn't reuse the password's.
-        [this.challenge ? m.fragment({ key: "code" }, this.codeFields()) : m.fragment({ key: "password" }, this.passwordFields())],
+        [this.challenge ? m.fragment({ key: "code" }, this.codeFields(app)) : m.fragment({ key: "password" }, this.passwordFields())],
         this.error ? m(".errormessage", { role: "alert" }, this.error) : null,
-        this.challenge ? null : this.others(),
+        this.challenge ? null : this.others(app),
         this.challenge ? null : this.servers(),
         VersionInfo.text() ? m("p.loginversion", VersionInfo.text()) : null,
       ]));
@@ -49,9 +53,9 @@ export class LoginPage extends AbstractPage {
 
   /**
    * The accounts logged in on this browser besides the tab's: logging in adds one (see SessionApi).
-   * Back to the notes, if the tab's own is logged in: this page was opened to add another one.
+   * Back to the app, if the tab's own is logged in: this page was opened to add another one.
    */
-  private others(): m.Children {
+  private others(app: HostApp): m.Children {
     const current = Auth.getStatus() === AuthStatus.LOGGED_IN ? Auth.getUsername() : null;
     const others = Auth.getAccounts().filter((account) => account.username !== current);
     if (!current && !others.length) return null;
@@ -59,7 +63,7 @@ export class LoginPage extends AbstractPage {
       ...others.map((account) => m("button.link", { type: "button", disabled: this.submitting, onclick: () => Auth.switchTo(account.username) },
         "Continue as " + account.username)),
       current ? m("button.link", { type: "button", disabled: this.submitting, onclick: () => Routing.goToScreen(Endpoints.HOME) },
-        "Back to " + current + "'s notes") : null,
+        "Back to " + current + "'s " + app.items) : null,
     ]);
   }
 
@@ -103,11 +107,11 @@ export class LoginPage extends AbstractPage {
     ];
   }
 
-  private codeFields(): m.ChildArray {
+  private codeFields(app: HostApp): m.ChildArray {
     return [
       m("p.loginhint", this.method === "mail"
         ? ["A code was mailed to ", m("strong", this.sentTo), ". Type it to finish logging in."]
-        : "Type the code your authenticator app shows for Notes."),
+        : "Type the code your authenticator app shows for " + app.name + "."),
       m("input", {
         type: "text",
         placeholder: "Code",

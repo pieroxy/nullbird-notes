@@ -4,6 +4,7 @@ import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import net.pieroxy.nullbird.services.SessionService;
+import net.pieroxy.nullbird.services.WebApp;
 
 /**
  * The session cookie is HttpOnly (out of reach of any script) and SameSite=Strict (never sent
@@ -11,16 +12,19 @@ import net.pieroxy.nullbird.services.SessionService;
  * {@link #ACCOUNT_HEADER}.
  */
 public class ServletApiContext implements ApiContext {
-  public static final String SESSION_COOKIE = "notes_session";
   /** The account a request is for: its username (ASCII only, see UserCredential), as is. */
   public static final String ACCOUNT_HEADER = "X-Notes-User";
 
+  private static final String ACCOUNT_ATTRIBUTE = ServletApiContext.class.getName() + ".account";
+
   private final HttpServletRequest req;
   private final HttpServletResponse res;
+  private final WebApp app;
 
-  public ServletApiContext(HttpServletRequest req, HttpServletResponse res) {
+  public ServletApiContext(HttpServletRequest req, HttpServletResponse res, WebApp app) {
     this.req = req;
     this.res = res;
+    this.app = app;
   }
 
   @Override
@@ -35,7 +39,7 @@ public class ServletApiContext implements ApiContext {
 
   @Override
   public String getSessionId() {
-    return sessionIdOf(req.getCookies());
+    return sessionIdOf(req, app);
   }
 
   @Override
@@ -43,21 +47,27 @@ public class ServletApiContext implements ApiContext {
     return accountOf(req);
   }
 
-  /** @return the account {@code req} is for, from {@link #ACCOUNT_HEADER}; null if absent. */
+  /** @return the account {@code req} is for, from {@link #setAccount} if it was called, else {@link #ACCOUNT_HEADER}; null if absent. */
   public static String accountOf(HttpServletRequest req) {
-    return account(req.getHeader(ACCOUNT_HEADER));
+    String account = (String) req.getAttribute(ACCOUNT_ATTRIBUTE);
+    if (account == null) account = req.getHeader(ACCOUNT_HEADER);
+    return account == null || account.isEmpty() ? null : account;
   }
 
-  /** @return {@code value}, as an account named by a request: null if null or empty. */
-  public static String account(String value) {
-    return value == null || value.isEmpty() ? null : value;
+  /**
+   * For a plain link, which can't send the header: the account it names otherwise, for the access log
+   * too. Only that one counts then: naming none (null) is no account, whatever the header says.
+   */
+  public static void setAccount(HttpServletRequest req, String account) {
+    req.setAttribute(ACCOUNT_ATTRIBUTE, account == null ? "" : account);
   }
 
-  /** @return the session cookie's value among {@code cookies}, null if absent. */
-  public static String sessionIdOf(Cookie[] cookies) {
+  /** @return the value of {@code app}'s session cookie, null if absent. */
+  public static String sessionIdOf(HttpServletRequest req, WebApp app) {
+    Cookie[] cookies = req.getCookies();
     if (cookies == null) return null;
     for (Cookie cookie : cookies) {
-      if (SESSION_COOKIE.equals(cookie.getName())) return cookie.getValue();
+      if (app.sessionCookie().equals(cookie.getName())) return cookie.getValue();
     }
     return null;
   }
@@ -73,7 +83,7 @@ public class ServletApiContext implements ApiContext {
   }
 
   private void writeCookie(String value, int maxAgeSeconds, boolean secure) {
-    Cookie cookie = new Cookie(SESSION_COOKIE, value);
+    Cookie cookie = new Cookie(app.sessionCookie(), value);
     cookie.setPath("/");
     cookie.setMaxAge(maxAgeSeconds);
     cookie.setHttpOnly(true);

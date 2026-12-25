@@ -1,4 +1,5 @@
 import m from "mithril";
+import { HostApp } from "../utils/HostApp";
 import { Endpoints } from "../utils/navigation/Endpoints";
 import { Routing } from "../utils/navigation/Routing";
 import { icon, iconButton, IconName } from "./Icons";
@@ -13,6 +14,7 @@ export interface PageSection {
 }
 
 export interface SectionedPageAttrs {
+  app: HostApp;
   /** The page's own route, e.g. /account. */
   route: Endpoints;
   title: string;
@@ -21,8 +23,6 @@ export interface SectionedPageAttrs {
   section?: string;
   /** Added to main's classes. */
   className: string;
-  /** At the right of the top bar: the app's sync (see HostApp). */
-  status?: m.Children;
   /** In the list, above the sections. */
   navHeader?: m.Children;
   /** At the bottom of the list. */
@@ -42,11 +42,11 @@ export function sectionedPage(attrs: SectionedPageAttrs): m.Children {
   const shown = chosen ?? attrs.sections[0];
   return m("main.sectionedpage." + attrs.className + (chosen ? ".insection" : ""), [
     m("header.topbar", [
-      iconButton("chevron-left", "Back to the notes", () => Routing.goToScreen(Endpoints.HOME), "backhome"),
+      iconButton("chevron-left", "Back to the " + attrs.app.items, () => Routing.goToScreen(Endpoints.HOME), "backhome"),
       iconButton("chevron-left", "Back to " + attrs.title, () => Routing.goToScreen(attrs.route), "backlist"),
       m("h1.pagetitle", attrs.title),
       m("h1.sectiontitle", shown.title),
-      attrs.status,
+      attrs.app.syncStatus(),
     ]),
     m(".sectionedlayout", [
       m("nav.sectionednav", [

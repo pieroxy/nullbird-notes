@@ -15,13 +15,14 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.lang.reflect.Constructor;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.logging.Logger;
 
 /**
- * Discovers {@link Endpoint}-annotated classes under net.pieroxy and routes /api/&lt;Name&gt; to them.
+ * Discovers {@link Endpoint}-annotated classes, the shared ones and the app's own (see WebApp#apiPackage), and routes /api/&lt;Name&gt; to them.
  * <p>
  * Every call must carry the {@link #BUILD_HEADER} of the web app's build, which must be this
  * server's: a page left open across an upgrade is refused (HTTP 409) until it's reloaded, so that
@@ -34,6 +35,7 @@ import java.util.logging.Logger;
 public class ApiServlet extends HttpServlet {
   private final static Logger LOGGER = Logger.getLogger(ApiServlet.class.getName());
   private final static String API_PATH_PREFIX = "/api/";
+  private final static String SHARED_PACKAGE = "net.pieroxy.nullbird";
   private final static String ENDPOINT_CLASS_SUFFIX = "Api";
   public final static String BUILD_HEADER = "X-Notes-Build";
   /** Plenty for a login. */
@@ -83,9 +85,9 @@ public class ApiServlet extends HttpServlet {
       }
       return;
     }
-    boolean session = serviceProvider.getSessionService().get(ServletApiContext.sessionIdOf(req.getCookies())) != null;
+    boolean session = serviceProvider.getSessionService().get(ServletApiContext.sessionIdOf(req, serviceProvider.getApp())) != null;
     long maxBytes = session ? serviceProvider.getSettingsService().getMaxRequestBytes() : ANONYMOUS_MAX_REQUEST_BYTES;
-    endpoint.process(new SizeLimitedRequest(req, maxBytes), resp);
+    endpoint.process(new SizeLimitedRequest(req, maxBytes), resp, serviceProvider.getApp());
   }
 
   private synchronized Map<String, ApiEndpoint> getOrDiscoverEndpoints() {
@@ -98,7 +100,8 @@ public class ApiServlet extends HttpServlet {
   private Map<String, ApiEndpoint> discoverEndpoints() {
     Map<String, ApiEndpoint> discovered = new HashMap<>();
     try {
-      List<Class<?>> classes = GetAccessibleClasses.getClasses("net.pieroxy");
+      List<Class<?>> classes = new ArrayList<>(GetAccessibleClasses.getClasses(SHARED_PACKAGE));
+      classes.addAll(GetAccessibleClasses.getClasses(serviceProvider.getApp().apiPackage()));
       for (Class<?> c : classes) {
         if (ApiEndpoint.class.isAssignableFrom(c) && c.isAnnotationPresent(Endpoint.class)) {
           discovered.put(c.getSimpleName(), instantiate(c));

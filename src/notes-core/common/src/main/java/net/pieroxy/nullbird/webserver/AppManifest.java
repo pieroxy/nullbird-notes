@@ -1,5 +1,6 @@
 package net.pieroxy.nullbird.webserver;
 
+import net.pieroxy.nullbird.services.WebApp;
 import net.pieroxy.nullbird.utils.Hashes;
 
 import java.io.File;
@@ -22,8 +23,8 @@ import java.util.regex.Pattern;
  * fetch each file at its path from the server's root, check it against its hash, and serve it
  * themselves; the rest (the API, the installed fonts) they leave to the server.
  * <p>
- * Left out: source maps, the service worker (the apps keep the files themselves), and the published
- * note page (/p/, opened in the browser) with the bundles only it uses.
+ * Left out: source maps, the service worker (the apps keep the files themselves), and the pages
+ * opened in the browser (see WebApp#browserOnlyPages) with the bundles only they use.
  *
  * @param build   the build (see BuildInfo#ID): the apps download nothing when they have it already.
  * @param files   in path order.
@@ -38,33 +39,35 @@ public record AppManifest(String build, List<AppFile> files, Map<String, String>
   public record AppFile(String path, long size, String sha256, String type) {}
 
   private static final Pattern BUNDLE = Pattern.compile("bundle-[0-9a-f]+\\.(?:js|css)");
-  private static final String PUBLISHED_PAGE = "published.html";
-  private static final Set<String> LEFT_OUT = Set.of(PUBLISHED_PAGE, "sw.js");
+  private static final String SERVICE_WORKER = "sw.js";
 
   /** Reads every file of {@code webappDir}, the web app as the server serves it. */
-  public static AppManifest of(String build, File webappDir) throws IOException {
+  public static AppManifest of(String build, File webappDir, WebApp app) throws IOException {
     Path root = webappDir.toPath();
-    Set<String> publishedOnly = publishedOnlyBundles(root);
+    Set<String> leftOut = browserOnlyBundles(root, app.browserOnlyPages());
+    leftOut.addAll(app.browserOnlyPages());
+    leftOut.add(SERVICE_WORKER);
     List<AppFile> files = new ArrayList<>();
     if (Files.isDirectory(root)) {
       try (var paths = Files.walk(root)) {
         for (Path path : (Iterable<Path>) paths.filter(Files::isRegularFile)::iterator) {
           String relative = root.relativize(path).toString().replace(File.separatorChar, '/');
-          if (relative.endsWith(".map") || LEFT_OUT.contains(relative) || publishedOnly.contains(relative)) continue;
+          if (relative.endsWith(".map") || leftOut.contains(relative)) continue;
           byte[] content = Files.readAllBytes(path);
           files.add(new AppFile(relative, content.length, Hashes.sha256(content), MimeTypes.of(relative)));
         }
       }
     }
     files.sort(Comparator.comparing(AppFile::path));
-    return new AppManifest(build, List.copyOf(files), SecurityHeadersFilter.HEADERS);
+    return new AppManifest(build, List.copyOf(files), SecurityHeadersFilter.headers(app));
   }
 
-  /** The bundles the published page names and the app's page doesn't. */
-  private static Set<String> publishedOnlyBundles(Path root) throws IOException {
-    Set<String> published = bundlesNamedIn(root.resolve(PUBLISHED_PAGE));
-    published.removeAll(bundlesNamedIn(root.resolve("index.html")));
-    return published;
+  /** The bundles {@code pages} name and the app's page doesn't. */
+  private static Set<String> browserOnlyBundles(Path root, Set<String> pages) throws IOException {
+    Set<String> bundles = new HashSet<>();
+    for (String page : pages) bundles.addAll(bundlesNamedIn(root.resolve(page)));
+    bundles.removeAll(bundlesNamedIn(root.resolve("index.html")));
+    return bundles;
   }
 
   private static Set<String> bundlesNamedIn(Path page) throws IOException {

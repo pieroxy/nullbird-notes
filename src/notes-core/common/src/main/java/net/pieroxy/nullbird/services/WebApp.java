@@ -1,12 +1,29 @@
 package net.pieroxy.nullbird.services;
 
 import jakarta.servlet.http.HttpServlet;
+import net.pieroxy.nullbird.config.Configuration;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
-/** What an app adds to the {@link WebServerService}, on top of what every app has. */
+/** An app, as the {@link WebServerService} needs to know it: all it has of its own, on top of what every app has. */
 public interface WebApp {
+  /** As users see it, in the mails the server sends. */
+  String name();
+
+  /** The port it's served on. */
+  int port(Configuration config);
+
+  /** Its session cookie's name. Its own: cookies ignore ports, and two apps may be on the same host. */
+  String sessionCookie();
+
+  /** The Java package its own API endpoints are in, or under. */
+  String apiPackage();
+
+  /** The folder of the jar its web files are in. */
+  String webFolder();
+
   /** The app's own services that its API endpoints and {@link #servlets} use: started before the web server. */
   List<Class<? extends Service>> services();
 
@@ -16,4 +33,13 @@ public interface WebApp {
    * @param serviceProvider exposes {@link #services()} and the shared services.
    */
   Map<String, HttpServlet> servlets(IServiceProvider serviceProvider);
+
+  /** What the paths open to anyone who has the link start with: never cached, nor listed by search engines. */
+  Set<String> linkOnlyPaths();
+
+  /** Those of its web files that are pages opened in a browser even from the native apps, which then don't download them. */
+  Set<String> browserOnlyPages();
+
+  /** The Trusted Types policies its web files create, on top of the shared ones (see SecurityHeadersFilter). */
+  List<String> trustedTypes();
 }

@@ -1,5 +1,6 @@
 package net.pieroxy.nullbird.webserver;
 
+import net.pieroxy.nullbird.services.FakeWebApp;
 import net.pieroxy.nullbird.utils.Hashes;
 import org.junit.Rule;
 import org.junit.Test;
@@ -23,18 +24,18 @@ public class AppManifestTest {
   }
 
   @Test
-  public void listsTheAppsFilesWithTheirHashesLeavingOutThePublishedPageMapsAndTheServiceWorker() throws Exception {
+  public void listsTheAppsFilesWithTheirHashesLeavingOutBrowserOnlyPagesMapsAndTheServiceWorker() throws Exception {
     File root = tmp.newFolder("webapp-ui");
     write(root, "index.html", "<script src=\"/bundle-aaaaaa.js\"></script><link href=\"/bundle-cccccc.css\">");
-    write(root, "published.html", "<script src=\"/bundle-bbbbbb.js\"></script><link href=\"/bundle-cccccc.css\">");
+    write(root, "shared.html", "<script src=\"/bundle-bbbbbb.js\"></script><link href=\"/bundle-cccccc.css\">");
     write(root, "bundle-aaaaaa.js", "app");
     write(root, "bundle-aaaaaa.js.map", "{}");
-    write(root, "bundle-bbbbbb.js", "published");
+    write(root, "bundle-bbbbbb.js", "shared");
     write(root, "bundle-cccccc.css", "both");
     write(root, "sw.js", "worker");
     write(root, "icons/icon.svg", "<svg/>");
 
-    AppManifest manifest = AppManifest.of("1.0+abc", root);
+    AppManifest manifest = AppManifest.of("1.0+abc", root, new FakeWebApp());
 
     assertEquals("1.0+abc", manifest.build());
     assertEquals(List.of("bundle-aaaaaa.js", "bundle-cccccc.css", "icons/icon.svg", "index.html"),
@@ -44,11 +45,11 @@ public class AppManifestTest {
     assertEquals(Hashes.sha256("app".getBytes(StandardCharsets.UTF_8)), app.sha256());
     assertEquals("application/javascript;charset=utf-8", app.type());
     assertEquals("image/svg+xml", manifest.files().get(2).type());
-    assertEquals(SecurityHeadersFilter.CSP, manifest.headers().get("Content-Security-Policy"));
+    assertEquals(SecurityHeadersFilter.headers(new FakeWebApp()), manifest.headers());
   }
 
   @Test
   public void withoutTheWebAppItsEmpty() throws Exception {
-    assertEquals(List.of(), AppManifest.of("1.0+abc", new File(tmp.getRoot(), "missing")).files());
+    assertEquals(List.of(), AppManifest.of("1.0+abc", new File(tmp.getRoot(), "missing"), new FakeWebApp()).files());
   }
 }

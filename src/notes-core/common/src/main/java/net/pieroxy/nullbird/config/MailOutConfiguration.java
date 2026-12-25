@@ -1,6 +1,6 @@
 package net.pieroxy.nullbird.config;
 
-/** config.json's "mailOut": the SMTP server Notes sends mail through. Read when sending: a change applies at once. */
+/** config.json's "mailOut": the SMTP server mail is sent through. Read when sending: a change applies at once. */
 public class MailOutConfiguration {
   public enum Security {
     /** TLS from the first byte, usually port 465. */

@@ -44,7 +44,7 @@ public class ImportServlet extends HttpServlet {
       answer(res, HttpServletResponse.SC_CONFLICT, ApiResponse.buildErrResult("This page is out of date: reload it to get the new version."));
       return;
     }
-    SessionService.Login session = serviceProvider.getSessionService().use(ServletApiContext.sessionIdOf(req.getCookies()),
+    SessionService.Login session = serviceProvider.getSessionService().use(ServletApiContext.sessionIdOf(req, serviceProvider.getApp()),
         ServletApiContext.accountOf(req));
     if (session == null) {
       answer(res, HttpServletResponse.SC_UNAUTHORIZED, ApiResponse.buildErrResult("Session expired."));

@@ -33,12 +33,13 @@ public class SendMailFactorCodeApi extends AbstractAuthenticatedEndpoint<SendMai
     String address = input.getAddress() == null ? "" : input.getAddress().trim();
     if (address.length() > 254 || !Mail.ADDRESS.matcher(address).matches()) return AccountResult.refused("This isn't an email address.");
     if (!CurrentPassword.check(serviceProvider, input, input.getPassword(), "Mail 2FA setup")) return AccountResult.refused("The password is wrong.");
+    String app = serviceProvider.getApp().name();
     try {
       serviceProvider.getSecondFactorService().sendCode(SecondFactorService.enrollKey(username), username, code -> new Mail(address,
-          "Notes code: " + code,
-          "Your code to confirm this address for two-step verification in Notes:\n\n" + code + "\n\n"
+          app + " code: " + code,
+          "Your code to confirm this address for two-step verification in " + app + ":\n\n" + code + "\n\n"
               + "It's valid for " + SecondFactorService.CODE_LIFETIME.toMinutes() + " minutes.\n\n"
-              + "If you didn't ask for it, someone knows your Notes password: change it.\n"));
+              + "If you didn't ask for it, someone knows your " + app + " password: change it.\n"));
     } catch (RateLimiter.RateExceededException e) {
       long minutes = Math.max(1, (e.getRetryAfterMillis() + 59_999) / 60_000);
       LOGGER.info("Mail 2FA code for \"" + username + "\" from " + input.getClientAddress() + " refused: too many sent");

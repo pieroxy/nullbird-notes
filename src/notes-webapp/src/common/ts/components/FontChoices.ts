@@ -1,14 +1,19 @@
 import m from "mithril";
 import { FontFamily } from "../auto/api-types";
 import { Auth } from "../utils/Auth";
+import { HostApp } from "../utils/HostApp";
 import { chooseFont, FONT_SLOTS, FontSlot, loadFont, refreshFonts } from "../utils/Fonts";
 import { Endpoints } from "../utils/navigation/Endpoints";
 
+export interface FontChoicesAttrs {
+  app: HostApp;
+}
+
 /**
  * The choice of fonts in Settings, among those installed (see Fonts.ts): for the interface, the
- * notes, and fixed-width text. Each shows a sample in the font in use.
+ * app's notes or other items, and fixed-width text. Each shows a sample in the font in use.
  */
-export class FontChoices implements m.ClassComponent {
+export class FontChoices implements m.ClassComponent<FontChoicesAttrs> {
   private fonts?: FontFamily[];
   private loading = true;
   private busy?: FontSlot;
@@ -22,7 +27,7 @@ export class FontChoices implements m.ClassComponent {
     });
   }
 
-  view(): m.Children {
+  view({ attrs: { app } }: m.Vnode<FontChoicesAttrs>): m.Children {
     return [
       m("h2", "Fonts"),
       this.intro(),
@@ -32,7 +37,7 @@ export class FontChoices implements m.ClassComponent {
         const options = this.fonts?.filter((f) => !monospaceOnly || f.monospace)
           ?? (chosen ? [{ id: chosen.id, name: chosen.name, monospace: monospaceOnly, files: [] }] : []);
         return m(".fontchoice", { key: slot }, [
-          m("label", { for: "font-" + slot }, label),
+          m("label", { for: "font-" + slot }, slot === "note" ? app.name : label),
           m("select", {
             id: "font-" + slot,
             disabled: this.fonts === undefined || this.busy !== undefined,

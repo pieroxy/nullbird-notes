@@ -19,7 +19,7 @@ const notes = new AuthenticatedPageResolver(NotesPage);
 const account = new AuthenticatedPageResolver(AccountPage, { attrs: { app: notesApp } });
 const admin = new AuthenticatedPageResolver(AdminPage, { adminOnly: true, attrs: { app: notesApp } });
 const routes: m.RouteDefs = {
-  [Endpoints.LOGIN]: LoginPage,
+  [Endpoints.LOGIN]: { view: () => m(LoginPage, { app: notesApp }) },
   [Endpoints.HOME]: notes,
   [NOTE_ROUTE]: notes,
   [Endpoints.ACCOUNT]: account,

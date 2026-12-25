@@ -34,7 +34,7 @@ function changed(mail: AdminMailOut, fields: Fields): boolean {
 }
 
 /**
- * The SMTP server Notes sends mail through, saved to config.json: it applies to the next mail sent,
+ * The SMTP server mail is sent through, saved to config.json: it applies to the next mail sent,
  * no restart. The saved password is never shown: typing one replaces it.
  */
 export class MailOutSection implements m.ClassComponent {
@@ -91,10 +91,10 @@ export class MailOutSection implements m.ClassComponent {
 
     return [
       m("h2", "Mail out"),
-      m("p.muted", "The SMTP server Notes sends mail through. Saved to config.json, it applies to the next mail sent: no restart."),
+      m("p.muted", "The SMTP server mail is sent through. Saved to config.json, it applies to the next mail sent: no restart."),
       m("form.stackedform.configform", { onsubmit: (e: Event) => this.submit(e, port) }, [
         m("h3", "Server"),
-        text("host", "SMTP server", "Its host name or IP address, e.g. smtp.example.com. Blank: Notes sends no mail."),
+        text("host", "SMTP server", "Its host name or IP address, e.g. smtp.example.com. Blank: no mail is sent."),
         m("label.field", [
           m("span.fieldlabel", "Connection security"),
           m("select", {
@@ -111,7 +111,7 @@ export class MailOutSection implements m.ClassComponent {
         ]),
         text("port", "Port", "Changing the security above moves a default port along.", { inputmode: "numeric" }),
         m("h3", "Sending"),
-        text("from", "Sender address", "The From of every mail Notes sends, e.g. notes@example.com. The server must allow it."),
+        text("from", "Sender address", "The From of every mail sent, e.g. notes@example.com. The server must allow it."),
         m("h3", "Authentication"),
         text("username", "User name", "Blank: no authentication, and the saved password is removed."),
         text("password", "Password",

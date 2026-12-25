@@ -7,12 +7,14 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 import net.pieroxy.nullbird.services.FontService;
+import net.pieroxy.nullbird.services.WebApp;
 
 import java.io.IOException;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 /**
  * Security and caching headers, on every response. The page loads nothing but its own script,
@@ -20,7 +22,7 @@ import java.util.regex.Pattern;
  * the reverse proxy, the only one to know whether the site is served over HTTPS.
  */
 public class SecurityHeadersFilter extends HttpFilter {
-  static final String CSP = String.join("; ",
+  private static final String CSP = String.join("; ",
       "default-src 'none'",
       "script-src 'self'",
       "style-src 'self'",
@@ -38,22 +40,29 @@ public class SecurityHeadersFilter extends HttpFilter {
       "frame-ancestors 'none'",
       "require-trusted-types-for 'script'",
       // Only the policy that registers the service worker, and only for /sw.js (see ServiceWorker.ts);
-      // and the one that gives pasted HTML to DOMParser, which builds an inert document (see PasteMarkdown.ts).
+      // and the app's own, added here (see WebApp#trustedTypes).
       // Each can be created once: by the code that needs it, first.
-      "trusted-types notes-sw notes-paste");
-  /** Sent with every response, as they are; the native apps serve the web app's files with them too (see AppManifest). */
-  static final Map<String, String> HEADERS;
+      "trusted-types notes-sw");
 
-  static {
+  private final transient WebApp app;
+  private final Map<String, String> headers;
+
+  public SecurityHeadersFilter(WebApp app) {
+    this.app = app;
+    this.headers = headers(app);
+  }
+
+  /** Sent with every response, as they are; the native apps serve the web app's files with them too (see AppManifest). */
+  static Map<String, String> headers(WebApp app) {
     Map<String, String> headers = new LinkedHashMap<>();
-    headers.put("Content-Security-Policy", CSP);
+    headers.put("Content-Security-Policy", String.join(" ", Stream.concat(Stream.of(CSP), app.trustedTypes().stream()).toList()));
     headers.put("X-Content-Type-Options", "nosniff");
     headers.put("Referrer-Policy", "no-referrer");
     headers.put("X-Frame-Options", "DENY");
     headers.put("Cross-Origin-Opener-Policy", "same-origin");
     headers.put("Cross-Origin-Resource-Policy", "same-origin");
     headers.put("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=()");
-    HEADERS = Collections.unmodifiableMap(headers);
+    return Collections.unmodifiableMap(headers);
   }
 
   /** Named after their content's hash by the webapp's build: a new content is a new name. */
@@ -62,22 +71,26 @@ public class SecurityHeadersFilter extends HttpFilter {
 
   @Override
   protected void doFilter(HttpServletRequest req, HttpServletResponse res, FilterChain chain) throws IOException, ServletException {
-    HEADERS.forEach(res::setHeader);
+    headers.forEach(res::setHeader);
     res.setHeader("Cache-Control", cacheControl(req.getRequestURI()));
-    // A published note's link, if it leaks, isn't to be found through a search engine.
-    if (req.getRequestURI().startsWith("/p/")) res.setHeader("X-Robots-Tag", "noindex, nofollow");
+    // A link that leaks isn't to be found through a search engine.
+    if (isLinkOnly(req.getRequestURI())) res.setHeader("X-Robots-Tag", "noindex, nofollow");
     chain.doFilter(req, res);
   }
 
   /**
-   * The user's notes are never kept by a cache, published ones included (unpublished, they're gone);
-   * anything that isn't immutable is revalidated.
+   * The user's data is never kept by a cache, what they share by a link included (no longer shared,
+   * it's gone); anything that isn't immutable is revalidated.
    */
-  static String cacheControl(String path) {
-    if (path.startsWith("/api/") || path.startsWith("/p/")) return "no-store";
+  String cacheControl(String path) {
+    if (path.startsWith("/api/") || isLinkOnly(path)) return "no-store";
     if (IMMUTABLE.matcher(path).matches()) return "public, max-age=31536000, immutable";
     // Named after their content too; for logged-in users only.
     if (FONT.matcher(path).matches()) return "private, max-age=31536000, immutable";
     return "no-cache";
+  }
+
+  private boolean isLinkOnly(String path) {
+    return app.linkOnlyPaths().stream().anyMatch(path::startsWith);
   }
 }

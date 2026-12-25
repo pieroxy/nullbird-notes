@@ -56,12 +56,13 @@ final class SecondFactorLogin {
    * @return why it wasn't sent, for the user; null if it was.
    */
   static String mailCode(IServiceProvider serviceProvider, String username, String address, String challenge, String client) {
+    String app = serviceProvider.getApp().name();
     try {
       serviceProvider.getSecondFactorService().sendCode(SecondFactorService.challengeKey(challenge), username, code -> new Mail(address,
-          "Notes code: " + code,
-          "Your code to log in to Notes as \"" + username + "\":\n\n" + code + "\n\n"
+          app + " code: " + code,
+          "Your code to log in to " + app + " as \"" + username + "\":\n\n" + code + "\n\n"
               + "It's valid for " + SecondFactorService.CODE_LIFETIME.toMinutes() + " minutes.\n\n"
-              + "If you didn't just log in, someone knows your Notes password: change it.\n"));
+              + "If you didn't just log in, someone knows your " + app + " password: change it.\n"));
     } catch (RateLimiter.RateExceededException e) {
       LOGGER.warning("Login for \"" + username + "\" from " + client + ": too many codes sent");
       return "Too many codes sent: retry in " + Math.max(1, (e.getRetryAfterMillis() + 59_999) / 60_000) + " min.";

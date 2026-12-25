@@ -15,9 +15,10 @@ import { AccountStorage } from "./AccountStorage";
  */
 export type FontSlot = "ui" | "note" | "mono";
 
-export const FONT_SLOTS: { slot: FontSlot; label: string; monospaceOnly: boolean }[] = [
+/** The note slot goes by its app's name (see FontChoices). */
+export const FONT_SLOTS: { slot: FontSlot; label?: string; monospaceOnly: boolean }[] = [
   { slot: "ui", label: "Interface", monospaceOnly: false },
-  { slot: "note", label: "Notes", monospaceOnly: false },
+  { slot: "note", monospaceOnly: false },
   { slot: "mono", label: "Fixed-width text", monospaceOnly: true },
 ];
 

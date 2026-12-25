@@ -9,6 +9,7 @@ import jakarta.servlet.AsyncContext;
 import jakarta.servlet.AsyncEvent;
 import jakarta.servlet.AsyncListener;
 import net.pieroxy.nullbird.api.model.ApiResponse;
+import net.pieroxy.nullbird.services.WebApp;
 import net.pieroxy.nullbird.utils.reflection.GenericTypeArgumentResolver;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -48,7 +49,7 @@ public abstract class BaseApiEndpoint<I, O> implements ApiEndpoint {
   }
 
   @Override
-  public final void process(HttpServletRequest req, HttpServletResponse res) {
+  public final void process(HttpServletRequest req, HttpServletResponse res, WebApp app) {
     res.setContentType("application/json;charset=UTF-8");
     // A cross-site page can't send this content type without a CORS preflight, which is never
     // granted: together with the SameSite session cookie, this blocks CSRF.
@@ -59,7 +60,7 @@ public abstract class BaseApiEndpoint<I, O> implements ApiEndpoint {
     }
     CompletableFuture<O> future;
     try {
-      future = processAsync(readInput(req), new ServletApiContext(req, res));
+      future = processAsync(readInput(req), new ServletApiContext(req, res, app));
     } catch (Exception e) {
       future = CompletableFuture.failedFuture(e);
     }

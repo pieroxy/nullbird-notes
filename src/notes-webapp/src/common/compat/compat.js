@@ -5,7 +5,7 @@
 // very browsers it turns away. Loaded at the end of the body, so it runs before the bundle (which is
 // deferred) and #app already exists. No innerHTML: the CSP asks for Trusted Types for that.
 (function () {
-  var MESSAGE = "This browser is too old for Notes.";
+  var MESSAGE = "This browser is too old for this page.";
   var DETAIL = "Use Chrome or Edge 111, Firefox 119, Safari 16.4 (macOS and iOS), or a later version.";
 
   function supported() {

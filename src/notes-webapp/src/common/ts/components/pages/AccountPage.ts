@@ -47,20 +47,20 @@ export class AccountPage extends AbstractPage<AccountPageAttrs> {
   }
 
   getPageTitle(): string {
-    return "Settings - Notes";
+    return "Settings - " + this.app.name;
   }
 
   render({ attrs }: m.Vnode<AccountPageAttrs>): m.Children {
     return sectionedPage({
+      app: this.app,
       route: Endpoints.ACCOUNT,
       title: "Settings",
       sections: this.sections,
       section: attrs.section,
       className: "accountpage",
-      status: this.app.syncStatus(),
       navHeader: [
         m("p", ["Logged in as ", m("strong", Auth.getUsername())]),
-        m("p.muted", "Logging out removes your notes from this device. They stay on the server."),
+        m("p.muted", "Logging out removes your " + this.app.items + " from this device. They stay on the server."),
         m("button.secondary", { type: "button", disabled: this.loggingOut, onclick: () => void this.logout() }, "Log out"),
       ],
       otherPage: Auth.isAdmin() ? { route: Endpoints.ADMIN, title: "Administration", icon: "monitor-cog" } : undefined,
@@ -74,12 +74,12 @@ export class AccountPage extends AbstractPage<AccountPageAttrs> {
       // Each sample at its own size, whatever the one chosen; enlarged alike, to be told apart.
       choices(TEXT_SIZE, "textsize", "Text size", (id) => m("span.sample", { style: { fontSize: TEXT_PIXELS[id] * 1.5 + "px" } }, "Aa")),
       m("h2", "Spacing"),
-      m("p.muted", "How close together the notes, tags and menu items are."),
+      m("p.muted", "How close together the " + this.app.items + ", tags and menu items are."),
       // Three rows, as far apart as rows are at that spacing.
       choices(SPACING, "spacing", "Spacing", (id) => m("span.sample.rows." + id, [m("i"), m("i"), m("i")])),
-      m(FontChoices),
+      m(FontChoices, { app: this.app }),
       m("h2", "Emoji button"),
-      m("p.muted", "A button by the note's, to insert emojis. Phones and tablets have them on their keyboard already."),
+      m("p.muted", "A button by the " + this.app.item + "'s, to insert emojis. Phones and tablets have them on their keyboard already."),
       choices(EMOJI_HELPER, "emojihelper", "Emoji button", (id) => m("span.sample.words", EMOJI_SAMPLES[id])),
       m("p.muted.devicenote", "All of these are for this device only: each of yours keeps its own."),
     ];
@@ -89,7 +89,7 @@ export class AccountPage extends AbstractPage<AccountPageAttrs> {
     return [
       m("h2", "Password"),
       m(ChangePasswordForm, { username: Auth.getUsername() ?? "" }),
-      m(SecondFactorSection, { username: Auth.getUsername() ?? "" }),
+      m(SecondFactorSection, { appName: this.app.name, username: Auth.getUsername() ?? "" }),
     ];
   }
 
@@ -102,7 +102,7 @@ export class AccountPage extends AbstractPage<AccountPageAttrs> {
     const others = Auth.getAccounts().filter((account) => account.username !== current);
     return [
       m("h2", "Accounts"),
-      m("p.muted", "The accounts logged in on this browser. Each tab shows one of them, with its own notes and settings."),
+      m("p.muted", "The accounts logged in on this browser. Each tab shows one of them, with its own " + this.app.items + " and settings."),
       m("ul.accountlist", [
         m("li", { key: current }, [m("strong", current), m("span.muted", Auth.isOffline() ? "This tab, offline" : "This tab")]),
         ...others.map((account) => m("li", { key: account.username }, [
@@ -125,7 +125,7 @@ export class AccountPage extends AbstractPage<AccountPageAttrs> {
     const accounts = (names: string[]) => (names.length ? names.join(", ") : "Not logged in");
     return [
       m("h2", "Servers"),
-      m("p.muted", "The servers in this app. Each one keeps its own accounts and its own notes on this device."),
+      m("p.muted", "The servers in this app. Each one keeps its own accounts and its own " + this.app.items + " on this device."),
       servers === undefined ? m("p.muted", "…") : m("ul.accountlist.serverlist", servers.map((server) => m("li", { key: server.url }, [
         m(".servername", [m("strong", server.name), m("span.muted", server.current ? "This server · " + accounts(server.accounts) : accounts(server.accounts))]),
         m(".serveractions", [

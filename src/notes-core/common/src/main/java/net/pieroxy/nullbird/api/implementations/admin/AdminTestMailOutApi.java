@@ -29,11 +29,12 @@ public class AdminTestMailOutApi extends AbstractAdminEndpoint<AdminTestMailOutA
     String who = "Admin \"" + input.getUsername() + "\" from " + input.getClientAddress();
     MailOutConfiguration config = serviceProvider.getSettingsService().readSavedConfig().getMailOut();
     if (config == null || config.getHost() == null || config.getHost().isBlank()) return AdminResult.refused("No SMTP server is saved.");
+    String app = serviceProvider.getApp().name();
     Mail mail;
     try {
       ConfigValidation.validate(config);
-      mail = new Mail(input.getTo() == null ? "" : input.getTo().trim(), "Test mail from Notes",
-          "This mail was sent from Notes, as a test of its outgoing mail settings.\n\nNothing else to do: they work.\n");
+      mail = new Mail(input.getTo() == null ? "" : input.getTo().trim(), "Test mail from " + app,
+          "This mail was sent from " + app + ", as a test of its outgoing mail settings.\n\nNothing else to do: they work.\n");
     } catch (IllegalArgumentException e) {
       return AdminResult.refused(e.getMessage());
     }

@@ -1,4 +1,5 @@
 import m from "mithril";
+import { logo } from "./components/Logo";
 import { NotesSettings } from "./components/NotesSettings";
 import { SyncStatusIndicator } from "./components/SyncStatusIndicator";
 import { ask } from "../../common/ts/components/Toasts";
@@ -9,6 +10,11 @@ import { NO_FILTER, saveFilter } from "./utils/TagFilter";
 
 /** The Notes app, for the pages it shares with others. Its data: the user's notes (see NotesSession). */
 export const notesApp: HostApp = {
+  name: "Notes",
+  item: "note",
+  items: "notes",
+  logo,
+
   open(username) {
     void session.open(username);
   },

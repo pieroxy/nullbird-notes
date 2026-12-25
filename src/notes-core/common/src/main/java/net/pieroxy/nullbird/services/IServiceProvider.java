@@ -12,6 +12,15 @@ public interface IServiceProvider {
   /** @throws IllegalStateException if there's no such service, or this view doesn't expose it. */
   <T extends Service> T get(Class<T> type);
 
+  /**
+   * The app a request is for: only its API endpoints and servlets have one.
+   *
+   * @throws IllegalStateException outside of them.
+   */
+  default WebApp getApp() {
+    throw new IllegalStateException("Not in an app");
+  }
+
   default SettingsService getSettingsService() {
     return get(SettingsService.class);
   }

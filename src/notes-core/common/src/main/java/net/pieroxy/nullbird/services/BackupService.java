@@ -256,7 +256,7 @@ public class BackupService implements Service {
     }
     if (!path.isAbsolute()) throw new IllegalArgumentException("The folder must be a full path, like /mnt/backups/notes.");
     if (!Files.exists(path)) {
-      throw new IllegalArgumentException("The folder " + path + " doesn't exist. Notes doesn't create it: create it (or mount its drive) first.");
+      throw new IllegalArgumentException("The folder " + path + " doesn't exist. It isn't created for you: create it (or mount its drive) first.");
     }
     if (!Files.isDirectory(path)) throw new IllegalArgumentException(path + " isn't a folder.");
     Path real;
@@ -276,7 +276,7 @@ public class BackupService implements Service {
         String name = entry.getFileName().toString();
         if (!isOurs(name)) {
           throw new IllegalArgumentException("The folder " + path + " has something else than backups in it, like \"" + name
-              + "\": choose an empty folder, or one with Notes backups only.");
+              + "\": choose an empty folder, or one with backups only.");
         }
       }
     } catch (IOException e) {
@@ -297,22 +297,22 @@ public class BackupService implements Service {
     byte[] id = new byte[8];
     random.nextBytes(id);
     Path probe = folder.resolve(PREFIX + "check-" + HexFormat.of().formatHex(id) + ".tmp");
-    byte[] content = ("Notes checks it can write here: " + Instant.ofEpochMilli(clock.millis()) + "\n").getBytes(StandardCharsets.UTF_8);
+    byte[] content = ("The server checks it can write here: " + Instant.ofEpochMilli(clock.millis()) + "\n").getBytes(StandardCharsets.UTF_8);
     try {
       Files.write(probe, content, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
     } catch (IOException e) {
-      throw new IllegalArgumentException("Notes can't write in " + folder + ": " + describe(e));
+      throw new IllegalArgumentException("The server can't write in " + folder + ": " + describe(e));
     }
     try {
       if (!Arrays.equals(Files.readAllBytes(probe), content)) throw new IllegalArgumentException("A file written in " + folder + " reads back different.");
     } catch (IOException e) {
-      throw new IllegalArgumentException("Notes can't read what it writes in " + folder + ": " + describe(e));
+      throw new IllegalArgumentException("The server can't read what it writes in " + folder + ": " + describe(e));
     } finally {
       try {
         Files.deleteIfExists(probe);
       } catch (IOException e) {
         // Over any other error: old backups couldn't be deleted either.
-        throw new IllegalArgumentException("Notes can't delete files in " + folder + ": " + describe(e));
+        throw new IllegalArgumentException("The server can't delete files in " + folder + ": " + describe(e));
       }
     }
   }

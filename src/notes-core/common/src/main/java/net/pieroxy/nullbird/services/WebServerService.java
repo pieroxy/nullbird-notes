@@ -27,7 +27,7 @@ import java.util.List;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-/** Embedded Tomcat serving the webapp's static files, {@code /api/*}, and what its {@link WebApp} adds. */
+/** Embedded Tomcat serving the webapp's static files, {@code /api/*}, and what its {@link WebApp} has of its own. */
 public class WebServerService implements Service {
   private final static Logger LOGGER = Logger.getLogger(WebServerService.class.getName());
   // Below this, compressing costs more (CPU, framing overhead) than it saves on the wire.
@@ -60,20 +60,21 @@ public class WebServerService implements Service {
   public void start() {
     SettingsService settings = serviceProvider.getSettingsService();
     Configuration config = settings.getConfig();
-    if (config.getHttpPort() < 1 || config.getHttpPort() > 65535) {
-      throw new IllegalStateException("httpPort configured to an invalid value of " + config.getHttpPort());
+    int port = app.port(config);
+    if (port < 1 || port > 65535) {
+      throw new IllegalStateException("httpPort configured to an invalid value of " + port);
     }
 
     try {
       File webappDir = new File(settings.getDataFolder(), "webapp-ui");
-      WebappResourceExtractor.extract(webappDir);
+      WebappResourceExtractor.extract(app.webFolder(), webappDir);
 
       // Tomcat's JMX beans are unused: without them, several servers can share a JVM (as in tests).
       Registry.disableRegistry();
       tomcat = new Tomcat();
       tomcat.setBaseDir(new File(settings.getDataFolder(), "tomcat").getAbsolutePath());
-      tomcat.setConnector(newConnector(config.getHttpPort(), config.getAddress()));
-      tomcat.getEngine().getPipeline().addValve(new AccessValve(serviceProvider));
+      tomcat.setConnector(newConnector(port, config.getAddress()));
+      tomcat.getEngine().getPipeline().addValve(new AccessValve(endpointServiceProvider()));
       // In place of the host's default one, which would show Tomcat's version and stack traces.
       ErrorReportValve errorReport = new ErrorReportValve();
       errorReport.setShowReport(false);
@@ -89,25 +90,25 @@ public class WebServerService implements Service {
       ctx.addServletMappingDecoded("/api/*", "api");
       tomcat.addServlet("", "fonts", new FontServlet(endpointServiceProvider()));
       ctx.addServletMappingDecoded(FontServlet.PATH, "fonts");
-      tomcat.addServlet("", "appManifest", new AppManifestServlet(AppManifest.of(BuildInfo.ID, webappDir)));
+      tomcat.addServlet("", "appManifest", new AppManifestServlet(AppManifest.of(BuildInfo.ID, webappDir, app)));
       ctx.addServletMappingDecoded(AppManifestServlet.PATH, "appManifest");
       app.servlets(endpointServiceProvider()).forEach((path, servlet) -> {
         String name = servlet.getClass().getSimpleName();
         tomcat.addServlet("", name, servlet);
         ctx.addServletMappingDecoded(path, name);
       });
-      addSecurityHeaders(ctx);
+      addSecurityHeaders(ctx, app);
       addMimeTypes(ctx);
 
       tomcat.start();
       String address = config.getAddress() == null || config.getAddress().isBlank() ? "*" : config.getAddress();
-      LOGGER.info("Web server listening on " + address + ":" + config.getHttpPort());
+      LOGGER.info("Web server listening on " + address + ":" + port);
     } catch (LifecycleException | IOException e) {
       // Not started, so ServiceProvider won't destroy it: release what it holds now.
       destroy();
       Throwable cause = e;
       while (cause.getCause() != null) cause = cause.getCause();
-      throw new IllegalStateException("Could not start the web server on port " + config.getHttpPort() + ": " + cause, e);
+      throw new IllegalStateException("Could not start the web server on port " + port + ": " + cause, e);
     }
   }
 
@@ -125,7 +126,7 @@ public class WebServerService implements Service {
   }
 
   /**
-   * What API endpoints get: this service's scoped provider, plus this service itself, which it
+   * What API endpoints and servlets get: this service's scoped provider, plus the app, and this service itself, which it
    * can't declare in {@link #getDependencies()} without creating a cycle.
    */
   private IServiceProvider endpointServiceProvider() {
@@ -134,6 +135,11 @@ public class WebServerService implements Service {
       @Override
       public <T extends Service> T get(Class<T> type) {
         return type == WebServerService.class ? type.cast(WebServerService.this) : scoped.get(type);
+      }
+
+      @Override
+      public WebApp getApp() {
+        return app;
       }
     };
   }
@@ -155,10 +161,10 @@ public class WebServerService implements Service {
     return c;
   }
 
-  private static void addSecurityHeaders(StandardContext ctx) {
+  private static void addSecurityHeaders(StandardContext ctx, WebApp app) {
     FilterDef def = new FilterDef();
     def.setFilterName("securityHeaders");
-    def.setFilter(new SecurityHeadersFilter());
+    def.setFilter(new SecurityHeadersFilter(app));
     def.setAsyncSupported("true");
     ctx.addFilterDef(def);
     FilterMap map = new FilterMap();
