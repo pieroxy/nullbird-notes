@@ -24,9 +24,9 @@ With Java, Node and Chrome, from this folder:
 mvn -f ../../pom.xml package -DskipTests
 mkdir -p server
 echo '{"httpPort": 8099, "address": "127.0.0.1", "secureCookie": false}' > server/config.json
-echo demo-pass-123 | java -jar ../../src/notes-core/target/notes-core-*.jar hash-password > server/password.json
+echo demo-pass-123 | java -jar ../../src/notes-core/server/target/notes-core-*.jar hash-password > server/password.json
 echo "{\"users\": [{\"username\": \"alex\", \"password\": $(cat server/password.json)}]}" > server/credentials.json
-java -jar ../../src/notes-core/target/notes-core-*.jar server
+java -jar ../../src/notes-core/server/target/notes-core-*.jar server
 ```
 
 Then, in another terminal:

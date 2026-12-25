@@ -13,7 +13,7 @@ words, both versions are kept, one after the other, below the line
 
 | Path | What |
 |---|---|
-| `src/notes-core` | Java backend: embedded Tomcat, JSON API, JSON files on disk. Builds the runnable jar. |
+| `src/notes-core` | Java backend: embedded Tomcat, JSON API, JSON files on disk. Its modules: `common` (what the apps share), `notes` (the Notes app), `server` (starts everything, builds the runnable jar). |
 | `src/notes-webapp` | Web UI: TypeScript + mithril. Bundled into the jar. |
 | `src/notes-ios` | iOS app (Swift). See its README. |
 | `src/notes-mac` | macOS app (Swift). See its README. |
@@ -39,7 +39,7 @@ and its Docker image is `ghcr.io/pieroxy/nullbird-notes`. To build it yourself i
 mvn package
 ```
 
-Produces `src/notes-core/target/notes-core-<version>.jar`.
+Produces `src/notes-core/server/target/notes-core-<version>.jar`.
 
 ## Quick start
 

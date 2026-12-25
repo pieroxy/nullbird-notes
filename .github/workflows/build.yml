@@ -32,11 +32,11 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: test-reports
-          path: src/notes-core/target/surefire-reports
+          path: src/notes-core/*/target/surefire-reports
           if-no-files-found: ignore
       - uses: actions/upload-artifact@v7
         with:
           name: notes-core-jar
           path: |
-            src/notes-core/target/notes-core-*.jar
-            !src/notes-core/target/original-*.jar
+            src/notes-core/server/target/notes-core-*.jar
+            !src/notes-core/server/target/original-*.jar

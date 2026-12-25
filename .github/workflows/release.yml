@@ -43,13 +43,13 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: test-reports
-          path: src/notes-core/target/surefire-reports
+          path: src/notes-core/*/target/surefire-reports
           if-no-files-found: ignore
 
       - name: Create the GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" "src/notes-core/target/notes-core-$VERSION.jar" --verify-tag --generate-notes --title "$GITHUB_REF_NAME"
+        run: gh release create "$GITHUB_REF_NAME" "src/notes-core/server/target/notes-core-$VERSION.jar" --verify-tag --generate-notes --title "$GITHUB_REF_NAME"
 
       # Lets the amd64 runner build the arm64 image too.
       - uses: docker/setup-qemu-action@v4
