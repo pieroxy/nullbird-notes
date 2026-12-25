@@ -190,7 +190,7 @@ async function saveMac(browser, d, shot, file, dark) {
 
 /** Google Play's feature graphic, 1024 x 500: the icon, the name, and the phone's list shot. */
 async function featureGraphic(browser) {
-  const icon = readFileSync(join(HERE, "../../src/notes-webapp/src/notes/icons/icon-512.png")).toString("base64");
+  const icon = readFileSync(join(HERE, "../../../src/notes-webapp/src/notes/icons/icon-512.png")).toString("base64");
   const list = readFileSync(join(OUT, "android-1-list.png")).toString("base64");
   const page = await browser.newPage();
   await page.setViewport({ width: 1024, height: 500, deviceScaleFactor: 1 });

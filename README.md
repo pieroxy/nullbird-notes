@@ -1,4 +1,4 @@
-<p align="center"><img src="resources/logo.png" alt="Notes" width="400"></p>
+<p align="center"><img src="resources/notes/logo.png" alt="Notes" width="400"></p>
 
 # nullbird notes
 
@@ -20,7 +20,8 @@ words, both versions are kept, one after the other, below the line
 | `src/notes-apple` | The Apple apps' shared Swift code and its tests. See its README. |
 | `src/notes-android` | Android app (Java). See its README. |
 | `docs` | The native apps' design, the privacy policy. |
-| `resources/store` | The stores' sample notes and screenshots. |
+| `resources/notes`, `resources/tasks` | Each app's logo and icon, and their sources. |
+| `resources/notes/store` | The stores' sample notes and screenshots. |
 | `deploy` | systemd unit. |
 
 The web UI's icons are copied from [Lucide](https://lucide.dev) (ISC and MIT licenses, see
