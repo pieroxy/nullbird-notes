@@ -1,6 +1,7 @@
 // The service worker: keeps the app itself (the page, its script and stylesheet, its icons) on the
-// device, so that it opens without the server. The notes are in IndexedDB already, and the API is
-// never touched here: /api/ and /export always go to the server.
+// device, so that it opens without the server. The user's data is in IndexedDB already, and
+// the API is never touched here: /api/ and Notes' /export always go to the server. Each app has its
+// own copy, on its own port or domain, with its own caches.
 //
 // - The page ("/"): from the server first, so a deploy shows at once; from the cache if the server
 //   can't be reached or takes longer than NAVIGATION_TIMEOUT_MS. Each copy fetched replaces the

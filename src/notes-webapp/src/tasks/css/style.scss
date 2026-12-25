@@ -1,0 +1,25 @@
+// Tasks' own: on top of common.scss, which comes first.
+@use "../../common/css/common";
+@use "../../common/css/tools" as *;
+
+.taskspage {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 0 var(--safe-right) 0 var(--safe-left);
+
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: calc(var(--bar-height) + var(--safe-top));
+    padding: var(--safe-top) 8px 0 16px;
+    border-bottom: 1px solid var(--border);
+
+    h1 {
+      margin: 0;
+      font-size: scaled(16px);
+      font-weight: 500;
+    }
+  }
+}
