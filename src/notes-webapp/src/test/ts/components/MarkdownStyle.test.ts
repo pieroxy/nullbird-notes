@@ -64,4 +64,17 @@ describe("MarkdownStyle", () => {
   test("a table stays text", () => {
     expect(styled("| a | b |\n|---|---|\n| 1 | 2 |")).toEqual([]);
   });
+
+  test("parsed to the end, however slow the machine", () => {
+    // Each look at the clock comes 30 ms after the last: more than CodeMirror's first parse may take.
+    let now = 0;
+    const clock = jest.spyOn(Date, "now").mockImplementation(() => now += 30);
+    try {
+      expect(styled("# a\n\n# b\n\n# c")).toEqual([
+        "line 1: cm-md-h1", "\"#\": cm-md-mark", "line 3: cm-md-h1", "\"#\": cm-md-mark", "line 5: cm-md-h1", "\"#\": cm-md-mark",
+      ]);
+    } finally {
+      clock.mockRestore();
+    }
+  });
 });

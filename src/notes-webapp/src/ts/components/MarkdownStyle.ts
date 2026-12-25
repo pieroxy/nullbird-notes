@@ -162,5 +162,6 @@ export const markdownStyle: Extension = [markdownLanguage, plugin, theme];
 export function parsedState(doc: string): EditorState {
   const state = EditorState.create({ doc, extensions: markdownLanguage });
   ensureSyntaxTree(state, state.doc.length, 5000);
-  return state;
+  // The state keeps the tree it was created with, maybe cut short: an update takes in the finished one.
+  return state.update({}).state;
 }
