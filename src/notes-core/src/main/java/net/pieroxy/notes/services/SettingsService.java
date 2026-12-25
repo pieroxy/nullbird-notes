@@ -445,13 +445,15 @@ public class SettingsService implements Service {
 
   private void reloadCredentialsIfChanged() {
     if (credentialsFile.lastModified() == credentialsLastModified && credentialsFile.length() == credentialsLength) return;
+    long lastModified = credentialsFile.lastModified();
+    long length = credentialsFile.length();
     try {
       loadCredentials();
       LOGGER.info(credentialsFile + " changed: " + users.size() + " user(s) loaded");
     } catch (IOException | RuntimeException e) {
-      // Not retried until the file changes again.
-      credentialsLastModified = credentialsFile.lastModified();
-      credentialsLength = credentialsFile.length();
+      // Not retried until the file changes again: since before the read, or the end of a write in progress would be missed.
+      credentialsLastModified = lastModified;
+      credentialsLength = length;
       LOGGER.log(Level.SEVERE, credentialsFile + " changed but could not be loaded, keeping the previous users: " + e.getMessage());
     }
   }
@@ -465,9 +467,11 @@ public class SettingsService implements Service {
     } catch (JsonParseException e) {
       throw new IllegalArgumentException("invalid JSON: " + e.getMessage(), e);
     }
+    // Likely being rewritten in place: no users would end every session.
+    if (parsed == null) throw new IllegalArgumentException("the file is empty");
     Map<String, UserCredential> loaded = new HashMap<>();
     Map<String, String> owners = new HashMap<>();
-    if (parsed != null && parsed.getUsers() != null) {
+    if (parsed.getUsers() != null) {
       for (UserCredential user : parsed.getUsers()) {
         String username = user.getUsername();
         if (username == null || !USERNAME_PATTERN.matcher(username).matches()) {

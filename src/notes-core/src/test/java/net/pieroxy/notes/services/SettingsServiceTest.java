@@ -105,6 +105,19 @@ public class SettingsServiceTest {
     assertNotNull(settings.getUser("alice"));
   }
 
+  /** As a reader sees it while it's rewritten in place. */
+  @Test
+  public void keepsThePreviousUsersWhileTheFileIsEmpty() throws IOException {
+    writeUsers("alice");
+    SettingsService settings = start();
+    write("");
+
+    assertNotNull(settings.getUser("alice"));
+
+    writeUsers("alice", "carol");
+    assertNotNull(settings.getUser("carol"));
+  }
+
   @Test
   public void refusesToStartOnAnInvalidUsername() throws IOException {
     writeUsers("../alice");
