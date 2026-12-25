@@ -6,7 +6,7 @@ import { withAncestors } from "./TagTree";
  * How a tag looks, as set in its settings (see TagOptions on the server): its dot, stripe,
  * background and text wherever it shows (the tags panel, the chips under a note, the filter strip),
  * and the stripe on its notes in the list. Colors of a fixed palette, each with a strong shade (text,
- * dots, stripes) and a pale one (backgrounds) per theme, in style.scss: any combination stays legible.
+ * dots, stripes) and a pale one (backgrounds) per theme, in common.scss: any combination stays legible.
  */
 export const TAG_COLORS: { id: string; label: string }[] = [
   { id: "red", label: "Red" },

@@ -10,7 +10,7 @@ import { AccountStorage } from "./AccountStorage";
  * <p>
  * A choice keeps what's needed to apply it (the font's name and files), so that starting needs no
  * server; it's checked against the installed fonts when the server is reachable (see refreshFonts).
- * Each sets a CSS variable that style.scss uses: --font-ui, --font-note, --font-mono; the default
+ * Each sets a CSS variable that common.scss uses: --font-ui, --font-note, --font-mono; the default
  * fonts follow in it, for a font that doesn't load.
  */
 export type FontSlot = "ui" | "note" | "mono";
@@ -62,7 +62,7 @@ export const FONT_CACHE = "notes-fonts";
 const STORAGE_PREFIX = "notes.font.";
 /** The fonts tags give their notes (see TagOptions.font), kept like the slots' to work offline. */
 const TAG_FONTS_KEY = STORAGE_PREFIX + "tags";
-/** What follows a chosen font in its variable: style.scss's defaults. */
+/** What follows a chosen font in its variable: common.scss's defaults. */
 const FALLBACK: Record<FontSlot, string> = { ui: "var(--font-ui-default)", note: "var(--font-ui)", mono: "var(--font-mono-default)" };
 
 /**

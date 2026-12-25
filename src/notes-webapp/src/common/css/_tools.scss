@@ -1,0 +1,27 @@
+// What the stylesheets of common and of the apps are written with. No CSS of its own.
+
+/** A font size, times the text size chosen (--text-scale). */
+@function scaled($size) {
+  @return calc(#{$size} * var(--text-scale));
+}
+
+/** A row's padding, times the spacing chosen (--space-scale): lists, tags, menus. */
+@function spaced($size) {
+  @return calc(#{$size} * var(--space-scale));
+}
+
+/**
+ * Hovered, where a pointer can hover, or pressed. Not hovered on touch screens: iOS turns a tap into
+ * a hover that stays until the next tap elsewhere.
+ */
+@mixin hover-or-pressed {
+  @media (hover: hover) {
+    &:hover {
+      @content;
+    }
+  }
+
+  &:active {
+    @content;
+  }
+}

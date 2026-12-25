@@ -2,7 +2,7 @@ import { AccountStorage } from "./AccountStorage";
 
 /**
  * The appearance chosen in Settings: text size, spacing, the emoji button. Text size and spacing
- * set CSS variables that style.scss multiplies its sizes by (--text-scale, --space-scale,
+ * set CSS variables that common.scss multiplies its sizes by (--text-scale, --space-scale,
  * --bar-height); the emoji button's setting, the page reads (see Emoji.ts). Kept per device and
  * per account (see AccountStorage), never synced: a phone and a desktop want their own.
  */
