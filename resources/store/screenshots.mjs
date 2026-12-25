@@ -20,6 +20,9 @@ const DEVICES = {
   "iphone-6.9": { w: 440, h: 956, dsf: 3, bar: 62, ipad: false },
   // 13" iPad: 2064 x 2752.
   ipad: { w: 1032, h: 1376, dsf: 2, bar: 24, ipad: true },
+  // Mac: 2880 x 1800, the app's window at its default size (see ServerWindowController.swift), on a plain
+  // background. Here, "bar" is the window's title bar.
+  mac: { w: 1100, h: 788, dsf: 2, bar: 28, mac: true, screen: { w: 1440, h: 900 } },
   // Google Play phone, 9:16: 1080 x 1920.
   android: { w: 432, h: 768, dsf: 2.5, bar: 24, android: true },
   // Google Play 7" and 10" tablet, 10:16: 1200 x 1920.
@@ -37,8 +40,8 @@ const SHOTS = [
   ["ipad", "2-editor", false, async (p) => { await clickText(p, "Q1 roadmap"); await clickLabel(p, "Formatting"); }],
   ["ipad", "3-dark", true, async (p) => { await clickText(p, "Shakshuka (for 2)"); await clickLabel(p, "View"); }],
 ];
-/** The same shots on Android: the iPhone's on the phone, the iPad's on the tablet. */
-const ANDROID = { iphone: "android", ipad: "android-tablet" };
+/** The same shots on other devices: the iPhone's also at 6.9", for when the store asks for that size. */
+const ALSO_ON = { iphone: ["iphone-6.9", "android"], ipad: ["android-tablet", "mac"] };
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -58,15 +61,15 @@ async function importSample(browser) {
   const page = await browser.newPage();
   await page.goto(BASE + "/");
   await login(page);
-  const result = await page.evaluate(async (body) => {
+  const result = await page.evaluate(async (body, user) => {
     const build = (await (await fetch("/app/manifest.json")).json()).build;
-    const check = await (await fetch("/import?name=sample-notes.json", { method: "POST", headers: { "X-Notes-Build": build }, body })).json();
+    const check = await (await fetch("/import?name=sample-notes.json", { method: "POST", headers: { "X-Notes-Build": build, "X-Notes-User": user }, body })).json();
     if (!check.ok) throw new Error("Import failed: " + JSON.stringify(check));
     const run = await (await fetch("/api/ImportRun", {
-      method: "POST", headers: { "Content-Type": "application/json", "X-Notes-Build": build }, body: JSON.stringify({ token: check.result.token }),
+      method: "POST", headers: { "Content-Type": "application/json", "X-Notes-Build": build, "X-Notes-User": user }, body: JSON.stringify({ token: check.result.token }),
     })).json();
     return run.result;
-  }, readFileSync(join(HERE, "sample-notes.json"), "utf8"));
+  }, readFileSync(join(HERE, "sample-notes.json"), "utf8"), USER);
   console.log(`Sample notes: ${result.imported} imported, ${result.alreadyThere} already there`);
   await page.close();
 }
@@ -78,16 +81,18 @@ async function openApp(browser, device, dark) {
   const page = await context.newPage();
   await page.setUserAgent(d.android
     ? `Mozilla/5.0 (Linux; Android 15; ${d.tablet ? "Pixel Tablet" : "Pixel 9"}; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0.0.0 ${d.tablet ? "" : "Mobile "}Safari/537.36`
+    : d.mac
+      ? "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
     : d.ipad
       ? "Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
       : "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148");
-  await page.setViewport({ width: d.w, height: d.h - d.bar, deviceScaleFactor: d.dsf, isMobile: true, hasTouch: true });
+  await page.setViewport({ width: d.w, height: d.h - d.bar, deviceScaleFactor: d.dsf, isMobile: !d.mac, hasTouch: !d.mac });
   await page.emulateMediaFeatures([{ name: "prefers-color-scheme", value: dark ? "dark" : "light" }]);
   await page.evaluateOnNewDocument((platform, panes) => {
     window.NullbirdNative = { platform, serverUrl: "https://notes.example.com" };
     // The panes' widths, as if the user had dragged them (see PaneLayout.ts).
     if (panes) localStorage.setItem("notes.panes", JSON.stringify({ tags: true, list: true, ...panes }));
-  }, d.android ? "android" : "ios", d.panes);
+  }, d.android ? "android" : d.mac ? "macos" : "ios", d.panes);
   await page.goto(BASE + "/");
   await login(page);
   await page.goto(BASE + "/", { waitUntil: "networkidle2" }).catch(() => {});
@@ -142,6 +147,7 @@ async function save(browser, device, page, file, dark) {
     return getComputedStyle(document.body).backgroundColor;
   });
   const shot = await page.screenshot({ encoding: "base64" });
+  if (d.mac) return saveMac(browser, d, shot, file, dark);
   const fg = dark ? "#fff" : "#000";
   const bar = d.android
     ? `<div style="height:${d.bar}px;display:flex;align-items:center;justify-content:space-between;padding:0 16px;box-sizing:border-box;font:500 13px Roboto,'Google Sans',Arial,sans-serif;color:${fg}">
@@ -158,6 +164,28 @@ async function save(browser, device, page, file, dark) {
   await composed.screenshot({ path: join(OUT, file) });
   await composed.close();
   console.log("Saved", file, `(${d.w * d.dsf} x ${d.h * d.dsf})`);
+}
+
+/** The page in a Mac window, titled with its server as in the app, on a plain background. */
+async function saveMac(browser, d, shot, file, dark) {
+  const { w, h } = d.screen;
+  const lights = ["#ff5f57", "#febc2e", "#28c840"]
+    .map((c) => `<span style="width:12px;height:12px;border-radius:50%;background:${c}"></span>`).join("");
+  const page = await browser.newPage();
+  await page.setViewport({ width: w, height: h, deviceScaleFactor: d.dsf });
+  await page.setContent(`<html><body style="margin:0;height:${h}px;display:flex;align-items:center;justify-content:center;
+      background:${dark ? "linear-gradient(135deg,#1b2333 0%,#33466b 100%)" : "linear-gradient(135deg,#dfe7f5 0%,#a9c0e8 100%)"}">
+    <div style="width:${d.w}px;height:${d.h}px;border-radius:10px;overflow:hidden;
+        box-shadow:0 0 0 .5px rgba(0,0,0,.35),0 24px 60px rgba(0,0,0,.35)">
+      <div style="position:relative;height:${d.bar}px;display:flex;align-items:center;justify-content:center;box-sizing:border-box;
+          background:${dark ? "#38383a" : "#ececec"};border-bottom:1px solid ${dark ? "#000" : "#d0d0d0"};
+          font:600 13px -apple-system,Inter,'Helvetica Neue',Arial,sans-serif;color:${dark ? "#e4e4e4" : "#3c3c3c"}">
+        <span style="position:absolute;left:8px;display:flex;gap:8px">${lights}</span>notes.example.com</div>
+      <img src="data:image/png;base64,${shot}" style="display:block;width:${d.w}px;height:${d.h - d.bar}px">
+    </div></body></html>`);
+  await page.screenshot({ path: join(OUT, file) });
+  await page.close();
+  console.log("Saved", file, `(${w * d.dsf} x ${h * d.dsf})`);
 }
 
 /** Google Play's feature graphic, 1024 x 500: the icon, the name, and the phone's list shot. */
@@ -186,12 +214,7 @@ mkdirSync(OUT, { recursive: true });
 const browser = await puppeteer.launch({ executablePath: CHROME, headless: true });
 try {
   await importSample(browser);
-  // The iPhone shots, also at 6.9" for when the store asks for that size.
-  const shots = SHOTS.flatMap((s) => [
-    s,
-    ...(s[0] === "iphone" ? [["iphone-6.9", ...s.slice(1)]] : []),
-    [ANDROID[s[0]], ...s.slice(1)],
-  ]);
+  const shots = SHOTS.flatMap(([device, ...shot]) => [device, ...ALSO_ON[device]].map((d) => [d, ...shot]));
   for (const [device, name, dark, act] of shots) {
     const file = `${device}-${name}.png`;
     if (filter && !file.includes(filter)) continue;

@@ -9,6 +9,7 @@
   - App Store, iPhone 6.1" or 6.3", 1206 × 2622: `out/iphone-*.png`;
   - App Store, iPhone 6.9", 1320 × 2868: `out/iphone-6.9-*.png`;
   - App Store, iPad 13", 2064 × 2752: `out/ipad-*.png`;
+  - App Store, Mac, 2880 × 1800, the app's window on a plain background: `out/mac-*.png`;
   - Google Play, phone, 1080 × 1920: `out/android-[0-9]-*.png`;
   - Google Play, 7" and 10" tablet, 1200 × 1920: `out/android-tablet-*.png`;
   - Google Play, feature graphic, 1024 × 500: `out/android-feature.png`.
