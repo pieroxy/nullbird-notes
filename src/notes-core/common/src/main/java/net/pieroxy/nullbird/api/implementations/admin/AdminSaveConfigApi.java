@@ -37,6 +37,8 @@ public class AdminSaveConfigApi extends AbstractAdminEndpoint<AdminSaveConfigApi
     Configuration saved = serviceProvider.getSettingsService().readSavedConfig();
     Configuration wanted = new Configuration();
     wanted.setHttpPort(input.getHttpPort());
+    // Not an admin's to change here yet: only checked against the others.
+    wanted.setTasksPort(saved.getTasksPort());
     wanted.setAddress(input.getAddress() == null ? "" : input.getAddress().trim());
     wanted.setDataFolder(saved.getDataFolder());
     List<String> proxies = new ArrayList<>();

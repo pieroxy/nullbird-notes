@@ -6,6 +6,8 @@ import java.util.List;
 /** config.json. Every field is optional; a missing config.json means all defaults. */
 public class Configuration {
   private int httpPort = 8080;
+  /** Absent: the Tasks app is off. */
+  private Integer tasksPort;
   /** Blank: all interfaces. */
   private String address;
   /** Relative paths are resolved against the config directory. */
@@ -35,6 +37,14 @@ public class Configuration {
 
   public void setHttpPort(int httpPort) {
     this.httpPort = httpPort;
+  }
+
+  public Integer getTasksPort() {
+    return tasksPort;
+  }
+
+  public void setTasksPort(Integer tasksPort) {
+    this.tasksPort = tasksPort;
   }
 
   public String getAddress() {

@@ -21,7 +21,7 @@ public class NotesWebApp implements WebApp {
   }
 
   @Override
-  public int port(Configuration config) {
+  public Integer port(Configuration config) {
     return config.getHttpPort();
   }
 

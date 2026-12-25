@@ -12,8 +12,8 @@ public interface WebApp {
   /** As users see it, in the mails the server sends. */
   String name();
 
-  /** The port it's served on. */
-  int port(Configuration config);
+  /** The port it's served on; null if it isn't served. */
+  Integer port(Configuration config);
 
   /** Its session cookie's name. Its own: cookies ignore ports, and two apps may be on the same host. */
   String sessionCookie();
@@ -21,7 +21,7 @@ public interface WebApp {
   /** The Java package its own API endpoints are in, or under. */
   String apiPackage();
 
-  /** The folder of the jar its web files are in. */
+  /** The folder of the jar its web files are in. Its own: its copy in the data folder is named after it. */
   String webFolder();
 
   /** The app's own services that its API endpoints and {@link #servlets} use: started before the web server. */

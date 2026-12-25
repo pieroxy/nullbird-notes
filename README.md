@@ -13,7 +13,7 @@ words, both versions are kept, one after the other, below the line
 
 | Path | What |
 |---|---|
-| `src/notes-core` | Java backend: embedded Tomcat, JSON API, JSON files on disk. Its modules: `common` (what the apps share), `notes` (the Notes app), `server` (starts everything, builds the runnable jar). |
+| `src/notes-core` | Java backend: embedded Tomcat, JSON API, JSON files on disk. Its modules: `common` (what the apps share), `notes` (the Notes app), `tasks` (the Tasks app, not finished: off by default), `server` (starts everything, builds the runnable jar). |
 | `src/notes-webapp` | Web UI: TypeScript + mithril. Bundled into the jar. In `src`: `common` (what the apps share), `notes` (the Notes app). |
 | `src/notes-ios` | iOS app (Swift). See its README. |
 | `src/notes-mac` | macOS app (Swift). See its README. |

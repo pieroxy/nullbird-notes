@@ -18,13 +18,25 @@ public final class ConfigValidation {
 
   /** @throws IllegalArgumentException saying, for the admin, what's wrong with the first bad value. */
   public static void validate(Configuration config) {
-    if (config.getHttpPort() < 1 || config.getHttpPort() > 65535) {
-      throw new IllegalArgumentException("The HTTP port must be between 1 and 65535.");
-    }
+    validatePorts(config);
     validateAddress(config.getAddress());
     TrustedProxies.parse(config.getTrustedProxies());
     LogRetention.validate(config.getKeepLogFiles());
     if (config.getMaxNoteSizeMb() < 1) throw new IllegalArgumentException("The largest note must be at least 1 MB.");
+  }
+
+  /** @throws IllegalArgumentException saying, for the admin, what's wrong with the first bad port. */
+  public static void validatePorts(Configuration config) {
+    if (config.getHttpPort() < 1 || config.getHttpPort() > 65535) {
+      throw new IllegalArgumentException("The HTTP port must be between 1 and 65535.");
+    }
+    if (config.getTasksPort() == null) return;
+    if (config.getTasksPort() < 1 || config.getTasksPort() > 65535) {
+      throw new IllegalArgumentException("The Tasks port must be between 1 and 65535.");
+    }
+    if (config.getTasksPort() == config.getHttpPort()) {
+      throw new IllegalArgumentException("Notes and Tasks can't both use port " + config.getHttpPort() + ".");
+    }
   }
 
   /**

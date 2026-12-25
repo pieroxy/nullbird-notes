@@ -5,7 +5,8 @@
 To prepare version X.Y.Z, bump the version in exactly these files, and nothing else:
 
 - `pom.xml` (the project's `<version>`)
-- `src/notes-core/common/pom.xml`, `src/notes-core/notes/pom.xml` and `src/notes-core/server/pom.xml` (the parent's `<version>`)
+- `src/notes-core/common/pom.xml`, `src/notes-core/notes/pom.xml`, `src/notes-core/tasks/pom.xml` and
+  `src/notes-core/server/pom.xml` (the parent's `<version>`)
 - `src/notes-webapp/package.json`
 - `src/notes-webapp/package-lock.json` (the two `"version"` fields at the top)
 

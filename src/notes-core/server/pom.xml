@@ -32,6 +32,11 @@
     </dependency>
     <dependency>
       <groupId>${project.groupId}</groupId>
+      <artifactId>nullbird-tasks</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>${project.groupId}</groupId>
       <artifactId>nullbird-common</artifactId>
       <version>${project.version}</version>
       <type>test-jar</type>

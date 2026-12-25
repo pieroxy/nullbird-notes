@@ -162,6 +162,18 @@ public class AdminConfigApiTest {
   }
 
   @Test
+  public void theTasksPortIsKeptAndCantBecomeNotes() throws Exception {
+    Files.writeString(configFile().toPath(), "{\"tasksPort\":8081}", StandardCharsets.UTF_8);
+
+    assertFalse(alice.post("AdminSaveConfig", save(8081, "", "[]", true, 30, 10)).result().get("ok").getAsBoolean());
+    assertTrue(alice.post("AdminSaveConfig", save(9000, "", "[]", true, 30, 10)).result().get("ok").getAsBoolean());
+
+    JsonObject file = JsonParser.parseString(Files.readString(configFile().toPath(), StandardCharsets.UTF_8)).getAsJsonObject();
+    assertEquals(8081, file.get("tasksPort").getAsInt());
+    assertEquals(9000, file.get("httpPort").getAsInt());
+  }
+
+  @Test
   public void addressesForwardingRequestsAreListedTheAdminsOwnMarked() throws Exception {
     assertEquals(0, alice.get("AdminConfig", "{}").result().getAsJsonArray("forwarders").size());
     alice.rawForwardedFor("/", "203.0.113.7");

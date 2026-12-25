@@ -25,6 +25,8 @@ import net.pieroxy.nullbird.services.SessionService;
 import net.pieroxy.nullbird.services.SettingsService;
 import net.pieroxy.nullbird.services.WebServerService;
 import net.pieroxy.nullbird.utils.BuildInfo;
+import net.pieroxy.nullbird.services.WebApp;
+import net.pieroxy.tasks.services.TasksWebApp;
 
 import java.io.File;
 import java.io.IOException;
@@ -61,7 +63,6 @@ class TestServer implements AutoCloseable {
   }
 
   private final ServiceProvider services;
-  private final int port;
 
   /** Ports tried when this server picks its own: another test's server may take the one it found free first. */
   private static final int PORT_ATTEMPTS = 5;
@@ -82,6 +83,11 @@ class TestServer implements AutoCloseable {
 
   /** @param port 0 to pick a free one. */
   TestServer(File dir, Map<String, String> users, Set<String> admins, int port) throws IOException {
+    this(dir, users, admins, port, null);
+  }
+
+  /** @param tasksPort 0 to pick a free one; null leaves the Tasks app off. */
+  TestServer(File dir, Map<String, String> users, Set<String> admins, int port, Integer tasksPort) throws IOException {
     File credentialsPath = new File(dir, "credentials.json");
     // Kept on a restart in the same folder, as a real one does: hashed again, every password would
     // have a new salt, which ends the sessions.
@@ -99,21 +105,21 @@ class TestServer implements AutoCloseable {
       Files.writeString(credentialsPath.toPath(), new Gson().toJson(credentialsFile));
     }
 
-    services = start(dir, credentialsPath, port);
-    this.port = services.getSettingsService().getConfig().getHttpPort();
+    services = start(dir, credentialsPath, port, tasksPort);
   }
 
   /** @param port 0 to pick a free one, retried if another test's server takes it first. */
-  private static ServiceProvider start(File dir, File credentialsPath, int port) throws IOException {
+  private static ServiceProvider start(File dir, File credentialsPath, int port, Integer tasksPort) throws IOException {
     for (int attempt = 1; ; attempt++) {
       Configuration config = new Configuration();
       config.setHttpPort(port == 0 ? freePort() : port);
+      if (tasksPort != null) config.setTasksPort(tasksPort == 0 ? freePort() : tasksPort);
       config.setAddress("127.0.0.1");
       config.setMaxNoteSizeMb(1);
       // Plain HTTP: the client's CookieManager wouldn't send a secure cookie back.
       config.setSecureCookie(false);
       ServiceProvider services = new ServiceProvider(new SettingsService(config, credentialsPath, new File(dir, "data")), new SessionService(),
-          new ClientGuardService(), new NoteStoreService(), new NoteService(), new ImportService(), new FontService(), new WebServerService(new NotesWebApp()),
+          new ClientGuardService(), new NoteStoreService(), new NoteService(), new ImportService(), new FontService(), new WebServerService(new NotesWebApp(), new TasksWebApp()),
           new SecondFactorService(), new BackupService(), new MailInService(), new MailToNoteService(), GuideService.none());
       try {
         services.init();
@@ -121,7 +127,7 @@ class TestServer implements AutoCloseable {
       } catch (RuntimeException e) {
         services.destroy();
         // Found free, then taken by another test's server before this one bound it: try another.
-        if (port != 0 || attempt == PORT_ATTEMPTS || !causedByBindException(e)) throw e;
+        if (port != 0 && (tasksPort == null || tasksPort != 0) || attempt == PORT_ATTEMPTS || !causedByBindException(e)) throw e;
       }
     }
   }
@@ -146,12 +152,17 @@ class TestServer implements AutoCloseable {
 
   /** A device: its own cookies, so its own session. */
   Client client() {
-    return new Client(new CookieManager());
+    return new Client(new CookieManager(), new NotesWebApp());
   }
 
   /** The same device (same cookies, same account) talking to this server, e.g. after a restart. */
   Client client(Client device) {
-    return new Client(device.cookies).asAccount(device.account);
+    return new Client(device.cookies, device.app).asAccount(device.account);
+  }
+
+  /** The same device (same cookies), in the Tasks app. */
+  Client tasksClient(Client device) {
+    return new Client(device.cookies, new TasksWebApp());
   }
 
   @Override
@@ -174,13 +185,17 @@ class TestServer implements AutoCloseable {
   class Client {
     private final CookieManager cookies;
     private final HttpClient http;
+    private final WebApp app;
+    private final int port;
     /** Null sends no build header. */
     private String build = BuildInfo.ID;
     /** The account the calls are for (see ServletApiContext.ACCOUNT_HEADER): the last one logged in. Null sends none. */
     private String account;
 
-    private Client(CookieManager cookies) {
+    private Client(CookieManager cookies, WebApp app) {
       this.cookies = cookies;
+      this.app = app;
+      this.port = app.port(services.getSettingsService().getConfig());
       http = HttpClient.newBuilder().cookieHandler(cookies).build();
     }
 
@@ -208,12 +223,12 @@ class TestServer implements AutoCloseable {
     /** @return the session cookie's value, null if none. */
     String sessionCookie() {
       return cookies.getCookieStore().getCookies().stream()
-          .filter(c -> c.getName().equals(new NotesWebApp().sessionCookie())).map(HttpCookie::getValue).findFirst().orElse(null);
+          .filter(c -> c.getName().equals(app.sessionCookie())).map(HttpCookie::getValue).findFirst().orElse(null);
     }
 
     /** Sends {@code value} as the session cookie from now on, as a client ignoring the server's cookies would. */
     void setSessionCookie(String value) {
-      HttpCookie cookie = new HttpCookie(new NotesWebApp().sessionCookie(), value);
+      HttpCookie cookie = new HttpCookie(app.sessionCookie(), value);
       cookie.setPath("/");
       cookie.setVersion(0);
       cookies.getCookieStore().add(URI.create(base()), cookie);
