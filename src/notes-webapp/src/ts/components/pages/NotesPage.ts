@@ -2,9 +2,8 @@ import m from "mithril";
 import { LocalNote } from "../../sync/LocalNote";
 import { isOn, MARKDOWN, MONOSPACE, NOWRAP, optionsOf, PINNED, publishedToken, retagged, STAR_BREAK, STAR_RANK, tagsOf } from "../../sync/Metadata";
 import { moveStar, starOrder } from "../../utils/StarOrder";
-import { activeSort, AppliedOptions, appliedOptions, decidingTags, defaultFlag, FlagKey, fromTags, ownValueFor, protectingTag, SortOrder } from "../../utils/NoteOptions";
+import { activeSort, AppliedOptions, appliedOptions, decidingTags, defaultFlag, FlagKey, fromTags, ownValueFor, protectingTag } from "../../utils/NoteOptions";
 import { tagFontValue, useTagFonts } from "../../utils/Fonts";
-import { compareNotes } from "../../sync/Outcomes";
 import { movesFor } from "../../sync/TagOrder";
 import { isUnder, nearest, parentOf, siblingsOf, withSiblingMoved } from "../../utils/TagTree";
 import { reportPendingEdits } from "../../sync/PendingEdits";
@@ -13,6 +12,7 @@ import { SyncEngine } from "../../sync/SyncEngine";
 import { Auth } from "../../utils/Auth";
 import { refreshFontsOnce } from "../../utils/Fonts";
 import { shortDate, titleAndExcerpt } from "../../utils/format";
+import { sortNotes } from "../../utils/NoteSort";
 import { Endpoints } from "../../utils/navigation/Endpoints";
 import { Routing } from "../../utils/navigation/Routing";
 import { loadLayout, PaneLayout, resetWidth, saveLayout, SidePane, tagsShown, toggleList, toggleTags, withWidth } from "../../utils/PaneLayout";
@@ -624,7 +624,7 @@ export class NotesPage extends AbstractPage<NotesPageAttrs> {
       list: m(NoteList, {
         key: "list",
         notes: this.filter.trash ? trashed.filter((note) => terms.length === 0 || found(note))
-          : this.sorted(notes.filter((note) => matches(this.filter, tags.get(note.id)!, merged(note), this.searchHidden && terms.length > 0 ? undefined : hidden)
+          : sortNotes(notes.filter((note) => matches(this.filter, tags.get(note.id)!, merged(note), this.searchHidden && terms.length > 0 ? undefined : hidden)
             && (terms.length === 0 || found(note))), sort),
         onEmptyTrash: () => void this.emptyTrash(engine, trashed.filter((note) => terms.length === 0 || found(note)).map((note) => note.id)),
         // Searching, those of hidden tags that would match: said, and shown on request.
@@ -809,22 +809,6 @@ export class NotesPage extends AbstractPage<NotesPageAttrs> {
     return checkItem(iconName, label + (from ? " (from " + from + ")" : ""), on, (wanted) => {
       const value = key === NOWRAP ? !wanted : wanted;
       engine.setOptionValue(note.id, key, ownValueFor(value, tagsSay, defaultFlag(engine.noteDefaults(), key)));
-    });
-  }
-
-  /** The list in the order the selected tags say (see NoteOptions.activeSort): pinned notes first, always. */
-  private sorted(notes: LocalNote[], sort: SortOrder): LocalNote[] {
-    if (sort === "modified") return notes;
-    const key = sort === "created"
-      ? (note: LocalNote) => -(note.info?.createdAt ?? note.editedAt)
-      // A Markdown heading's marks aside: "# Apple pie" sorts as "Apple pie".
-      : (note: LocalNote) => titleAndExcerpt(note.text).title.replace(/^#{1,6}\s+/, "").toLocaleLowerCase();
-    return [...notes].sort((a, b) => {
-      const pinned = Number(isOn(b, PINNED)) - Number(isOn(a, PINNED));
-      if (pinned) return pinned;
-      const ka = key(a);
-      const kb = key(b);
-      return ka < kb ? -1 : ka > kb ? 1 : compareNotes(a, b);
     });
   }
 

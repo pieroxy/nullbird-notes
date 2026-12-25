@@ -896,6 +896,9 @@ public class NoteServiceTest {
         new TagOptionsChange("bad-sort", new TagOptions(null, null, null, null, null, null, null, null, null, null, null, "random", null, null)),
         new TagOptionsChange("bad-font", new TagOptions(null, null, null, null, null, null, null, null, null, "../etc", null, null, null, null))), null);
     assertEquals(Map.of("journal", journal), now);
+    for (String sort : List.of("modified", "modified-asc", "created", "created-asc", "title", "title-desc")) {
+      assertTrue(sort, new TagOptions(null, null, null, null, null, null, null, null, null, null, null, sort, null, null).isValid());
+    }
   }
 
   @Test

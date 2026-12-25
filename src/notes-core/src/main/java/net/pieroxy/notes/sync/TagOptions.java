@@ -35,8 +35,8 @@ public record TagOptions(String dot, String stripe, String background, String te
                          Boolean protect) {
   /** The palette: each has a strong and a pale shade per theme, in the web app's stylesheet. */
   public static final Set<String> COLORS = Set.of("red", "orange", "yellow", "green", "teal", "blue", "purple", "pink");
-  /** Last modified first (the default), last created first, by title. */
-  public static final Set<String> SORTS = Set.of("modified", "created", "title");
+  /** Last modified first (the default), last created first, by title; and each reversed. */
+  public static final Set<String> SORTS = Set.of("modified", "modified-asc", "created", "created-asc", "title", "title-desc");
   private static final Pattern FONT_ID = Pattern.compile("[0-9a-f]{16}");
 
   /** Only colors. */

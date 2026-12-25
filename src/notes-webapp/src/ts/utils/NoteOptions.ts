@@ -12,12 +12,15 @@ import { nearest, withoutRedundant } from "./TagTree";
  * not "work" next to it.
  */
 export type FlagKey = typeof MARKDOWN | typeof MONOSPACE | typeof NOWRAP;
-export type SortOrder = "modified" | "created" | "title";
+export type SortOrder = "modified" | "modified-asc" | "created" | "created-asc" | "title" | "title-desc";
 
 export const SORT_ORDERS: { id: SortOrder; label: string }[] = [
   { id: "modified", label: "Last modified first" },
+  { id: "modified-asc", label: "Oldest modified first" },
   { id: "created", label: "Last created first" },
-  { id: "title", label: "By title" },
+  { id: "created-asc", label: "Oldest created first" },
+  { id: "title", label: "By title, A to Z" },
+  { id: "title-desc", label: "By title, Z to A" },
 ];
 
 export interface AppliedOptions {
@@ -125,7 +128,9 @@ export function protectingTag(tags: string[], tagOptions: { [tag: string]: TagOp
 export function activeSort(selected: string[], tagOptions: { [tag: string]: TagOptions }, rank: Map<string, number>): SortOrder {
   for (const tag of decidingTags(selected, rank)) {
     const sort = nearest(tag, tagOptions, (options) => options.sort).value;
-    if (sort === "created" || sort === "title" || sort === "modified") return sort;
+    // One this version doesn't know, set by a later one: as if unset.
+    const known = SORT_ORDERS.find((order) => order.id === sort);
+    if (known) return known.id;
   }
   return "modified";
 }

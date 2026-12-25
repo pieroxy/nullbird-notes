@@ -53,6 +53,8 @@ describe("NoteOptions", () => {
     expect(activeSort(["code", "journal"], TAGS, RANK)).toBe("created");
     expect(activeSort(["code"], TAGS, RANK)).toBe("title");
     expect(activeSort(["other"], TAGS, RANK)).toBe("modified");
+    expect(activeSort(["code"], { code: { sort: "title-desc" } }, RANK)).toBe("title-desc");
+    expect(activeSort(["code", "journal"], { ...TAGS, journal: { sort: "unknown" } }, RANK)).toBe("title");
   });
 });
 
