@@ -1,6 +1,6 @@
 {
   "name": "notes-webapp",
-  "version": "1.5.0",
+  "version": "1.5.1",
   "description": "Notes web UI",
   "private": true,
   "scripts": {
