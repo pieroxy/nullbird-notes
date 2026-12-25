@@ -14,7 +14,7 @@
   - Google Play, 7" and 10" tablet, 1200 × 1920: `out/android-tablet-*.png`;
   - Google Play, feature graphic, 1024 × 500: `out/android-feature.png`.
 
-  Google Play's 512 × 512 icon is `src/notes-webapp/src/icons/icon-512.png`.
+  Google Play's 512 × 512 icon is `src/notes-webapp/src/notes/icons/icon-512.png`.
 
 ## Taking the screenshots
 

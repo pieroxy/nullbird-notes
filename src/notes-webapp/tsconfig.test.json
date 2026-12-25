@@ -4,12 +4,11 @@
     "module": "CommonJS",
     "moduleResolution": "node10",
     "ignoreDeprecations": "6.0",
-    "rootDir": "src/",
     "types": ["jest"],
     "noEmit": true
   },
   "include": [
-    "src/ts/**/*.ts",
-    "src/test/ts/**/*.ts"
+    "src/*/ts/**/*.ts",
+    "src/*/test/**/*.ts"
   ]
 }

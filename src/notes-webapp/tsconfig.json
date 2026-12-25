@@ -15,12 +15,12 @@
     "noUnusedLocals": true,
     "noUnusedParameters": true,
     "outDir": "bin/ts/",
-    "rootDir": "src/ts/",
+    "rootDir": "src/",
     "target": "ES2022",
     "lib": ["ES2024", "DOM", "DOM.Iterable"],
     "types": []
   },
   "include": [
-    "src/ts/**/*.ts"
+    "src/*/ts/**/*.ts"
   ]
 }

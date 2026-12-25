@@ -14,7 +14,7 @@ words, both versions are kept, one after the other, below the line
 | Path | What |
 |---|---|
 | `src/notes-core` | Java backend: embedded Tomcat, JSON API, JSON files on disk. Its modules: `common` (what the apps share), `notes` (the Notes app), `server` (starts everything, builds the runnable jar). |
-| `src/notes-webapp` | Web UI: TypeScript + mithril. Bundled into the jar. |
+| `src/notes-webapp` | Web UI: TypeScript + mithril. Bundled into the jar. In `src`: `common` (what the apps share), `notes` (the Notes app). |
 | `src/notes-ios` | iOS app (Swift). See its README. |
 | `src/notes-mac` | macOS app (Swift). See its README. |
 | `src/notes-apple` | The Apple apps' shared Swift code and its tests. See its README. |
@@ -24,9 +24,9 @@ words, both versions are kept, one after the other, below the line
 | `deploy` | systemd unit. |
 
 The web UI's icons are copied from [Lucide](https://lucide.dev) (ISC and MIT licenses, see
-`src/notes-webapp/src/licenses/lucide.txt`).
+`src/notes-webapp/src/common/licenses/lucide.txt`).
 
-The web UI's API types and calls (`src/notes-webapp/src/ts/auto/`) are generated from the
+The web UI's API types and calls (`src/notes-webapp/src/common/ts/auto/`) are generated from the
 backend's Java classes during the Maven build: never edit them.
 
 ## Build
@@ -231,7 +231,7 @@ The files are in `<dataFolder>/fonts`, with their list in `fonts.json`.
 
 The emoji button, by the note's, opens a picker with a search. By default it shows on computers
 only: phones and tablets have emojis on their keyboard. Appearance has it shown or hidden instead.
-Its list comes from Unicode, in `src/notes-webapp/src/ts/utils/EmojiData.ts`; to update it for a
+Its list comes from Unicode, in `src/notes-webapp/src/notes/ts/utils/EmojiData.ts`; to update it for a
 new Unicode release, see `src/notes-webapp/scripts/emoji-data.mjs`.
 
 ## Images

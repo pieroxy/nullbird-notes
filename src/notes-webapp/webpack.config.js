@@ -7,22 +7,22 @@ module.exports = (env, argv) => {
   const devMode = argv.mode !== 'production';
   return {
     entry: {
-      app: './src/ts/index.ts',
+      app: './src/notes/ts/index.ts',
       // /p/{token}: a published note, without the app (see PublishedPageServlet).
-      published: './src/ts/published.ts',
+      published: './src/notes/ts/published.ts',
     },
     devtool: devMode ? 'inline-source-map' : 'source-map',
     module: {
       rules: [
         {
           test: /\.ts$/,
-          include: path.resolve(__dirname, 'src/ts'),
+          include: path.resolve(__dirname, 'src'),
           use: 'ts-loader',
           exclude: /node_modules/,
         },
         {
           test: /\.s[ac]ss$/i,
-          include: path.resolve(__dirname, 'src/css'),
+          include: path.resolve(__dirname, 'src'),
           use: [
             // A file in both modes: the CSP refuses the <style> elements style-loader would inject.
             MiniCssExtractPlugin.loader,
@@ -44,11 +44,11 @@ module.exports = (env, argv) => {
     },
     plugins: [
       new HtmlWebpackPlugin({
-        template: './src/html/index.html',
+        template: './src/notes/html/index.html',
         chunks: ['app'],
       }),
       new HtmlWebpackPlugin({
-        template: './src/html/published.html',
+        template: './src/notes/html/published.html',
         filename: 'published.html',
         chunks: ['published'],
       }),
@@ -58,11 +58,11 @@ module.exports = (env, argv) => {
       // Referenced by absolute URLs from index.html, so webpack wouldn't emit them on its own.
       new CopyPlugin({
         patterns: [
-          { from: 'src/icons', to: 'icons', globOptions: { ignore: ['**/.DS_Store'] } },
-          { from: 'src/licenses', to: 'licenses' },
-          { from: 'src/pwa/manifest.webmanifest', to: 'manifest.webmanifest' },
-          { from: 'src/pwa/sw.js', to: 'sw.js' },
-          { from: 'src/compat/compat.js', to: 'compat.js' },
+          { from: 'src/notes/icons', to: 'icons', globOptions: { ignore: ['**/.DS_Store'] } },
+          { from: 'src/common/licenses', to: 'licenses' },
+          { from: 'src/notes/pwa/manifest.webmanifest', to: 'manifest.webmanifest' },
+          { from: 'src/notes/pwa/sw.js', to: 'sw.js' },
+          { from: 'src/common/compat/compat.js', to: 'compat.js' },
         ],
       }),
     ],

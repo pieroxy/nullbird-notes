@@ -57,9 +57,9 @@
             <phase>process-classes</phase>
             <configuration>
               <target>
-                <mkdir dir="${basedir}/../../notes-webapp/src/ts/auto"/>
+                <mkdir dir="${basedir}/../../notes-webapp/src/common/ts/auto"/>
                 <java failonerror="true" fork="true" classname="net.pieroxy.nullbird.api.GenerateTsStubs">
-                  <arg value="${basedir}/../../notes-webapp/src/ts/auto/ApiEndpoints.ts"/>
+                  <arg value="${basedir}/../../notes-webapp/src/common/ts/auto/ApiEndpoints.ts"/>
                   <classpath>
                     <path refid="maven.runtime.classpath"/>
                   </classpath>
@@ -75,7 +75,7 @@
             <phase>prepare-package</phase>
             <configuration>
               <target xmlns:unless="ant:unless">
-                <copy todir="${basedir}/../../notes-webapp/src/ts/auto/">
+                <copy todir="${basedir}/../../notes-webapp/src/common/ts/auto/">
                   <fileset dir="${project.build.directory}/typescript-generator/"/>
                 </copy>
                 <!-- ci, not install: exactly what package-lock.json says, which it never rewrites. -->
