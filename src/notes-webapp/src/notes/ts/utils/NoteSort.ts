@@ -1,7 +1,7 @@
 import { LocalNote } from "../../../common/ts/sync/LocalNote";
 import { isOn, PINNED } from "../../../common/ts/sync/Metadata";
 import { compareNotes, sortKey } from "../../../common/ts/sync/Outcomes";
-import { titleAndExcerpt } from "./format";
+import { titleAndExcerpt } from "../../../common/ts/utils/Title";
 import { SortOrder } from "./NoteOptions";
 
 /** As a reader expects: "Note 2" before "Note 10", "Été" next to "etc", whatever the case. */

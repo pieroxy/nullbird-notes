@@ -1,0 +1,40 @@
+import m from "mithril";
+import { icon } from "../../../common/ts/components/Icons";
+import { hasMergeMark } from "../../../common/ts/editor/MergeMarks";
+import { TaskNode } from "../sync/TaskTree";
+import { openedFrom, taskPath } from "../utils/navigation/TaskRoute";
+import { taskName } from "../utils/TaskText";
+
+export interface TaskRowAttrs {
+  node: TaskNode;
+  /** The path of the page it's on. */
+  from: string;
+  onToggle: (node: TaskNode) => void;
+}
+
+/** A task, on one line: its checkbox, then its name and how many tasks under it are open, which open it. */
+export const TaskRow: m.Component<TaskRowAttrs> = {
+  view: ({ attrs: { node, from, onToggle } }) => {
+    const name = taskName(node);
+    const done = node.done !== undefined;
+    const open = node.children.filter((child) => child.done === undefined).length;
+    return m("li.taskrow", { class: done ? "done" : "" }, [
+      m("label.taskcheck", m("input", {
+        type: "checkbox", checked: done, "aria-label": name,
+        // The task decides, not the click: completing may be asked about first.
+        onclick: (e: MouseEvent) => {
+          e.preventDefault();
+          onToggle(node);
+        },
+      })),
+      m(m.route.Link, { href: taskPath(node.id), options: openedFrom(from), class: "tasklink" }, [
+        m("span.taskname", [
+          m("span.text", name),
+          hasMergeMark(node.task.text) ? m("span.mergehint", "Changed on two devices: check it") : null,
+        ]),
+        open > 0 ? m("span.opencount", { title: open + " to do", "aria-label": open + " to do" }, open) : null,
+        icon("chevron-right"),
+      ]),
+    ]);
+  },
+};

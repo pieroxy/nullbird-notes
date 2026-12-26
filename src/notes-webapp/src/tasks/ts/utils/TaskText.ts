@@ -1,14 +1,12 @@
-import { MERGE_TAG } from "../../../common/ts/auto/Constants";
+import { titleAndExcerpt } from "../../../common/ts/utils/Title";
+import { TaskNode } from "../sync/TaskTree";
 
-/**
- * A task's text as shown and edited: without the lines the server puts above what two devices
- * changed at once and it couldn't settle (see Merge3).
- */
-export function shownText(text: string): string {
-  return isMerged(text) ? text.split("\n").filter((line) => !line.startsWith(MERGE_TAG)).join("\n") : text;
+/** A task's name: its text's first line. */
+export function taskName({ task }: TaskNode): string {
+  return titleAndExcerpt(task.text).title || "Untitled";
 }
 
-/** Whether it has such a line: to check, until it's saved again. */
-export function isMerged(text: string): boolean {
-  return text.split("\n").some((line) => line.startsWith(MERGE_TAG));
+/** A change to a text, as the Markdown view asks for: a box ticked, a merge mark removed. None: the text changed since. */
+export function changed(text: string, change: { from: number; to: number; insert?: string } | undefined): string {
+  return change ? text.slice(0, change.from) + (change.insert ?? "") + text.slice(change.to) : text;
 }

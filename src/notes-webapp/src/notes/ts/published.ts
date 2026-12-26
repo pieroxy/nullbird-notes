@@ -6,7 +6,7 @@ import { textWithImages } from "../../common/ts/editor/ImageViewer";
 import { MarkdownView } from "../../common/ts/editor/MarkdownView";
 import { splitImages } from "../../common/ts/editor/ImageData";
 import { ApiError } from "../../common/ts/utils/api/Api";
-import { titleAndRest } from "./utils/format";
+import { titleAndRest } from "../../common/ts/utils/Title";
 
 const REPOSITORY = "https://github.com/pieroxy/nullbird-notes";
 

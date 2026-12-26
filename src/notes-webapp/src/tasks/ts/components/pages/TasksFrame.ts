@@ -28,27 +28,46 @@ export interface FrameAttrs {
   title: m.Children;
   /** Left of the title. */
   back?: m.Children;
-  /** The page's own menu items, before Settings. */
-  menu?: m.Children;
+  /** The page's own buttons, before the menu. */
+  buttons?: m.Children;
+  /** Unlike the other pages: the content isn't a column to scroll, and there's no menu. */
+  fullScreen?: boolean;
+  /** What the content is of: another one starts at its own place (see Scrolled). */
+  scrollKey?: string;
 }
 
 /** What every page of tasks has: the top bar, and why the tasks aren't there when they aren't. */
-export function frame({ title, back, menu }: FrameAttrs, content: (tasks: Tasks) => m.Children): m.Children {
+export function frame({ title, back, buttons, fullScreen, scrollKey = "" }: FrameAttrs, content: (tasks: Tasks) => m.Children): m.Children {
   const tasks = openedTasks();
   return m("main.taskspage", [
     m("header.topbar", [
       back,
       m("h1", title),
       session.engine ? tasksApp.syncStatus() : phaseStatus(session.phase),
-      m(Dropdown, { label: "Menu", triggerClass: "icon", align: "right", trigger: icon("ellipsis") }, [
-        menu ? [menu, m(".menuseparator")] : null,
+      buttons,
+      fullScreen ? null : m(Dropdown, { label: "Menu", triggerClass: "icon", align: "right", trigger: icon("ellipsis") }, [
         menuItem("user-round-cog", "Settings", () => Routing.goToScreen(Endpoints.ACCOUNT)),
         Auth.isAdmin() ? menuItem("monitor-cog", "Administration", () => Routing.goToScreen(Endpoints.ADMIN)) : null,
       ]),
     ]),
-    m(".taskscontent", m(".taskscolumn", tasks ? content(tasks) : notOpened())),
+    fullScreen && tasks ? content(tasks)
+      : [m(Scrolled, { key: scrollKey }, m(".taskscolumn", tasks ? content(tasks) : notOpened()))],
   ]);
 }
+
+/** Where each page was left: opened again, back from a task on it, it's there. */
+const leftAt = new Map<string, number>();
+
+/** The content of a page, which scrolls. */
+const Scrolled: m.Component = {
+  oncreate: ({ key, dom }) => {
+    dom.scrollTop = leftAt.get(String(key)) ?? 0;
+  },
+  onremove: ({ key, dom }) => {
+    leftAt.set(String(key), dom.scrollTop);
+  },
+  view: ({ children }) => m(".taskscontent", children),
+};
 
 function notOpened(): m.Children {
   switch (session.phase) {

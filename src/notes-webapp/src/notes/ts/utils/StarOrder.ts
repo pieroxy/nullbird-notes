@@ -1,7 +1,7 @@
 import { LocalNote } from "../../../common/ts/sync/LocalNote";
 import { isOn, optionsOf, PINNED, STAR_BREAK, STAR_RANK } from "../../../common/ts/sync/Metadata";
 import { isRank, ranksToPlace } from "../../../common/ts/utils/Rank";
-import { titleAndExcerpt } from "./format";
+import { titleAndExcerpt } from "../../../common/ts/utils/Title";
 
 /**
  * The starred notes' order: each note's {@link STAR_RANK} (see Rank.ts).

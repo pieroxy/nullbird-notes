@@ -94,14 +94,15 @@ export class Tasks {
     }
   }
 
-  /** Those of the tasks under {@code id} that are done, with nothing open under them. */
-  clearable(id: string): string[] {
-    const children = this.tree().byId.get(id)?.children ?? [];
+  /** Those of the tasks under {@code id}, or of the top level, that are done with nothing open under them. */
+  clearable(id?: string): string[] {
+    const { roots, byId } = this.tree();
+    const children = id === undefined ? roots : byId.get(id)?.children ?? [];
     return children.filter((task) => [task, ...descendants(task)].every((each) => each.done !== undefined)).map((task) => task.id);
   }
 
   /** Replaces the task's text. */
-  rename(id: string, text: string) {
+  edit(id: string, text: string) {
     this.engine.edit(id, text);
   }
 

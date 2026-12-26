@@ -43,6 +43,8 @@ export interface ContentEditorAttrs {
   /** The formatting stripe shown above the text (see formatBar). */
   formatting: boolean;
   insertCommand?: InsertCommand;
+  /** Opened to type there: it takes the focus, the caret at this offset. */
+  openAt?: number;
   /** An image pasted, dropped or picked couldn't be read. */
   onImageError: (message: string) => void;
 }
@@ -513,6 +515,11 @@ export class ContentEditor implements m.ClassComponent<ContentEditorAttrs> {
     this.wasViewing = attrs.viewing;
     this.restore(attrs.id);
     if (attrs.text === "" && !attrs.viewing) this.editor.focus();
+    if (attrs.openAt !== undefined && !attrs.viewing) {
+      const anchor = Math.min(attrs.openAt, attrs.text.length);
+      this.editor.dispatch({ selection: { anchor }, effects: EditorView.scrollIntoView(anchor, { y: "center" }) });
+      this.editor.focus();
+    }
     this.showFind(attrs);
   }
 

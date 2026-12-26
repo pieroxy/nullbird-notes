@@ -1,5 +1,5 @@
-import { titleAndExcerpt, titleAndRest } from "../../ts/utils/format";
-import { MERGE_TAG } from "../../../common/ts/auto/Constants";
+import { titleAndExcerpt, titleAndRest } from "../../ts/utils/Title";
+import { MERGE_TAG } from "../../ts/auto/Constants";
 
 const DATA = "data:image/webp;base64,UklGRabcXYZ+/09==";
 const IMAGE = "![Whiteboard](" + DATA + ")";

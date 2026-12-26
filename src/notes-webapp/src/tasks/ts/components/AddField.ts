@@ -30,13 +30,15 @@ export class AddField implements m.ClassComponent<AddFieldAttrs> {
     return m("form.addfield", {
       onsubmit: (e: SubmitEvent) => {
         e.preventDefault();
-        (e.currentTarget as HTMLFormElement).querySelector("input")!.focus();
+        const input = (e.currentTarget as HTMLFormElement).querySelector("input")!;
+        input.focus();
         const text = this.text.trim();
         if (!text) {
           notify(attrs.hint);
           return;
         }
-        this.text = "";
+        // Now, not at the next redraw: what's typed until then would follow it.
+        this.text = input.value = "";
         this.added = true;
         attrs.onAdd(text);
       },

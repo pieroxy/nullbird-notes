@@ -1,5 +1,6 @@
 // Tasks' own: on top of common.scss, which comes first.
 @use "../../common/css/common";
+@use "../../common/css/editor";
 @use "../../common/css/tools" as *;
 
 .taskspage {
@@ -29,12 +30,6 @@
       font-weight: 500;
       text-overflow: ellipsis;
       white-space: nowrap;
-
-      // The name being edited takes the room there is.
-      &:has(.texteditor) {
-        flex: 1 1 100%;
-        overflow: visible;
-      }
     }
 
     .back {
@@ -49,6 +44,39 @@
 
       + h1 {
         margin-left: 0;
+      }
+    }
+
+    a.back {
+      align-items: center;
+      gap: 2px;
+      min-width: 0;
+      text-decoration: none;
+
+      svg.icon {
+        flex: none;
+      }
+    }
+
+    .backname {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    h1:empty {
+      display: none;
+    }
+
+    .iconlink {
+      display: inline-flex;
+      flex: none;
+      padding: 8px;
+      border-radius: 6px;
+      color: var(--text);
+
+      @include hover-or-pressed {
+        background: var(--bg-selected);
       }
     }
 
@@ -90,37 +118,10 @@
     list-style: none;
   }
 
-  .lists a {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    min-height: 44px;
-    padding: spaced(10px) 8px;
-    border-bottom: 1px solid var(--border);
-    color: var(--text);
-    text-decoration: none;
-
-    @include hover-or-pressed {
-      background: var(--bg-selected);
-    }
-
-    .listname {
-      flex: 1;
-      min-width: 0;
-      overflow-wrap: anywhere;
-    }
-
-    .left, svg.icon {
-      flex: none;
-      color: var(--text-muted);
-      font-size: scaled(13px);
-    }
-  }
-
   // Each row's parts are at least 44px high: a finger's size.
   .taskrow {
     display: flex;
-    align-items: flex-start;
+    align-items: stretch;
     border-bottom: 1px solid var(--border);
   }
 
@@ -142,24 +143,26 @@
     }
   }
 
-  .tasktext, .texteditor {
+  .tasklink {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 12px;
     min-width: 0;
     min-height: 44px;
-    padding: 12px 6px;
-    border: none;
-    border-radius: 0;
-    background: transparent;
+    padding: 12px 8px 12px 6px;
     color: var(--text);
     line-height: calc(20px * var(--text-scale));
-  }
+    text-decoration: none;
 
-  .tasktext {
-    flex: 1;
-    text-align: left;
-    overflow-wrap: anywhere;
+    @include hover-or-pressed {
+      background: var(--bg-selected);
+    }
 
-    .text {
-      white-space: pre-wrap;
+    .taskname {
+      flex: 1;
+      min-width: 0;
+      overflow-wrap: anywhere;
     }
 
     .mergehint {
@@ -167,46 +170,77 @@
       color: var(--status-offline);
       font-size: scaled(13px);
     }
-  }
 
-  .texteditor {
-    display: block;
-    flex: 1;
-    width: 100%;
-    overflow: hidden;
-    resize: none;
-    outline: 2px solid var(--accent);
-    outline-offset: -2px;
-  }
-
-  .topbar .texteditor {
-    min-height: 0;
-    padding: 8px;
-    border-radius: 6px;
-    font-weight: 500;
-    white-space: pre-wrap;
-  }
-
-  .deletetask {
-    flex: none;
-    justify-content: center;
-    width: 44px;
-    height: 44px;
-    color: var(--text-muted);
-
-    svg.icon {
-      width: 16px;
-      height: 16px;
+    .opencount, svg.icon {
+      flex: none;
+      color: var(--text-muted);
+      font-size: scaled(13px);
     }
   }
 
-  .task .tasks {
-    margin-left: 28px;
-  }
-
-  .task.done > .taskrow .text {
+  .taskrow.done .text {
     color: var(--text-muted);
     text-decoration: line-through;
+  }
+
+  // The task's text, as long as it is: the page scrolls, not it.
+  .taskview .mdview {
+    min-height: 44px;
+    padding: 12px 8px;
+    border-radius: 6px;
+    overflow: visible;
+    cursor: text;
+
+    @include hover-or-pressed {
+      background: var(--bg-pane);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--accent);
+    }
+
+    > :last-child {
+      margin-bottom: 0;
+    }
+
+    a {
+      cursor: pointer;
+    }
+
+    // The list's own, which a page of tasks takes from the others.
+    ul {
+      padding-left: 1.6em;
+      list-style: disc;
+    }
+
+    ul, ol {
+      margin-bottom: .75em;
+    }
+
+    li > ul, li > ol {
+      margin: 0;
+    }
+  }
+
+  .taskactions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 8px 0 16px;
+    padding: 12px 8px 0;
+    border-top: 1px solid var(--border);
+  }
+
+  // Nearly the whole page: under the bar, as wide as a text reads well.
+  .tasktexteditor {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    width: 100%;
+    max-width: 860px;
+    min-height: 0;
+    margin: 0 auto;
+    padding-bottom: var(--safe-bottom);
   }
 
   .addfield {
@@ -262,7 +296,41 @@
 
 // iOS zooms in on a field whose text is smaller than 16px, and stays zoomed.
 @media (pointer: coarse) {
-  .taskspage .addfield input, .taskspage .texteditor {
+  .taskspage .addfield input {
     font-size: max(16px, scaled(15px));
+  }
+}
+
+.movedialog {
+  .movetargets {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  form input {
+    width: 100%;
+  }
+
+  .movetargets button {
+    display: block;
+    width: 100%;
+    min-height: 44px;
+    padding: 8px;
+    border: none;
+    border-bottom: 1px solid var(--border);
+    border-radius: 0;
+    background: transparent;
+    color: var(--text);
+    text-align: left;
+    overflow-wrap: anywhere;
+
+    @include hover-or-pressed {
+      background: var(--bg-selected);
+    }
+  }
+
+  .path {
+    color: var(--text-muted);
   }
 }

@@ -31,6 +31,10 @@ export interface MarkdownViewAttrs {
   onRemoveMergeMark?: (lineStart: number) => void;
   /** Alt-clicked with a mouse, double-tapped with a finger: the source offset nearest to where. */
   onEditAt?: (pos: number) => void;
+  /** A plain click or tap edits too, or Enter: but on a link, a box or an image, or to select text. */
+  editOnClick?: boolean;
+  /** Said when there's no text. */
+  empty?: string;
 }
 
 interface Context {
@@ -97,15 +101,21 @@ export class MarkdownView implements m.ClassComponent<MarkdownViewAttrs> {
       },
       // Not followed, a link: Safari would download it on Option-click.
       onclick: (e: MouseEvent) => {
-        if (!e.altKey || this.pointerType !== "mouse" || (e.target as Element).closest("input")) return;
+        const plain = attrs.editOnClick && !(e.target as Element).closest("a, input, button, img") && !getSelection()?.toString();
+        if (!plain && (!e.altKey || this.pointerType !== "mouse" || (e.target as Element).closest("input"))) return;
         e.preventDefault();
         editAt(e, attrs.text, onEditAt);
       },
       ondblclick: (e: MouseEvent) => {
-        if (this.pointerType === "mouse" || (e.target as Element).closest("a, input")) return;
+        if (attrs.editOnClick || this.pointerType === "mouse" || (e.target as Element).closest("a, input")) return;
         editAt(e, attrs.text, onEditAt);
       },
-    } : {}, this.blocks.length ? this.blocks.map((block) => renderBlock(block, ctx)) : m("p.muted", "Empty note."));
+      onkeydown: (e: KeyboardEvent) => {
+        if (!attrs.editOnClick || e.key !== "Enter" || e.target !== e.currentTarget) return;
+        e.preventDefault();
+        onEditAt(attrs.text.length);
+      },
+    } : {}, this.blocks.length ? this.blocks.map((block) => renderBlock(block, ctx)) : m("p.muted", attrs.empty ?? "Empty note."));
   }
 }
 

@@ -1,0 +1,270 @@
+import m from "mithril";
+import { icon, iconButton } from "../../../../common/ts/components/Icons";
+import { AbstractPage } from "../../../../common/ts/components/pages/AbstractPage";
+import { ask, notify } from "../../../../common/ts/components/Toasts";
+import { ContentEditor, InsertCommand } from "../../../../common/ts/editor/ContentEditor";
+import { emojiHelperShown, TOUCH } from "../../../../common/ts/editor/Emoji";
+import { EmojiPicker } from "../../../../common/ts/editor/EmojiPicker";
+import { Formatting, formatToggle } from "../../../../common/ts/editor/FormatToggle";
+import { toggledTask } from "../../../../common/ts/editor/MarkdownTree";
+import { MarkdownView } from "../../../../common/ts/editor/MarkdownView";
+import { removedMergeMark } from "../../../../common/ts/editor/MergeMarks";
+import { Endpoints } from "../../../../common/ts/utils/navigation/Endpoints";
+import { session } from "../../sync/Session";
+import { Tasks } from "../../sync/Tasks";
+import { descendants, TaskNode } from "../../sync/TaskTree";
+import { MoveTarget, moveTargets } from "../../utils/MoveTargets";
+import { goTo, goUp, openedFrom, TaskMode, taskPath } from "../../utils/navigation/TaskRoute";
+import { changed, taskName } from "../../utils/TaskText";
+import { AddField } from "../AddField";
+import { MoveDialog } from "../MoveDialog";
+import { TaskRow } from "../TaskRow";
+import { frame, notifyDeleted, openedTasks, openTasks } from "./TasksFrame";
+
+export interface TaskPageAttrs {
+  /** None: the top level. */
+  id?: string;
+  mode?: TaskMode;
+}
+
+/**
+ * Every page of tasks, the same at any level. A task with others under it shows them, as the top
+ * level does. One with none shows what can be edited, as does any task in "edit" mode. "text" is
+ * the editor of its text. One page for all: from one to the other, what's being typed stays.
+ */
+export class TaskPage extends AbstractPage<TaskPageAttrs> {
+  private id?: string;
+  private mode?: TaskMode;
+  /** Whether the task shows those under it: decided when it opens, so that clearing them all doesn't turn the page into another. */
+  private listing?: boolean;
+  /** Whether one was added since the page opened: the field keeps the focus, on a page made anew too. */
+  private added = false;
+  private moving = false;
+  /** The text's editor, shown before its route is there: iOS brings its keyboard up only for a field focused during the tap. */
+  private openingText = false;
+  private openAt?: number;
+  private readonly formatting = new Formatting();
+  private insertCommand?: InsertCommand;
+  /** What Escape leaves: the text's editor. */
+  private closeText?: () => void;
+  private readonly onKeyDown = (e: KeyboardEvent) => {
+    if (e.key !== "Escape" || e.defaultPrevented || e.isComposing || !this.closeText) return;
+    // Theirs first.
+    if (document.querySelector(".imageviewer, .dropdownpanel")) return;
+    this.closeText();
+  };
+
+  oninit({ attrs }: m.Vnode<TaskPageAttrs>) {
+    this.id = attrs.id;
+    this.mode = attrs.mode;
+    openTasks();
+  }
+
+  oncreate() {
+    document.addEventListener("keydown", this.onKeyDown);
+  }
+
+  onremove() {
+    document.removeEventListener("keydown", this.onKeyDown);
+  }
+
+  onbeforeupdate({ attrs }: m.Vnode<TaskPageAttrs>) {
+    if (attrs.id !== this.id) {
+      this.id = attrs.id;
+      this.listing = undefined;
+      this.added = false;
+      this.moving = false;
+      this.openingText = false;
+    }
+    // Left for another mode: back from it, a phone's keyboard stays down.
+    if (attrs.mode !== this.mode && attrs.mode !== undefined) this.added = false;
+    this.mode = attrs.mode;
+    // Its route is there, or Back was faster.
+    if (attrs.mode === "text" || !location.hash.endsWith("/text")) this.openingText = false;
+    if (attrs.mode !== "text" && !this.openingText) this.openAt = undefined;
+  }
+
+  getPageTitle({ attrs }: m.Vnode<TaskPageAttrs>): string {
+    const node = openedTasks()?.tree().byId.get(attrs.id ?? "");
+    return node ? taskName(node) : "Tasks";
+  }
+
+  /** Always both, for mithril to keep the page when it changes: the field being typed in with it. */
+  render({ attrs }: m.Vnode<TaskPageAttrs>): m.Children {
+    const tasks = openedTasks();
+    const node = tasks?.tree().byId.get(attrs.id ?? "");
+    return [this.page(attrs, tasks, node), this.moving && tasks && node ? this.moveDialog(tasks, node) : null];
+  }
+
+  private page(attrs: TaskPageAttrs, tasks: Tasks | undefined, node: TaskNode | undefined): m.Children {
+    this.closeText = undefined;
+    if (attrs.id === undefined) return frame({ title: "Tasks" }, (opened) => this.list(opened));
+    if (!tasks || !node) return frame({ back: back(Endpoints.HOME, "Tasks"), title: "" }, missing);
+    this.listing ??= node.children.length > 0;
+    if (attrs.mode === "text" || this.openingText) return this.textEditor(tasks, node);
+    const above = node.parent ? taskName(node.parent) : "Tasks";
+    const abovePath = taskPath(node.parent?.id);
+    if (!this.listing || attrs.mode === "edit") {
+      const fromList = this.listing && attrs.mode === "edit";
+      return frame({
+        back: fromList ? back(taskPath(node.id), taskName(node), true) : back(abovePath, above, true),
+        title: "", scrollKey: node.id + (fromList ? "/edit" : ""),
+      }, () => this.edit(tasks, node, attrs.mode));
+    }
+    return frame({
+      back: back(abovePath, above), title: taskName(node), scrollKey: node.id,
+      buttons: m(m.route.Link, { href: taskPath(node.id, "edit"), options: openedFrom(taskPath(node.id)), class: "iconlink", title: "Edit the task", "aria-label": "Edit the task" },
+        icon("sliders-horizontal")),
+    }, () => this.list(tasks, node));
+  }
+
+  /** The tasks under {@code node}, or of the top level: those to do, a field to add some, then those done, last done first. */
+  private list(tasks: Tasks, node?: TaskNode): m.Children {
+    const nodes = node ? node.children : tasks.tree().roots;
+    const todo = nodes.filter((task) => task.done === undefined);
+    const done = nodes.filter((task) => task.done !== undefined).sort((a, b) => (a.done! < b.done! ? 1 : -1));
+    const clearable = tasks.clearable(node?.id);
+    const show = (rows: TaskNode[]) => m("ul.tasks", rows.map((row) =>
+      m(TaskRow, { key: row.id, node: row, from: taskPath(node?.id), onToggle: (task) => void toggle(tasks, task) })));
+    return [
+      m(".above", [
+        !node && nodes.length === 0 ? m(".pagemessage", "No tasks yet: add your first one below.") : null,
+        show(todo),
+      ]),
+      this.addField(tasks, node, "Add a task"),
+      done.length > 0 ? m("section.donetasks", [
+        m(".donehead", [
+          m("h2", "Done (" + done.length + ")"),
+          clearable.length > 0 ? m("button.link", {
+            type: "button", title: "Delete the tasks done",
+            onclick: () => notifyDeleted("Cleared " + count(clearable.length, "task") + ".", tasks, tasks.delete(...clearable)),
+          }, "Clear") : null,
+        ]),
+        show(done),
+      ]) : null,
+    ];
+  }
+
+  /** One per task: what's typed in it doesn't follow to another. It stays, focused, when the first one added makes the page a list. */
+  private addField(tasks: Tasks, node: TaskNode | undefined, label: string): m.Children {
+    return [m(AddField, {
+      key: node?.id ?? "", label, hint: "Type the task first.", focused: this.added,
+      onAdd: (text) => {
+        tasks.create(text, node?.id);
+        this.added = true;
+        if (!node) return;
+        this.listing = true;
+        const path = taskPath(node.id);
+        if (m.route.get() !== path) m.route.set(path, null, { replace: true });
+      },
+    })];
+  }
+
+  /** The task itself: its text, which opens its editor, and what else can be done with it. */
+  private edit(tasks: Tasks, node: TaskNode, mode: TaskMode | undefined): m.Children {
+    const { id, task: { text } } = node;
+    return [
+      m(".above", [
+        m(".taskview", m(MarkdownView, {
+          text, monospace: false, empty: "No text yet: tap to write.", editOnClick: true,
+          onToggleTask: (marker) => tasks.edit(id, changed(text, toggledTask(text, marker))),
+          onRemoveMergeMark: (lineStart) => tasks.edit(id, changed(text, removedMergeMark(text, lineStart))),
+          onEditAt: (pos) => {
+            goTo(taskPath(id, "text"), taskPath(id, mode));
+            this.openingText = true;
+            this.openAt = pos;
+            m.redraw.sync();
+          },
+        })),
+        m(".taskactions", [
+          m("button.secondary", { type: "button", onclick: () => (this.moving = true) }, "Move to…"),
+          m("button.secondary.delete", { type: "button", onclick: () => deleteTask(tasks, node) }, "Delete"),
+        ]),
+      ]),
+      node.children.length === 0 ? this.addField(tasks, node, "Add a subtask") : null,
+    ];
+  }
+
+  private textEditor(tasks: Tasks, node: TaskNode): m.Children {
+    const { id, task: { text } } = node;
+    const close = () => goUp(taskPath(id, this.listing ? "edit" : undefined));
+    this.closeText = close;
+    const insert = (inserted: string, focus: boolean) => {
+      this.insertCommand = { text: inserted, focus, seq: (this.insertCommand?.seq ?? 0) + 1 };
+    };
+    return frame({
+      back: iconButton("x", "Close (Escape)", close, "back"), title: "", fullScreen: true,
+      buttons: [
+        emojiHelperShown("auto", matchMedia(TOUCH).matches) ? m(EmojiPicker, { onPick: insert, onClose: () => insert("", true) }) : null,
+        formatToggle(this.formatting),
+      ],
+    }, () => m(".tasktexteditor", m(ContentEditor, {
+      id, text, monospace: false, nowrap: false, markdown: true, viewing: false, openAt: this.openAt,
+      onView: () => undefined,
+      onEdit: (edited) => tasks.edit(id, edited),
+      formatting: this.formatting.shown(),
+      insertCommand: this.insertCommand,
+      onImageError: (message) => notify(message),
+    })));
+  }
+
+  private moveDialog(tasks: Tasks, node: TaskNode): m.Children {
+    const tree = tasks.tree();
+    return m(MoveDialog, {
+      name: taskName(node), targets: moveTargets(tree, node),
+      onMove: (target: MoveTarget) => {
+        const before = { parent: node.parent?.id, index: (node.parent?.children ?? tree.roots).findIndex((sibling) => sibling.id === node.id) };
+        this.moving = false;
+        if (!tasks.move(node.id, target.id, Infinity)) {
+          notify("It can't move there any more: another device changed those tasks.");
+          return;
+        }
+        notify(target.id === undefined ? "Moved to the top level." : "Moved under “" + target.name + "”.", () => {
+          tasks.move(node.id, before.parent, before.index);
+        });
+      },
+      onClose: () => (this.moving = false),
+    });
+  }
+}
+
+/** To the page above: its name with it, where the page itself shows none at the top. */
+function back(path: string, name: string, named = false): m.Children {
+  return m("a.back", {
+    href: "#!" + path, title: "Back to " + name, "aria-label": "Back to " + name,
+    onclick: (e: MouseEvent) => {
+      if (e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return;
+      e.preventDefault();
+      goUp(path);
+    },
+  }, [icon("chevron-left"), named ? m("span.backname", name) : null]);
+}
+
+function count(n: number, what: string): string {
+  return n + " " + what + (n === 1 ? "" : "s");
+}
+
+/** Completing a task leaves the open ones under it open: only if that's fine. */
+async function toggle(tasks: Tasks, node: TaskNode) {
+  if (node.done !== undefined) {
+    tasks.reopen(node.id);
+    return;
+  }
+  const open = tasks.openSubtasks(node.id);
+  if (open === 0 || await ask("“" + taskName(node) + "” still has " + count(open, "open task") + " under it. Complete it anyway?",
+    { action: "Complete" })) tasks.complete(node.id);
+}
+
+function deleteTask(tasks: Tasks, node: TaskNode) {
+  const under = descendants(node).length;
+  const deleted = tasks.delete(node.id);
+  goUp(taskPath(node.parent?.id));
+  notifyDeleted("Deleted “" + taskName(node) + "”" + (under > 0 ? " and " + count(under, "task") + " under it" : "") + ".", tasks, deleted);
+}
+
+function missing(): m.Children {
+  return m(".pagemessage", session.engine?.status().state === "starting" ? "Loading…" : [
+    m("p", "This task was deleted, or isn't on this device yet."),
+    m(m.route.Link, { href: Endpoints.HOME }, "All tasks"),
+  ]);
+}

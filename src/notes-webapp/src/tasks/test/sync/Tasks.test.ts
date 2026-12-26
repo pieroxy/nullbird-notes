@@ -152,7 +152,7 @@ describe("Tasks", () => {
     const deleted = laptop.tasks.delete(eggs);
     await until(() => laptop.engine.get(eggs)?.pending?.deleted === true);
     await laptop.tasks.undelete(deleted);
-    laptop.tasks.rename(food, "Groceries");
+    laptop.tasks.edit(food, "Groceries");
     await until(() => shown(phone) === "Groceries(Milk(Oat) Eggs+) Bills");
     await synced(laptop);
     expect(shown(laptop)).toBe("Groceries(Milk(Oat) Eggs+) Bills");
@@ -185,6 +185,9 @@ describe("Tasks", () => {
     expect(laptop.tasks.clearable(food)).toEqual([eggs]);
     laptop.tasks.complete(oat);
     expect(laptop.tasks.clearable(food)).toEqual([milk, eggs]);
+    expect(laptop.tasks.clearable()).toEqual([]);
+    laptop.tasks.complete(food);
+    expect(laptop.tasks.clearable()).toEqual([food]);
   });
 
   test("a new task never shows without its parent on the other device", async () => {
