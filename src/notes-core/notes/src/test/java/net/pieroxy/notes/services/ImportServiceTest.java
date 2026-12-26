@@ -37,9 +37,9 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.logging.Handler;
 import java.util.logging.Level;
 import java.util.logging.LogRecord;
@@ -65,7 +65,7 @@ public class ImportServiceTest {
   private final MovableClock clock = new MovableClock();
   private NoteStoreService stores;
   private ImportService imports;
-  private final List<LogRecord> logs = new ArrayList<>();
+  private final List<LogRecord> logs = new CopyOnWriteArrayList<>();
   private final Handler handler = new Handler() {
     @Override
     public void publish(LogRecord record) {
