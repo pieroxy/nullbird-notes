@@ -28,6 +28,8 @@ import org.junit.rules.TemporaryFolder;
 
 import java.io.File;
 import java.io.IOException;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 
@@ -98,6 +100,48 @@ public class TaskServiceTest {
     unset(A, "done");
     unset(A, "parent");
     assertEquals(Map.of("rank", "k"), options(A));
+  }
+
+  private void expect(String message, Instant now, String... left) throws IOException {
+    service.deleteExpired(now);
+    assertEquals(message, List.of(left), stores.getStore("alice").list().stream().filter(task -> !task.deleted()).map(NoteMeta::id).sorted().toList());
+  }
+
+  @Test
+  public void aDayAfterItsCompletionATaskIsDeletedWhereItsParentSaysSo() throws IOException {
+    Instant dayLater = Instant.parse(NOON).plus(Duration.ofDays(1));
+    set(B, Map.of("parent", A, "done", NOON));
+    set(C, Map.of("done", NOON));
+    expect("nothing says so", dayLater, A, B, C);
+    set(A, Map.of("whenDone", "move"));
+    expect("only shown apart", dayLater, A, B, C);
+
+    set(A, Map.of("whenDone", "expire"));
+    expect("not a day yet", dayLater.minusSeconds(1), A, B, C);
+    unset(B, "done");
+    expect("open again", dayLater, A, B, C);
+    set(B, Map.of("done", NOON));
+    expect("neither its parent, nor one at the top level", dayLater, A, C);
+  }
+
+  @Test
+  public void aCompletedTaskWaitsForThoseUnderIt() throws IOException {
+    Instant dayLater = Instant.parse(NOON).plus(Duration.ofDays(1));
+    set(A, Map.of("whenDone", "expire"));
+    set(B, Map.of("parent", A, "done", NOON));
+    set(C, Map.of("parent", B));
+    expect("one is open", dayLater, A, B, C);
+    set(C, Map.of("done", "2026-12-26T18:00:00Z"));
+    expect("done later", dayLater, A, B, C);
+    expect("together", dayLater.plus(Duration.ofHours(6)), A);
+  }
+
+  @Test
+  public void nothingExpiresUnderADeletedTask() throws IOException {
+    set(A, Map.of("whenDone", "expire"));
+    set(B, Map.of("parent", A, "done", NOON));
+    delete(A);
+    expect("at the top level, as the app shows it", Instant.parse(NOON).plus(Duration.ofDays(2)), B, C);
   }
 
   @Test

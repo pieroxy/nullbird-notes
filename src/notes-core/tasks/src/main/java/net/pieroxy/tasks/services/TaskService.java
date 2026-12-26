@@ -4,14 +4,23 @@ import net.pieroxy.nullbird.services.SyncService;
 import net.pieroxy.nullbird.storage.NoteMeta;
 import net.pieroxy.nullbird.storage.UserNoteStore;
 import net.pieroxy.nullbird.sync.MetaChange;
+import net.pieroxy.nullbird.sync.NoteChange;
 
+import java.io.IOException;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
+import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.regex.Pattern;
 
@@ -23,8 +32,83 @@ public class TaskService extends SyncService {
   /** As Rank.ts: with a "0" at the end, there could be no rank before it. */
   private static final Pattern RANK_PATTERN = Pattern.compile("[0-9A-Za-z]*[1-9A-Za-z]");
 
+  /** How long a completed task stays, where they expire. The web app has the same (Tasks.ts). */
+  static final Duration DONE_KEPT = Duration.ofDays(1);
+  private static final Duration FIRST_CHECK = Duration.ofMinutes(1);
+  private static final Duration CHECK_PERIOD = Duration.ofMinutes(15);
+
+  private ScheduledExecutorService cleaner;
+
   public TaskService() {
     super(FOLDER);
+  }
+
+  @Override
+  public void start() {
+    cleaner = Executors.newSingleThreadScheduledExecutor(r -> {
+      Thread thread = new Thread(r, "expired-tasks");
+      thread.setDaemon(true);
+      return thread;
+    });
+    cleaner.scheduleAtFixedRate(() -> deleteExpired(Instant.now()), FIRST_CHECK.toMillis(), CHECK_PERIOD.toMillis(), TimeUnit.MILLISECONDS);
+  }
+
+  @Override
+  public void destroy() {
+    if (cleaner != null) cleaner.shutdownNow();
+    super.destroy();
+  }
+
+  /**
+   * Deletes every user's tasks completed for {@link #DONE_KEPT}, where their parent says so, with
+   * those under them: only once they all are, so never an open one. One user failing doesn't stop
+   * the others.
+   */
+  void deleteExpired(Instant now) {
+    for (String username : noteStores.usernamesWithData()) {
+      try {
+        int deleted = together(username, () -> deleteExpired(username, now));
+        if (deleted > 0) LOGGER.info("Deleted " + deleted + " task(s) of " + username + " completed more than " + DONE_KEPT.toHours() + " h ago");
+      } catch (Exception e) {
+        LOGGER.log(Level.SEVERE, "Could not delete the expired tasks of " + username, e);
+      }
+    }
+  }
+
+  private int deleteExpired(String username, Instant now) throws IOException {
+    Map<String, NoteMeta> tasks = new HashMap<>();
+    Map<String, List<NoteMeta>> children = new HashMap<>();
+    for (NoteMeta task : noteStores.getStore(username).list()) {
+      if (task.deleted()) continue;
+      tasks.put(task.id(), task);
+      String parent = task.options().get(TaskOptions.PARENT);
+      if (parent != null) children.computeIfAbsent(parent, id -> new ArrayList<>()).add(task);
+    }
+    // One may be under another that expires too: once each.
+    Map<String, NoteMeta> expired = new HashMap<>();
+    children.forEach((parentId, under) -> {
+      NoteMeta parent = tasks.get(parentId);
+      if (parent == null || !TaskOptions.EXPIRE.equals(parent.options().get(TaskOptions.WHEN_DONE))) return;
+      for (NoteMeta task : under) {
+        Map<String, NoteMeta> all = new HashMap<>();
+        addWithThoseUnder(task, children, all);
+        if (all.values().stream().allMatch(each -> isExpired(each, now))) expired.putAll(all);
+      }
+    });
+    for (NoteMeta task : expired.values()) {
+      push(username, "server", new NoteChange(UUID.randomUUID().toString(), task.id(), task.revision(), null, null, null, null, true, null));
+    }
+    return expired.size();
+  }
+
+  private static void addWithThoseUnder(NoteMeta task, Map<String, List<NoteMeta>> children, Map<String, NoteMeta> all) {
+    if (all.put(task.id(), task) != null) return;
+    for (NoteMeta child : children.getOrDefault(task.id(), List.of())) addWithThoseUnder(child, children, all);
+  }
+
+  private static boolean isExpired(NoteMeta task, Instant now) {
+    String done = task.options().get(TaskOptions.DONE);
+    return done != null && !Instant.parse(done).plus(DONE_KEPT).isAfter(now);
   }
 
   @Override

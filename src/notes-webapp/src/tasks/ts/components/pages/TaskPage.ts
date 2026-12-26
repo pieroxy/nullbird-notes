@@ -31,6 +31,7 @@ export interface TaskPageAttrs {
 const WHEN_DONE_CHOICES: { value: WhenDone; label: string }[] = [
   { value: undefined, label: "Leave it in place" },
   { value: "move", label: "Move it to Done" },
+  { value: "expire", label: "Move it to Done, delete it after a day" },
   { value: "delete", label: "Delete it" },
 ];
 
@@ -282,12 +283,19 @@ function complete(tasks: Tasks, id: string) {
   else notifyDeleted("Completed and deleted “" + taskName(node) + "”.", tasks, tasks.delete(id));
 }
 
-/** Those completed before go too, if they're to be deleted: only if that's fine. */
+/** Those completed before go too, if they're to be deleted, or have been done for a day where they expire: only if that's fine. */
 async function setWhenDone(tasks: Tasks, { id }: TaskNode, whenDone: WhenDone) {
-  const there = whenDone === "delete" ? tasks.clearable(id) : [];
-  if (there.length > 0 && !await ask("This also deletes the " + count(there.length, "subtask") + " already completed.", { action: "Delete" })) return;
+  const expire = whenDone === "expire";
+  const there = whenDone === "delete" ? tasks.clearable(id) : expire ? tasks.expired(id) : [];
+  if (there.length > 0 && !await ask("This also deletes the " + count(there.length, "subtask") + (expire ? " completed more than a day ago." : " already completed."),
+    { action: "Delete", danger: expire })) return;
   tasks.setWhenDone(id, whenDone);
-  if (there.length > 0) notifyDeleted("Deleted " + count(there.length, "completed subtask") + ".", tasks, tasks.delete(...there));
+  if (there.length === 0) return;
+  const deleted = tasks.delete(...there);
+  const message = "Deleted " + count(there.length, "completed subtask") + ".";
+  // Undone, they'd expire again at once.
+  if (expire) notify(message);
+  else notifyDeleted(message, tasks, deleted);
 }
 
 function deleteTask(tasks: Tasks, node: TaskNode) {

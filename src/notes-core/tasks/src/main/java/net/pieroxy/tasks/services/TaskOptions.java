@@ -13,8 +13,10 @@ public final class TaskOptions {
 
   /** What becomes of the tasks right under it once completed: one of {@link #WHEN_DONE_VALUES}; absent: they stay in their place. */
   public static final String WHEN_DONE = "whenDone";
-  /** Shown apart, or deleted at once. The web app does it. */
-  public static final Set<String> WHEN_DONE_VALUES = Set.of("move", "delete");
+  /** Shown apart, then deleted a day later by the server (see TaskService#deleteExpired). */
+  public static final String EXPIRE = "expire";
+  /** The others are up to the web app: shown apart, or deleted at once. */
+  public static final Set<String> WHEN_DONE_VALUES = Set.of("move", "delete", EXPIRE);
 
   private TaskOptions() {}
 }

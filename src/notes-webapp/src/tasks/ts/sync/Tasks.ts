@@ -3,6 +3,9 @@ import { SyncEngine } from "../../../common/ts/sync/SyncEngine";
 import { ranksToPlace } from "../../../common/ts/utils/Rank";
 import { descendants, DONE, PARENT, RANK, TaskNode, TaskTree, taskTree, WHEN_DONE, WhenDone } from "./TaskTree";
 
+/** How long a completed task stays, where they expire: as the server has it (TaskService.java). */
+const DONE_KEPT = 24 * 3600 * 1000;
+
 /** A task as it was when deleted. */
 export interface DeletedTask {
   id: string;
@@ -53,7 +56,8 @@ export class Tasks {
   ordered(id?: string): TaskNode[] {
     const { roots, byId } = this.tree();
     const node = byId.get(id ?? "");
-    return (node?.children ?? roots).filter((task) => node?.whenDone !== "move" || task.done === undefined);
+    const apart = node?.whenDone === "move" || node?.whenDone === "expire";
+    return (node?.children ?? roots).filter((task) => !apart || task.done === undefined);
   }
 
   /** Moves a task to {@code index} among those {@link ordered} with it: any others, done and shown apart, don't count. */
@@ -116,6 +120,16 @@ export class Tasks {
     const { roots, byId } = this.tree();
     const children = id === undefined ? roots : byId.get(id)?.children ?? [];
     return children.filter((task) => [task, ...descendants(task)].every((each) => each.done !== undefined)).map((task) => task.id);
+  }
+
+  /** Those {@link clearable} that the server would delete at once, if they expired there: done for a day, with all those under them. */
+  expired(id: string): string[] {
+    const { byId } = this.tree();
+    const before = Date.now() - DONE_KEPT;
+    return this.clearable(id).filter((each) => {
+      const task = byId.get(each)!;
+      return [task, ...descendants(task)].every(({ done }) => Date.parse(done!) <= before);
+    });
   }
 
   setWhenDone(id: string, whenDone: WhenDone) {

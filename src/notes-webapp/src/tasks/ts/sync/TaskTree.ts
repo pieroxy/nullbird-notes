@@ -12,8 +12,11 @@ export const DONE = "done";
 /** What becomes of the tasks right under it once completed (see {@link WhenDone}). */
 export const WHEN_DONE = "whenDone";
 
-/** "move": shown apart, under the others. "delete": deleted at once. None: they stay in their place. */
-export type WhenDone = "move" | "delete" | undefined;
+/**
+ * "move": shown apart, under the others. "expire": the same, then the server deletes them a day
+ * later. "delete": deleted at once. None: they stay in their place.
+ */
+export type WhenDone = "move" | "expire" | "delete" | undefined;
 
 /** A task, and those under it, in the user's order. */
 export interface TaskNode {
@@ -46,7 +49,7 @@ export function taskTree(tasks: Iterable<LocalNote>): TaskTree {
     const { [PARENT]: parent, [RANK]: rank, [DONE]: done, [WHEN_DONE]: whenDone } = optionsOf(task);
     byId.set(task.id, {
       id: task.id, task, rank: rank !== undefined && isRank(rank) ? rank : undefined, done,
-      whenDone: whenDone === "move" || whenDone === "delete" ? whenDone : undefined, children: [],
+      whenDone: whenDone === "move" || whenDone === "expire" || whenDone === "delete" ? whenDone : undefined, children: [],
     });
     if (parent !== undefined) parentIds.set(task.id, parent);
   }

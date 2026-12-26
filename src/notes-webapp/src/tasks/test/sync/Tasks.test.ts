@@ -219,6 +219,19 @@ describe("Tasks", () => {
     expect(laptop.tasks.clearable()).toEqual([food]);
   });
 
+  test("those done for a day expire, with all those under them", async () => {
+    const { laptop, food, milk, oat, eggs } = await twoDevices();
+    laptop.tasks.complete(milk);
+    laptop.tasks.complete(eggs);
+    jest.setSystemTime(Date.now() + 20 * 3600 * 1000);
+    laptop.tasks.complete(oat);
+    expect(laptop.tasks.expired(food)).toEqual([]);
+    jest.setSystemTime(Date.now() + 4 * 3600 * 1000);
+    expect(laptop.tasks.expired(food)).toEqual([eggs]);
+    jest.setSystemTime(Date.now() + 20 * 3600 * 1000);
+    expect(laptop.tasks.expired(food)).toEqual([milk, eggs]);
+  });
+
   test("a new task never shows without its parent on the other device", async () => {
     const { laptop, phone, food } = await twoDevices();
     const seen = new Set<string>();
