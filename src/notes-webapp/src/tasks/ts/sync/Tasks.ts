@@ -1,6 +1,14 @@
+import { optionsOf } from "../../../common/ts/sync/Metadata";
 import { SyncEngine } from "../../../common/ts/sync/SyncEngine";
 import { ranksToPlace } from "../../../common/ts/utils/Rank";
 import { descendants, DONE, PARENT, RANK, TaskTree, taskTree } from "./TaskTree";
+
+/** A task as it was when deleted. */
+export interface DeletedTask {
+  id: string;
+  text: string;
+  options: { [key: string]: string };
+}
 
 /** The user's tasks, on top of the sync engine: every change shows at once, then syncs as a note's. */
 export class Tasks {
@@ -57,10 +65,44 @@ export class Tasks {
     if (this.tree().byId.get(id)?.done !== undefined) this.engine.setOptionValue(id, DONE, undefined);
   }
 
-  /** Deletes the task and every task under it. */
-  delete(id: string) {
-    const node = this.tree().byId.get(id);
-    if (node) for (const task of [node, ...descendants(node)]) this.engine.delete(task.id);
+  /** Deletes the tasks and every task under them. @return what {@link undelete} brings back. */
+  delete(...ids: string[]): DeletedTask[] {
+    const { byId } = this.tree();
+    const nodes = new Set(ids.map((id) => byId.get(id)).filter((node) => node !== undefined).flatMap((node) => [node, ...descendants(node)]));
+    const deleted = [...nodes].map(({ id, task }) => ({ id, text: task.text, options: optionsOf(task) }));
+    for (const { id } of deleted) this.engine.delete(id);
+    return deleted;
+  }
+
+  /**
+   * Undoes a delete: those tasks, and no other. One the server never had is gone from here too: it's
+   * made again, under another ID.
+   */
+  async undelete(deleted: DeletedTask[]) {
+    const again = new Map<string, string>();
+    for (const { id, text } of deleted) {
+      if (this.engine.get(id)) continue;
+      const made = this.engine.create();
+      again.set(id, made);
+      this.engine.edit(made, text);
+    }
+    for (const { id, options } of deleted) {
+      if (!again.has(id)) await this.engine.restore(id);
+      const parent = again.get(options[PARENT]);
+      // All of them again: the server ignored those set just before the delete, if they came after it.
+      this.engine.setOptionValues(again.get(id) ?? id, parent ? { ...options, [PARENT]: parent } : options);
+    }
+  }
+
+  /** Those of the tasks under {@code id} that are done, with nothing open under them. */
+  clearable(id: string): string[] {
+    const children = this.tree().byId.get(id)?.children ?? [];
+    return children.filter((task) => [task, ...descendants(task)].every((each) => each.done !== undefined)).map((task) => task.id);
+  }
+
+  /** Replaces the task's text. */
+  rename(id: string, text: string) {
+    this.engine.edit(id, text);
   }
 
   /**

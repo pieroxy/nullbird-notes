@@ -691,11 +691,15 @@ export class SyncEngine {
       this.notes.set(note.id, note);
       saved.set(note.id, note);
     }
-    // Small: no budget, only the count limit.
+    // Small: no budget, only the count limit. A new note's go along with its text, which the server
+    // applies first: other devices get both at once.
     const metaChanges: MetaChange[] = [];
-    for (const candidate of candidates.filter((note) => note.pendingMeta || hasMetaToPush(note))) {
+    const sent = new Set(changes.filter((change) => !change.deleted).map((change) => change.noteId));
+    for (const candidate of candidates.filter((note) => note.pendingMeta || hasMetaToPush(note) || (note.metaOps && sent.has(note.id)))) {
       if (metaChanges.length >= MAX_CHANGES_PER_PUSH) break;
       const current = this.notes.get(candidate.id)!;
+      // Its delete is in this push.
+      if (!current.pendingMeta && current.pending?.deleted) continue;
       const note = current.pendingMeta ? current : prepareMeta(current, uuid());
       metaChanges.push(metaChangeOf(note));
       this.notes.set(note.id, note);

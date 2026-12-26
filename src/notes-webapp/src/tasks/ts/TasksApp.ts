@@ -1,16 +1,17 @@
 import { HostApp } from "../../common/ts/utils/HostApp";
+import { sessionApp } from "../../common/ts/utils/SessionApp";
 import { logo } from "./components/Logo";
+import { session } from "./sync/Session";
 
-/** The Tasks app, for the pages it shares with others. It has no data yet: nothing to sync, or to lose on logging out. */
+const NAMES = { item: "task", items: "tasks" };
+
+/** The Tasks app, for the pages it shares with others. Its data: the user's tasks, kept as notes are (see NotesSession). */
 export const tasksApp: HostApp = {
   name: "Tasks",
-  item: "task",
-  items: "tasks",
+  ...NAMES,
+  ...sessionApp(NAMES, session),
   emojiButton: false,
   logo,
-  open: () => undefined,
-  syncStatus: () => null,
   settingsSections: () => [],
-  confirmLogout: async () => true,
-  forget: async () => undefined,
+  forget: (username) => session.destroy(username),
 };

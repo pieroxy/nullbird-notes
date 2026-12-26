@@ -1,6 +1,7 @@
 package net.pieroxy.nullbird.api;
 
 import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import net.pieroxy.nullbird.utils.Hashes;
 import org.junit.After;
@@ -11,6 +12,8 @@ import org.junit.rules.TemporaryFolder;
 import java.io.File;
 import java.net.InetAddress;
 import java.net.ServerSocket;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
@@ -113,6 +116,29 @@ public class TasksAppTest {
   private static String move(String changeId, String id, String parent) {
     return "{\"deviceId\":\"d\",\"changes\":[],\"metaChanges\":[{\"changeId\":\"" + changeId + "\",\"noteId\":\"" + id
         + "\",\"setOptions\":{\"parent\":\"" + parent + "\"}}]}";
+  }
+
+  @Test
+  public void anotherDeviceNeverGetsNewTasksWithoutTheirParent() throws Exception {
+    TestServer.Client laptop = withTasks().tasksClient(server.client()).login("alice", "alice-password");
+    TestServer.Client phone = server.tasksClient(server.client()).login("alice", "alice-password");
+    laptop.post("Push", push("list", 0, "Groceries", "home"));
+    CompletableFuture<TestServer.Response> poll = phone.getAsync("Changes", "{\"since\":2,\"wait\":true}");
+    Thread.sleep(300);
+
+    List<String> texts = new ArrayList<>();
+    List<String> parents = new ArrayList<>();
+    for (int i = 10; i < 60; i++) {
+      String id = "222222" + i + ID.substring(8);
+      texts.add("{\"changeId\":\"t" + i + "\",\"noteId\":\"" + id + "\",\"baseRevision\":0,\"deleted\":false,\"content\":\"x\",\"contentHash\":\""
+          + Hashes.sha256("x") + "\"}");
+      parents.add("{\"changeId\":\"p" + i + "\",\"noteId\":\"" + id + "\",\"setOptions\":{\"parent\":\"" + ID + "\"}}");
+    }
+    laptop.post("Push", "{\"deviceId\":\"d\",\"changes\":" + texts + ",\"metaChanges\":" + parents + "}");
+
+    JsonArray items = poll.get(10, TimeUnit.SECONDS).result().getAsJsonArray("notes");
+    assertEquals("all at once", 50, items.size());
+    for (JsonElement item : items) assertEquals(ID, item.getAsJsonObject().getAsJsonObject("options").get("parent").getAsString());
   }
 
   @Test

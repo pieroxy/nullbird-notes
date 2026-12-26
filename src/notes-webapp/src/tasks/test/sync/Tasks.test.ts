@@ -135,6 +135,67 @@ describe("Tasks", () => {
     await until(() => shown(laptop) === "Food(Milk(Oat) Eggs) Bills");
   });
 
+  test("undoing a delete brings back what it deleted, and no more", async () => {
+    const { laptop, phone, food, eggs, bills } = await twoDevices();
+    laptop.tasks.delete(eggs);
+    laptop.tasks.complete(bills);
+    const deleted = laptop.tasks.delete(food, bills);
+    await until(() => shown(phone) === "");
+    await laptop.tasks.undelete(deleted);
+    await until(() => [laptop, phone].every((d) => shown(d) === "Food(Milk(Oat)) Bills+"));
+  });
+
+  test("ticked, deleted, then undone while the server can't be reached: still ticked", async () => {
+    const { laptop, phone, food, eggs } = await twoDevices();
+    server.failNext = 6;
+    laptop.tasks.complete(eggs);
+    const deleted = laptop.tasks.delete(eggs);
+    await until(() => laptop.engine.get(eggs)?.pending?.deleted === true);
+    await laptop.tasks.undelete(deleted);
+    laptop.tasks.rename(food, "Groceries");
+    await until(() => shown(phone) === "Groceries(Milk(Oat) Eggs+) Bills");
+    await synced(laptop);
+    expect(shown(laptop)).toBe("Groceries(Milk(Oat) Eggs+) Bills");
+  });
+
+  test("undoes the delete of tasks the server never had, in their place", async () => {
+    const { laptop, phone, food, eggs } = await twoDevices();
+    server.failNext = 1_000;
+    laptop.tasks.create("Bread", food);
+    const list = laptop.tasks.create("Hardware");
+    const nails = laptop.tasks.create("Nails", list);
+    laptop.tasks.create("Steel", nails);
+    laptop.tasks.move(eggs, list, 5);
+    laptop.tasks.complete(nails);
+    const before = shown(laptop);
+    expect(before).toBe("Food(Milk(Oat) Bread) Bills Hardware(Nails+(Steel) Eggs)");
+
+    const deleted = laptop.tasks.delete(list);
+    expect(shown(laptop)).toBe("Food(Milk(Oat) Bread) Bills");
+    await laptop.tasks.undelete(deleted);
+    expect(shown(laptop)).toBe(before);
+    server.failNext = 0;
+    await until(() => shown(phone) === before);
+  });
+
+  test("clears the done tasks with nothing open under them", async () => {
+    const { laptop, food, milk, oat, eggs } = await twoDevices();
+    laptop.tasks.complete(milk);
+    laptop.tasks.complete(eggs);
+    expect(laptop.tasks.clearable(food)).toEqual([eggs]);
+    laptop.tasks.complete(oat);
+    expect(laptop.tasks.clearable(food)).toEqual([milk, eggs]);
+  });
+
+  test("a new task never shows without its parent on the other device", async () => {
+    const { laptop, phone, food } = await twoDevices();
+    const seen = new Set<string>();
+    phone.engine.onChange(() => seen.add(shown(phone)));
+    laptop.tasks.create("Bread", food);
+    await until(() => shown(phone).includes("Bread"));
+    expect([...seen].filter((s) => s.includes("Bread"))).toEqual(["Food(Milk(Oat) Eggs Bread) Bills"]);
+  });
+
   test("a subtask restored alone is at the top level, then back under its parent once that's restored", async () => {
     const { laptop, food, milk } = await twoDevices();
     laptop.tasks.delete(food);

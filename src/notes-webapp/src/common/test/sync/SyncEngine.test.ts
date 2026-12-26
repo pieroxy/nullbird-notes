@@ -371,6 +371,26 @@ describe("SyncEngine", () => {
     expect(new Set(server.metaPushes.flat().map((c) => c.changeId)).size).toBe(1);
   });
 
+  test("a new note's tags go along with its text, and wait for it if it's refused", async () => {
+    await startEngine();
+    let refused = false;
+    server.onPush = (change) => {
+      if (refused) return undefined;
+      refused = true;
+      return { changeId: change.changeId, status: PushStatus.REJECTED, reason: RejectReason.BASE_MISMATCH, message: "Try again." };
+    };
+    const id = engine.create(["work"]);
+    engine.edit(id, "Hello");
+
+    await until(() => server.metaPushes.length === 1);
+    expect(server.pushes).toHaveLength(1);
+    await until(() => server.notes.get(id)?.info.tags[0] === "work");
+    expect(server.text(id)).toBe("Hello");
+    expect(server.pushes).toHaveLength(2);
+    await until(() => engine.status().state === "synced");
+    expect(engine.status().noteErrors).toBe(0);
+  });
+
   test("a refused tag change is reported, and the tags go back to the server's", async () => {
     server.write(A, "Note");
     await startEngine();

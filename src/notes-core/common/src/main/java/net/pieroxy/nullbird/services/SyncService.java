@@ -44,6 +44,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -120,6 +121,13 @@ public class SyncService implements Service {
   @Override
   public void destroy() {
     if (timer != null) timer.shutdownNow();
+  }
+
+  /** Makes {@code changes} together: the user's other devices see all of them, or none yet. */
+  public <T> T together(String username, Callable<T> changes) throws Exception {
+    synchronized (noteStores.getStore(username)) {
+      return changes.call();
+    }
   }
 
   public PushResult push(String username, String deviceId, NoteChange change) throws IOException {

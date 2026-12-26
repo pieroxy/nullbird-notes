@@ -1,4 +1,4 @@
-import { MetaChange, NoteInfo, PushResult, PushStatus } from "../auto/api-types";
+import { MetaChange, NoteInfo, PushResult, PushStatus, RejectReason } from "../auto/api-types";
 import { LocalNote, MetaOps } from "./LocalNote";
 import { normalizeTag, SEPARATOR } from "../utils/TagTree";
 
@@ -131,9 +131,13 @@ export function mergeOps(earlier: MetaOps, later: MetaOps): MetaOps {
   return ops;
 }
 
-/** Operations wait for the server to have the note: until then, a change to it would be refused. */
+/**
+ * Operations wait for the server to have the note, or go along with the text that creates it (see
+ * SyncEngine): a change to one it doesn't have is refused. They wait for a delete being sent, too:
+ * a change to a deleted note is ignored, and this one may be out of the trash already.
+ */
 export function hasMetaToPush(note: LocalNote): boolean {
-  return note.metaOps !== undefined && !note.pendingMeta && note.baseRevision > 0;
+  return note.metaOps !== undefined && !note.pendingMeta && note.baseRevision > 0 && !note.pending?.deleted;
 }
 
 /** {@code note} with its metadata push in flight: saved before sending, so that a retry reuses the changeId. */
@@ -146,9 +150,15 @@ export function metaChangeOf(note: LocalNote): MetaChange {
   return { changeId, noteId: note.id, ...ops };
 }
 
-/** {@code note} after the server's answer to its metadata push. A refusal drops the operations. */
+/**
+ * {@code note} after the server's answer to its metadata push. A refusal drops the operations, unless
+ * the text they went along with was refused: they wait for it, then.
+ */
 export function applyMetaResult(note: LocalNote, result: PushResult): LocalNote {
   const cleared = { ...note, pendingMeta: undefined };
+  if (result.reason === RejectReason.UNKNOWN_NOTE && note.baseRevision === 0) {
+    return { ...cleared, metaOps: mergeOps(note.pendingMeta!.ops, note.metaOps ?? noOps()) };
+  }
   if (result.status === PushStatus.REJECTED || !result.note) {
     return { ...cleared, metaError: { reason: result.reason ?? "UNKNOWN", message: result.message ?? "Refused by the server." } };
   }

@@ -18,6 +18,7 @@ import net.pieroxy.nullbird.sync.TagOptionsChange;
 import net.pieroxy.nullbird.sync.TagOrderChange;
 import net.pieroxy.nullbird.sync.TagOrderResult;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -25,7 +26,8 @@ import java.util.Map;
 /**
  * Applies changes in order, each on its own: one rejected change doesn't stop the next. Text
  * changes come first, so that metadata changes can apply to notes created in the same push; the
- * tag order last, so that it finds the tags those metadata changes add.
+ * tag order last, so that it finds the tags those metadata changes add. Other devices get them all
+ * at once: never a new note without its tags and options.
  */
 @Endpoint(method = ApiMethod.POST)
 public class PushApi extends AbstractAuthenticatedEndpoint<PushApiInput, PushApiOutput> {
@@ -47,6 +49,10 @@ public class PushApi extends AbstractAuthenticatedEndpoint<PushApiInput, PushApi
           + " metadata changes per push.");
     }
     SyncService notes = serviceProvider.getSyncService();
+    return notes.together(input.getUsername(), () -> push(notes, input, metaChanges));
+  }
+
+  private static PushApiOutput push(SyncService notes, PushApiInput input, List<MetaChange> metaChanges) throws IOException {
     List<PushResult> results = new ArrayList<>();
     for (NoteChange change : input.getChanges()) {
       results.add(notes.push(input.getUsername(), input.getDeviceId(), change));
