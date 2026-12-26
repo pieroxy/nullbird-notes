@@ -10,15 +10,25 @@ export interface TaskRowAttrs {
   /** The path of the page it's on. */
   from: string;
   onToggle: (node: TaskNode) => void;
+  /** For a list in the user's order: moves it that many places, up if negative. */
+  onMoveBy?: (by: number) => void;
 }
 
 /** A task, on one line: its checkbox, then its name and how many tasks under it are open, which open it. */
 export const TaskRow: m.Component<TaskRowAttrs> = {
-  view: ({ attrs: { node, from, onToggle } }) => {
+  view: ({ attrs: { node, from, onToggle, onMoveBy } }) => {
     const name = taskName(node);
     const done = node.done !== undefined;
     const open = node.children.filter((child) => child.done === undefined).length;
-    return m("li.taskrow", { class: done ? "done" : "" }, [
+    return m("li.taskrow", {
+      class: done ? "done" : "",
+      onkeydown: onMoveBy && ((e: KeyboardEvent) => {
+        if (!e.altKey || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
+        e.preventDefault();
+        onMoveBy(e.key === "ArrowUp" ? -1 : 1);
+      }),
+    }, [
+      onMoveBy ? m("span.grip", { "aria-hidden": "true", title: "Drag to reorder, or Alt+↑ and Alt+↓" }, icon("grip-vertical")) : null,
       m("label.taskcheck", m("input", {
         type: "checkbox", checked: done, "aria-label": name,
         // The task decides, not the click: completing may be asked about first.
@@ -27,7 +37,7 @@ export const TaskRow: m.Component<TaskRowAttrs> = {
           onToggle(node);
         },
       })),
-      m(m.route.Link, { href: taskPath(node.id), options: openedFrom(from), class: "tasklink" }, [
+      m(m.route.Link, { href: taskPath(node.id), options: openedFrom(from), class: "tasklink", draggable: false }, [
         m("span.taskname", [
           m("span.text", name),
           hasMergeMark(node.task.text) ? m("span.mergehint", "Changed on two devices: check it") : null,

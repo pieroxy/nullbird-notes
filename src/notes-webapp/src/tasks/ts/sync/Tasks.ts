@@ -49,6 +49,16 @@ export class Tasks {
     return true;
   }
 
+  /** Moves an open task to {@code index} among the open ones beside it: those done, listed apart, don't count. */
+  reorder(id: string, index: number) {
+    const { roots, byId } = this.tree();
+    const node = byId.get(id);
+    if (!node) return;
+    const others = (node.parent?.children ?? roots).filter((task) => task !== node);
+    const open = others.filter((task) => task.done === undefined);
+    this.move(id, node.parent?.id, index < open.length ? others.indexOf(open[index]) : others.length);
+  }
+
   /** The open tasks under {@code id}, at any level: completing it leaves them open. */
   openSubtasks(id: string): number {
     const node = this.tree().byId.get(id);

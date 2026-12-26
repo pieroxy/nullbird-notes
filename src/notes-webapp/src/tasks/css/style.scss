@@ -122,7 +122,62 @@
   .taskrow {
     display: flex;
     align-items: stretch;
+    position: relative;
     border-bottom: 1px solid var(--border);
+    background: var(--bg);
+
+    // Held with a finger, it's to be moved: no text selected, no menu for its link.
+    @media (any-pointer: coarse) {
+      -webkit-touch-callout: none;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+  }
+
+  // Left of the checkbox, where there's nothing: for the mouse only, on the row it's over.
+  .grip {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: -8px;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    color: var(--text-muted);
+    cursor: grab;
+  }
+
+  @media (hover: hover) {
+    .taskrow:hover .grip {
+      display: flex;
+    }
+  }
+
+  // One being dragged: the others make room for it.
+  .ordering {
+    cursor: grabbing;
+
+    .taskrow:not(.dragged) {
+      transition: transform .15s;
+
+      .grip {
+        display: none;
+      }
+    }
+
+    .dragged {
+      z-index: 1;
+      box-shadow: var(--shadow);
+    }
+
+    .grip {
+      cursor: grabbing;
+    }
+
+    .tasklink {
+      background: none;
+    }
   }
 
   .taskcheck {

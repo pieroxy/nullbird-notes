@@ -18,6 +18,7 @@ import { goTo, goUp, openedFrom, TaskMode, taskPath } from "../../utils/navigati
 import { changed, taskName } from "../../utils/TaskText";
 import { AddField } from "../AddField";
 import { MoveDialog } from "../MoveDialog";
+import { OpenTasks } from "../OpenTasks";
 import { TaskRow } from "../TaskRow";
 import { frame, notifyDeleted, openedTasks, openTasks } from "./TasksFrame";
 
@@ -124,12 +125,13 @@ export class TaskPage extends AbstractPage<TaskPageAttrs> {
     const todo = nodes.filter((task) => task.done === undefined);
     const done = nodes.filter((task) => task.done !== undefined).sort((a, b) => (a.done! < b.done! ? 1 : -1));
     const clearable = tasks.clearable(node?.id);
-    const show = (rows: TaskNode[]) => m("ul.tasks", rows.map((row) =>
-      m(TaskRow, { key: row.id, node: row, from: taskPath(node?.id), onToggle: (task) => void toggle(tasks, task) })));
+    const from = taskPath(node?.id);
+    const onToggle = (task: TaskNode) => void toggle(tasks, task);
     return [
       m(".above", [
         !node && nodes.length === 0 ? m(".pagemessage", "No tasks yet: add your first one below.") : null,
-        show(todo),
+        // Another page's, another list: what's under a finger there isn't what was here.
+        [m(OpenTasks, { key: node?.id ?? "", nodes: todo, from, onToggle, onMove: (task, index) => tasks.reorder(task.id, index) })],
       ]),
       this.addField(tasks, node, "Add a task"),
       done.length > 0 ? m("section.donetasks", [
@@ -140,7 +142,7 @@ export class TaskPage extends AbstractPage<TaskPageAttrs> {
             onclick: () => notifyDeleted("Cleared " + count(clearable.length, "task") + ".", tasks, tasks.delete(...clearable)),
           }, "Clear") : null,
         ]),
-        show(done),
+        m("ul.tasks", done.map((row) => m(TaskRow, { key: row.id, node: row, from, onToggle }))),
       ]) : null,
     ];
   }
