@@ -6,7 +6,9 @@ import net.pieroxy.notes.services.NoteService;
 import net.pieroxy.notes.services.NotesWebApp;
 import net.pieroxy.nullbird.config.BackupConfiguration;
 import net.pieroxy.nullbird.config.Configuration;
+import net.pieroxy.nullbird.storage.DataFormat;
 import net.pieroxy.nullbird.sync.NoteChange;
+import net.pieroxy.nullbird.sync.VaultKeys;
 import net.pieroxy.nullbird.utils.Hashes;
 import org.junit.After;
 import org.junit.Before;
@@ -101,6 +103,7 @@ public class BackupServiceTest {
     Files.writeString(configDir.resolve("config.json"), "{\"httpPort\": 9000}");
     Files.writeString(configDir.resolve("credentials.json"), "{\"users\": []}");
     Files.writeString(data.resolve("sessions.json"), "{}");
+    DataFormat.upgrade(data);
     Files.createDirectories(data.resolve("logs"));
     Files.writeString(data.resolve("logs").resolve("notes.log"), "a log line");
 
@@ -178,6 +181,7 @@ public class BackupServiceTest {
       List<String> names = file.stream().map(ZipEntry::getName).toList();
       assertTrue(names.contains("config.json"));
       assertTrue(names.contains("credentials.json"));
+      assertTrue(names.contains("data/format.json"));
       assertTrue(names.contains("data/users/alice/notes/" + NOTE + "/content.txt"));
       assertTrue(names.stream().noneMatch(n -> n.contains("sessions") || n.contains("logs")));
       String content = new String(file.getInputStream(file.getEntry("data/users/alice/notes/" + NOTE + "/content.txt")).readAllBytes(), StandardCharsets.UTF_8);
@@ -189,6 +193,24 @@ public class BackupServiceTest {
     assertEquals(Long.valueOf(Files.size(zip)), status.lastBackupSize());
     assertNull(status.lastError());
     assertEquals(Long.valueOf(clock.millis() + Duration.ofHours(1).toMillis()), status.nextAt());
+  }
+
+  @Test
+  public void aVaultChangeAloneIsBackedUp() throws IOException {
+    write("one");
+    backups.run(false);
+    clock.advance(Duration.ofHours(1));
+    backups.run(false);
+    assertEquals("nothing changed", 1, files().size());
+
+    notes.saveVault("alice", 0, new VaultKeys("PBKDF2-SHA256", "c2FsdA==", 600_000, "a2V5", "cmVjb3Zlcnk="));
+    clock.advance(Duration.ofHours(1));
+    backups.run(false);
+
+    assertEquals(2, files().size());
+    try (ZipFile file = new ZipFile(folder.resolve(files().get(1)).toFile())) {
+      assertNotNull(file.getEntry("data/users/alice/vault.json"));
+    }
   }
 
   @Test

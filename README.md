@@ -163,7 +163,7 @@ it must be in a mounted volume. The settings are in `config.json`:
 
 `every` is `HOURLY` or `DAILY`; without `backup`, there are none. Each zip, named
 `notes-backup-<UTC date and time>.zip`, holds `config.json`, `credentials.json` and the data folder's
-`users` and `fonts` (as `data/...`), each user's notes copied while no change can be written to them.
+`format.json`, `users` and `fonts` (as `data/...`), each user's notes copied while no change can be written to them.
 It holds secrets (password hashes, two-step verification secrets, the SMTP password): it's readable
 by the server's user only, keep it that way.
 
@@ -191,8 +191,12 @@ systemctl start nullbird-notes
 To restore, with the server stopped:
 
 1. Put the backup in place.
-2. Delete every `<dataFolder>/users/*/user.json`: devices then sync again from scratch.
+2. Delete every `<dataFolder>/users/*/notes/sync.json`: devices then sync again from scratch.
 3. Start the server.
+
+A backup made by an older version may be in an older data format. Put it in an empty data folder, and
+it's migrated on startup; over newer data, the server refuses to start. In step 2, a backup made up to
+version 1.5.1 has `<dataFolder>/users/*/user.json` instead.
 
 Edits a device hadn't synced yet are kept and merged. Edits synced after the backup was made are
 lost, on the devices too.

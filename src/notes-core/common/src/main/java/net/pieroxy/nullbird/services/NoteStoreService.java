@@ -2,6 +2,7 @@ package net.pieroxy.nullbird.services;
 
 import net.pieroxy.nullbird.storage.NoteMeta;
 import net.pieroxy.nullbird.storage.UserNoteStore;
+import net.pieroxy.nullbird.storage.UserVault;
 
 import java.io.IOException;
 import java.nio.file.DirectoryStream;
@@ -21,8 +22,8 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 /**
- * Each user's {@link UserNoteStore}, under {@code <dataFolder>/users/<username>}, opened on first
- * use. Thins out old revisions shortly after startup, then daily (see {@link UserNoteStore#thin}).
+ * Each user's {@link UserNoteStore}, in {@code <dataFolder>/users/<username>/notes}, and their
+ * {@link UserVault}, in {@code <dataFolder>/users/<username>}, opened on first use. Thins out old revisions shortly after startup, then daily (see {@link UserNoteStore#thin}).
  * Gives them all to the backups.
  */
 public class NoteStoreService implements Service, BackupSource {
@@ -33,6 +34,7 @@ public class NoteStoreService implements Service, BackupSource {
 
   private final Clock clock;
   private final Map<String, UserNoteStore> stores = new HashMap<>();
+  private final Map<String, UserVault> vaults = new HashMap<>();
   private Path usersDir;
   private ScheduledExecutorService thinner;
   private BiConsumer<String, UserNoteStore> onCreated = (username, store) -> {};
@@ -83,25 +85,29 @@ public class NoteStoreService implements Service, BackupSource {
     }
   }
 
-  /** Each user's folder, their store locked: no note is caught half written. */
+  /** Each user's folder, their store and vault locked: nothing is caught half written. */
   @Override
   public void addTo(Backup backup) throws IOException {
     for (String username : usernamesWithData()) {
       UserNoteStore store = getStore(username);
-      // Its methods are synchronized: no commit while it's copied.
+      UserVault vault = getVault(username);
+      // Their methods are synchronized: no commit while they're copied.
       synchronized (store) {
-        backup.addTree(usersDir.resolve(username), "data/users/" + username + "/");
+        synchronized (vault) {
+          backup.addTree(usersDir.resolve(username), "data/users/" + username + "/");
+        }
       }
     }
   }
 
-  /** Each user's store and last change: every change to a store moves it on. */
+  /** Each user's store and last change, which every change to a store moves on, and their vault's revision. */
   @Override
   public String fingerprint() throws IOException {
     StringBuilder all = new StringBuilder();
     for (String username : usernamesWithData().stream().sorted().toList()) {
       UserNoteStore store = getStore(username);
-      all.append(username).append(':').append(store.getStoreId()).append(':').append(store.getLastSeq()).append('\n');
+      all.append(username).append(':').append(store.getStoreId()).append(':').append(store.getLastSeq())
+          .append(':').append(getVault(username).revision()).append('\n');
     }
     return all.toString();
   }
@@ -132,20 +138,32 @@ public class NoteStoreService implements Service, BackupSource {
 
   /** @return whether there's a data folder for {@code username}, e.g. left by a user removed from credentials.json. */
   public boolean hasData(String username) {
+    return Files.exists(userFolder(username));
+  }
+
+  public synchronized UserVault getVault(String username) throws IOException {
+    Path folder = userFolder(username);
+    UserVault vault = vaults.get(username);
+    if (vault == null) {
+      vault = UserVault.open(folder);
+      vaults.put(username, vault);
+    }
+    return vault;
+  }
+
+  private Path userFolder(String username) {
     if (username == null || !SettingsService.USERNAME_PATTERN.matcher(username).matches()) {
       throw new IllegalArgumentException("Invalid username: " + username);
     }
-    return Files.exists(usersDir.resolve(username));
+    return usersDir.resolve(username);
   }
 
   public synchronized UserNoteStore getStore(String username) throws IOException {
-    if (username == null || !SettingsService.USERNAME_PATTERN.matcher(username).matches()) {
-      throw new IllegalArgumentException("Invalid username: " + username);
-    }
+    Path folder = userFolder(username).resolve("notes");
     UserNoteStore store = stores.get(username);
     if (store == null) {
-      boolean created = !Files.exists(usersDir.resolve(username));
-      store = UserNoteStore.open(usersDir.resolve(username), clock);
+      boolean created = !Files.exists(folder);
+      store = UserNoteStore.open(folder, clock);
       stores.put(username, store);
       if (created) onCreated.accept(username, store);
     }

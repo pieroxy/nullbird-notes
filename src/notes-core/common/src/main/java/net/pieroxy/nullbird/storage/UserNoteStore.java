@@ -11,8 +11,6 @@ import net.pieroxy.nullbird.sync.TagEvent;
 import net.pieroxy.nullbird.sync.TagOptions;
 import net.pieroxy.nullbird.sync.TagPaths;
 import net.pieroxy.nullbird.sync.TagOptionsChange;
-import net.pieroxy.nullbird.sync.Vault;
-import net.pieroxy.nullbird.sync.VaultKeys;
 import net.pieroxy.nullbird.utils.AtomicFiles;
 import net.pieroxy.nullbird.utils.Hashes;
 
@@ -43,19 +41,18 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
- * One user's notes on disk:
+ * One user's notes on disk, in a folder of their own:
  * <pre>
- * user.json                      {"lastSeq": N, "storeId": "uuid"}
- * notes/&lt;id&gt;/note.json           {@link NoteMeta}
- * notes/&lt;id&gt;/content.txt         the head revision's content, plain UTF-8
- * notes/&lt;id&gt;/revisions/NNNNNN.json.lz4   every {@link Revision}
- * notes/&lt;id&gt;/meta/NNNNNN.json  every {@link MetaRevision}
+ * sync.json                      {"lastSeq": N, "storeId": "uuid"}
+ * &lt;id&gt;/note.json                  {@link NoteMeta}
+ * &lt;id&gt;/content.txt                the head revision's content, plain UTF-8
+ * &lt;id&gt;/revisions/NNNNNN.json.lz4   every {@link Revision}
+ * &lt;id&gt;/meta/NNNNNN.json         every {@link MetaRevision}
  * tag-order.json                 {@link StoredTagOrder}: absent until the user first reorders their tags
  * tag-events.json                the last {@link StoredTagEvent}s: tags renamed or removed from every note
  * tag-options.json               {@link StoredTagOptions}: absent until the user first sets a tag's options
  * note-defaults.json             {@link StoredNoteDefaults}: absent until the user first sets their notes' defaults
  * purged.json                    the last {@link StoredPurge}s: deleted notes deleted for good, for the clients to forget
- * vault.json                     {@link Vault}: absent until the user creates it
  * </pre>
  * The head revision's file holds its text; an older one's, a splice turning the next revision's
  * text back into its own (a reverse delta), except every {@link #FULL_REVISION_INTERVAL}th one
@@ -66,13 +63,13 @@ import java.util.stream.Collectors;
  * never touch the disk. Methods are synchronized: commits for a user are serialized.
  * <p>
  * A commit writes, each atomically, the revision, content.txt, note.json (the commit point) and
- * user.json, then turns the previous revision into a delta; a metadata commit, the metadata
- * revision, note.json and user.json. What an interruption leaves behind never needs a repair pass
+ * sync.json, then turns the previous revision into a delta; a metadata commit, the metadata
+ * revision, note.json and sync.json. What an interruption leaves behind never needs a repair pass
  * on startup:
  * <ul>
  *   <li>a revision (or metadata revision) past note.json's is never read, and the next commit overwrites it;</li>
  *   <li>a content.txt not matching note.json's hash is rewritten from the head revision when read;</li>
- *   <li>a stale user.json is superseded by the notes' own seq on load;</li>
+ *   <li>a stale sync.json is superseded by the notes' own seq on load;</li>
  *   <li>a previous revision not turned into a delta stays complete: only bigger;</li>
  *   <li>a note folder without note.json (an interrupted creation) is ignored;</li>
  *   <li>a tag missing from tag-order.json (a metadata commit interrupted before it) is added at
@@ -95,14 +92,14 @@ public class UserNoteStore {
   private final static Gson PRETTY_GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
 
   /** The steps of a commit, in order. */
-  enum CommitStep { REVISION, CONTENT, META, USER_STATE, PREVIOUS_AS_DELTA, THINNING_REWRITES }
+  enum CommitStep { REVISION, CONTENT, META, SYNC_STATE, PREVIOUS_AS_DELTA, THINNING_REWRITES }
 
   /** Visible for tests: throwing from it simulates a crash right after that step. */
   interface CommitHook {
     void after(CommitStep step) throws IOException;
   }
 
-  private record UserState(long lastSeq, String storeId) {}
+  private record SyncState(long lastSeq, String storeId) {}
 
   /**
    * The order the user gave their tags.
@@ -166,7 +163,8 @@ public class UserNoteStore {
   }
 
   private final Path root;
-  private final Path notesDir;
+  /** For the logs: "alice/notes". */
+  private final String name;
   private final Clock clock;
   private final Map<String, NoteMeta> index = new HashMap<>();
   // Only each note's last change survives a restart (see NoteMeta#lastChangeId).
@@ -183,15 +181,13 @@ public class UserNoteStore {
   /** Null until the user first sets their notes' defaults. */
   private StoredNoteDefaults noteDefaults;
   private List<StoredPurge> purges = List.of();
-  /** Null until the user creates it. */
-  private Vault vault;
   CommitHook commitHook = step -> {};
   /** Visible for tests. */
   int fullRevisionInterval = FULL_REVISION_INTERVAL;
 
   private UserNoteStore(Path root, Clock clock) {
     this.root = root;
-    this.notesDir = root.resolve("notes");
+    this.name = root.getParent().getFileName() + "/" + root.getFileName();
     this.clock = clock;
   }
 
@@ -218,8 +214,8 @@ public class UserNoteStore {
   }
 
   /**
-   * Random, created with user.json and never changed: a client whose cursor came with another
-   * storeId must resync from scratch (the data was restored from a backup, or user.json was lost).
+   * Random, created with sync.json and never changed: a client whose cursor came with another
+   * storeId must resync from scratch (the data was restored from a backup, or sync.json was lost).
    */
   public synchronized String getStoreId() {
     return storeId;
@@ -271,7 +267,7 @@ public class UserNoteStore {
       byte[] bytes = Files.readAllBytes(contentFile);
       if (Hashes.sha256(bytes).equals(meta.contentHash())) return new String(bytes, StandardCharsets.UTF_8);
     }
-    LOGGER.warning("Note " + noteId + " of " + root.getFileName() + ": content.txt doesn't match revision " + meta.revision()
+    LOGGER.warning("Note " + noteId + " of " + name + ": content.txt doesn't match revision " + meta.revision()
         + ", restoring it from that revision");
     String content = readRevisionFile(noteId, meta.revision()).content();
     AtomicFiles.write(contentFile, content.getBytes(StandardCharsets.UTF_8));
@@ -422,7 +418,7 @@ public class UserNoteStore {
 
   /**
    * Writes {@code write} as the note's next revision, creating the note if {@code expectedRevision}
-   * is 0. Once note.json is written the change is committed, even if writing user.json then fails.
+   * is 0. Once note.json is written the change is committed, even if writing sync.json then fails.
    *
    * @throws StaleRevisionException if the note's head isn't {@code expectedRevision}; nothing is written then.
    * @throws IOException if the change couldn't be committed.
@@ -460,7 +456,7 @@ public class UserNoteStore {
 
     Path revisionFile = revisionFile(noteId, revision);
     if (Files.exists(revisionFile)) {
-      LOGGER.info("Note " + noteId + " of " + root.getFileName() + ": overwriting revision " + revision + " left by an interrupted commit");
+      LOGGER.info("Note " + noteId + " of " + name + ": overwriting revision " + revision + " left by an interrupted commit");
     }
     Splice submitted = write.submittedContent() == null || write.content().equals(write.submittedContent()) ? null
         : Splice.compute(write.content(), write.submittedContent());
@@ -500,7 +496,7 @@ public class UserNoteStore {
       writeRevisionFile(noteId, new StoredRevision(stored.revision(), stored.seq(), stored.at(), stored.changeId(), stored.deviceId(),
           stored.deleted(), null, revision + 1, delta, Hashes.sha256(text), null, submitted));
     } catch (IOException | RuntimeException e) {
-      LOGGER.log(Level.WARNING, "Note " + noteId + " of " + root.getFileName() + ": revision " + revision + " stays complete", e);
+      LOGGER.log(Level.WARNING, "Note " + noteId + " of " + name + ": revision " + revision + " stays complete", e);
     }
   }
 
@@ -557,9 +553,9 @@ public class UserNoteStore {
     lastSeq = seq;
     wakeSeqWaiters();
     try {
-      writeUserState();
+      writeSyncState();
     } catch (IOException e) {
-      LOGGER.log(Level.SEVERE, "Could not write user.json of " + root.getFileName() + " (recovered from tag-order.json on next load)", e);
+      LOGGER.log(Level.SEVERE, "Could not write sync.json of " + name + " (recovered from tag-order.json on next load)", e);
     }
     return tagOrder;
   }
@@ -630,9 +626,9 @@ public class UserNoteStore {
     lastSeq = seq;
     wakeSeqWaiters();
     try {
-      writeUserState();
+      writeSyncState();
     } catch (IOException e) {
-      LOGGER.log(Level.SEVERE, "Could not write user.json of " + root.getFileName() + " (recovered from tag-events.json on next load)", e);
+      LOGGER.log(Level.SEVERE, "Could not write sync.json of " + name + " (recovered from tag-events.json on next load)", e);
     }
   }
 
@@ -687,11 +683,11 @@ public class UserNoteStore {
     wakeSeqWaiters();
     commitHook.after(CommitStep.META);
     try {
-      writeUserState();
+      writeSyncState();
     } catch (IOException e) {
-      LOGGER.log(Level.SEVERE, "Could not write user.json of " + root.getFileName() + " (recovered from the notes on next load)", e);
+      LOGGER.log(Level.SEVERE, "Could not write sync.json of " + name + " (recovered from the notes on next load)", e);
     }
-    commitHook.after(CommitStep.USER_STATE);
+    commitHook.after(CommitStep.SYNC_STATE);
   }
 
   private void wakeSeqWaiters() {
@@ -701,7 +697,7 @@ public class UserNoteStore {
       try {
         waiter.run();
       } catch (RuntimeException e) {
-        LOGGER.log(Level.SEVERE, "A seq waiter of " + root.getFileName() + " failed", e);
+        LOGGER.log(Level.SEVERE, "A seq waiter of " + name + " failed", e);
       }
     }
   }
@@ -732,9 +728,9 @@ public class UserNoteStore {
 
   /** A missing storeId is created and saved right away: it must not change once a client has seen it. */
   private void load() throws IOException {
-    Path userState = root.resolve("user.json");
-    if (Files.isRegularFile(userState)) {
-      UserState state = GSON.fromJson(Files.readString(userState, StandardCharsets.UTF_8), UserState.class);
+    Path syncState = root.resolve("sync.json");
+    if (Files.isRegularFile(syncState)) {
+      SyncState state = GSON.fromJson(Files.readString(syncState, StandardCharsets.UTF_8), SyncState.class);
       if (state != null) {
         lastSeq = state.lastSeq();
         storeId = state.storeId();
@@ -746,11 +742,10 @@ public class UserNoteStore {
     loadTagOptions();
     loadNoteDefaults();
     loadPurges();
-    loadVault();
     if (storeId == null) {
       storeId = UUID.randomUUID().toString();
-      writeUserState();
-      LOGGER.info("New store ID for " + root.getFileName() + ": its clients will resync from scratch");
+      writeSyncState();
+      LOGGER.info("New store ID for " + name + ": its clients will resync from scratch");
     }
   }
 
@@ -769,9 +764,9 @@ public class UserNoteStore {
     long seq = lastSeq + 1;
     writeTagOrder(new StoredTagOrder(stored.revision() + 1, seq, List.copyOf(order)));
     lastSeq = seq;
-    // Without a storeId yet, load() writes user.json next.
-    if (storeId != null) writeUserState();
-    LOGGER.warning("Tag order of " + root.getFileName() + " completed with " + missing.size() + " tag(s) missing from it");
+    // Without a storeId yet, load() writes sync.json next.
+    if (storeId != null) writeSyncState();
+    LOGGER.warning("Tag order of " + name + " completed with " + missing.size() + " tag(s) missing from it");
   }
 
   private void loadTagEvents() throws IOException {
@@ -839,7 +834,7 @@ public class UserNoteStore {
         // Out of note.json first: a folder without it is ignored on load.
         Files.deleteIfExists(noteDir(id).resolve("note.json"));
       } catch (IOException e) {
-        LOGGER.log(Level.WARNING, "Note " + id + " of " + root.getFileName() + " not purged: it stays in the trash", e);
+        LOGGER.log(Level.WARNING, "Note " + id + " of " + name + " not purged: it stays in the trash", e);
         continue;
       }
       gone.add(id);
@@ -849,7 +844,7 @@ public class UserNoteStore {
       try (var paths = Files.walk(noteDir(id))) {
         for (Path path : paths.sorted(Comparator.reverseOrder()).toList()) Files.deleteIfExists(path);
       } catch (IOException e) {
-        LOGGER.log(Level.WARNING, "Note " + id + " of " + root.getFileName() + " purged, its folder not removed entirely", e);
+        LOGGER.log(Level.WARNING, "Note " + id + " of " + name + " purged, its folder not removed entirely", e);
       }
     }
     if (gone.size() < candidates.size()) {
@@ -857,7 +852,7 @@ public class UserNoteStore {
       try {
         AtomicFiles.write(file, PRETTY_GSON.toJson(next).getBytes(StandardCharsets.UTF_8));
       } catch (IOException e) {
-        LOGGER.log(Level.SEVERE, "Could not write purged.json of " + root.getFileName()
+        LOGGER.log(Level.SEVERE, "Could not write purged.json of " + name
             + ": its clients will forget the notes that couldn't be purged, the server keeps them in its trash", e);
       }
     }
@@ -865,9 +860,9 @@ public class UserNoteStore {
     lastSeq = seq;
     wakeSeqWaiters();
     try {
-      writeUserState();
+      writeSyncState();
     } catch (IOException e) {
-      LOGGER.log(Level.SEVERE, "Could not write user.json of " + root.getFileName() + " (recovered from purged.json on next load)", e);
+      LOGGER.log(Level.SEVERE, "Could not write sync.json of " + name + " (recovered from purged.json on next load)", e);
     }
     return gone;
   }
@@ -901,9 +896,9 @@ public class UserNoteStore {
     lastSeq = seq;
     wakeSeqWaiters();
     try {
-      writeUserState();
+      writeSyncState();
     } catch (IOException e) {
-      LOGGER.log(Level.SEVERE, "Could not write user.json of " + root.getFileName() + " (recovered from tag-options.json on next load)", e);
+      LOGGER.log(Level.SEVERE, "Could not write sync.json of " + name + " (recovered from tag-options.json on next load)", e);
     }
   }
 
@@ -928,43 +923,20 @@ public class UserNoteStore {
     lastSeq = seq;
     wakeSeqWaiters();
     try {
-      writeUserState();
+      writeSyncState();
     } catch (IOException e) {
-      LOGGER.log(Level.SEVERE, "Could not write user.json of " + root.getFileName() + " (recovered from note-defaults.json on next load)", e);
+      LOGGER.log(Level.SEVERE, "Could not write sync.json of " + name + " (recovered from note-defaults.json on next load)", e);
     }
     return noteDefaults;
   }
 
-  private void loadVault() throws IOException {
-    Path file = root.resolve("vault.json");
-    if (Files.isRegularFile(file)) vault = GSON.fromJson(Files.readString(file, StandardCharsets.UTF_8), Vault.class);
-  }
-
-  /** Null while the user has none. */
-  public synchronized Vault getVault() {
-    return vault;
-  }
-
-  /**
-   * Creates the vault ({@code baseRevision} 0) or replaces it.
-   *
-   * @return the vault now; null, nothing written, if {@code baseRevision} isn't its revision (0: there's none).
-   */
-  public synchronized Vault saveVault(int baseRevision, VaultKeys keys) throws IOException {
-    if (baseRevision != (vault == null ? 0 : vault.revision())) return null;
-    Vault next = new Vault(baseRevision + 1, keys);
-    AtomicFiles.write(root.resolve("vault.json"), PRETTY_GSON.toJson(next).getBytes(StandardCharsets.UTF_8));
-    vault = next;
-    return vault;
-  }
-
-  private void writeUserState() throws IOException {
-    AtomicFiles.write(root.resolve("user.json"), GSON.toJson(new UserState(lastSeq, storeId)).getBytes(StandardCharsets.UTF_8));
+  private void writeSyncState() throws IOException {
+    AtomicFiles.write(root.resolve("sync.json"), GSON.toJson(new SyncState(lastSeq, storeId)).getBytes(StandardCharsets.UTF_8));
   }
 
   private void loadNotes() throws IOException {
-    if (!Files.isDirectory(notesDir)) return;
-    try (DirectoryStream<Path> dirs = Files.newDirectoryStream(notesDir, Files::isDirectory)) {
+    if (!Files.isDirectory(root)) return;
+    try (DirectoryStream<Path> dirs = Files.newDirectoryStream(root, Files::isDirectory)) {
       for (Path dir : dirs) {
         String noteId = dir.getFileName().toString();
         if (!NOTE_ID_PATTERN.matcher(noteId).matches()) {
@@ -986,7 +958,7 @@ public class UserNoteStore {
   }
 
   private Path noteDir(String noteId) {
-    return notesDir.resolve(noteId);
+    return root.resolve(noteId);
   }
 
   private Path revisionFile(String noteId, int revision) {
@@ -1003,7 +975,7 @@ public class UserNoteStore {
     StoredRevision stored = readStored(noteId, revision);
     while (stored.content() == null) {
       if (stored.delta() == null || stored.deltaBase() == null || stored.deltaBase() <= stored.revision()) {
-        throw new IOException("Note " + noteId + " of " + root.getFileName() + ": revision " + stored.revision() + " is corrupt");
+        throw new IOException("Note " + noteId + " of " + name + ": revision " + stored.revision() + " is corrupt");
       }
       deltas.add(stored);
       stored = readStored(noteId, stored.deltaBase());
@@ -1012,7 +984,7 @@ public class UserNoteStore {
     for (int i = deltas.size() - 1; i >= 0; i--) text = deltas.get(i).delta().apply(text);
     StoredRevision requested = deltas.isEmpty() ? stored : deltas.get(0);
     if (requested.contentHash() != null && !Hashes.sha256(text).equals(requested.contentHash())) {
-      throw new IOException("Note " + noteId + " of " + root.getFileName() + ": revision " + revision + " doesn't match its hash");
+      throw new IOException("Note " + noteId + " of " + name + ": revision " + revision + " doesn't match its hash");
     }
     return requested.toRevision(text);
   }

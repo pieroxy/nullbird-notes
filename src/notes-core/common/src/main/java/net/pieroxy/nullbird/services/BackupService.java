@@ -4,6 +4,7 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonParseException;
 import net.pieroxy.nullbird.config.BackupConfiguration;
+import net.pieroxy.nullbird.storage.DataFormat;
 import net.pieroxy.nullbird.utils.AtomicFiles;
 
 import java.io.BufferedOutputStream;
@@ -50,7 +51,7 @@ import java.util.zip.ZipOutputStream;
  * only if something changed since the last one, the oldest ones beyond the number to keep deleted.
  *
  * <p>A backup holds config.json and credentials.json (secrets included: password hashes, second
- * factors, the SMTP password: readable by the server's user only), {@code data/fonts}, and what each
+ * factors, the SMTP password: readable by the server's user only), {@code data/format.json}, {@code data/fonts}, and what each
  * {@link BackupSource} adds: the users' notes, in {@code data/users}. The rest of the data folder is
  * rebuilt on startup, logs, or files waiting to be imported.
  *
@@ -347,7 +348,7 @@ public class BackupService implements Service {
     }
   }
 
-  /** config.json, credentials.json, then data/fonts and what the sources add. */
+  /** config.json, credentials.json, the data's format, then data/fonts and what the sources add. */
   private void writeZip(Path file) throws IOException {
     try {
       Files.createFile(file, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
@@ -358,6 +359,7 @@ public class BackupService implements Service {
          ZipOutputStream zip = new ZipOutputStream(new BufferedOutputStream(out, 64 * 1024))) {
       addFile(zip, settings.getConfigFile().toPath(), "config.json");
       addFile(zip, settings.getCredentialsFile().toPath(), "credentials.json");
+      if (Files.exists(dataFolder.resolve(DataFormat.FILE_NAME))) addFile(zip, dataFolder.resolve(DataFormat.FILE_NAME), "data/" + DataFormat.FILE_NAME);
       addTree(zip, dataFolder.resolve("fonts"), "data/fonts/");
       for (BackupSource source : sources) source.addTo((dir, prefix) -> addTree(zip, dir, prefix));
     }
@@ -404,7 +406,7 @@ public class BackupService implements Service {
   }
 
   /**
-   * What a backup would hold, in short: config.json, credentials.json, the fonts' index, and the
+   * What a backup would hold, in short: config.json, credentials.json, the data's format, the fonts' index, and the
    * sources' own fingerprints.
    */
   String fingerprint() throws IOException {
@@ -414,7 +416,8 @@ public class BackupService implements Service {
     } catch (NoSuchAlgorithmException e) {
       throw new IllegalStateException(e);
     }
-    for (Path file : List.of(settings.getConfigFile().toPath(), settings.getCredentialsFile().toPath(), dataFolder.resolve("fonts").resolve("fonts.json"))) {
+    for (Path file : List.of(settings.getConfigFile().toPath(), settings.getCredentialsFile().toPath(),
+        dataFolder.resolve(DataFormat.FILE_NAME), dataFolder.resolve("fonts").resolve("fonts.json"))) {
       byte[] content = Files.exists(file) ? Files.readAllBytes(file) : new byte[0];
       sha.update((file.getFileName() + ":" + content.length + "\n").getBytes(StandardCharsets.UTF_8));
       sha.update(content);

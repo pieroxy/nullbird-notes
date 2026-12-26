@@ -287,7 +287,7 @@ public class UserNoteStoreTest {
     reopen();
     assertEquals(1, store.get(A).revision());
     assertEquals("one", store.readContent(A));
-    assertEquals("one", Files.readString(root.resolve("notes").resolve(A).resolve("content.txt")));
+    assertEquals("one", Files.readString(root.resolve(A).resolve("content.txt")));
   }
 
   @Test
@@ -318,7 +318,7 @@ public class UserNoteStoreTest {
     store.commit(A, 0, write("a", "c1"));
     store.commit(A, 1, write("a", "c2"));
     String storeId = store.getStoreId();
-    Files.delete(root.resolve("user.json"));
+    Files.delete(root.resolve("sync.json"));
 
     reopen();
     assertEquals(2, store.getLastSeq());
@@ -329,7 +329,7 @@ public class UserNoteStoreTest {
   public void theStoreIdIsCreatedOnceAndSavedRightAway() throws Exception {
     String storeId = store.getStoreId();
     assertNotNull(storeId);
-    assertTrue(Files.readString(root.resolve("user.json")).contains(storeId));
+    assertTrue(Files.readString(root.resolve("sync.json")).contains(storeId));
 
     store.commit(A, 0, write("a", "c1"));
     reopen();
@@ -339,7 +339,7 @@ public class UserNoteStoreTest {
   @Test
   public void anOldUserJsonWithoutStoreIdGetsOne() throws Exception {
     store.commit(A, 0, write("a", "c1"));
-    Files.writeString(root.resolve("user.json"), "{\"lastSeq\":1}");
+    Files.writeString(root.resolve("sync.json"), "{\"lastSeq\":1}");
 
     reopen();
     assertNotNull(store.getStoreId());
@@ -359,7 +359,7 @@ public class UserNoteStoreTest {
   @Test
   public void aContentFileEditedOnDiskIsRestored() throws Exception {
     store.commit(A, 0, write("original", "c1"));
-    Path contentFile = root.resolve("notes").resolve(A).resolve("content.txt");
+    Path contentFile = root.resolve(A).resolve("content.txt");
     Files.writeString(contentFile, "tampered");
 
     assertEquals("original", store.readContent(A));
@@ -369,7 +369,7 @@ public class UserNoteStoreTest {
   @Test
   public void ignoresFoldersThatAreNotNotes() throws Exception {
     store.commit(A, 0, write("a", "c1"));
-    Files.createDirectories(root.resolve("notes").resolve("not-a-note"));
+    Files.createDirectories(root.resolve("not-a-note"));
 
     reopen();
     assertEquals(1, store.list().size());
@@ -513,7 +513,7 @@ public class UserNoteStoreTest {
   @Test
   public void aNoteJsonWithoutTagsNorOptionsLoadsWithNone() throws Exception {
     store.commit(A, 0, write("text", "c1"));
-    Path noteJson = root.resolve("notes").resolve(A).resolve("note.json");
+    Path noteJson = root.resolve(A).resolve("note.json");
     String json = Files.readString(noteJson).replaceAll("(?s),\\s*\"tags\".*?\\]", "").replaceAll("(?s),\\s*\"options\".*?\\}", "");
     assertTrue(json, !json.contains("tags") && !json.contains("options"));
     Files.writeString(noteJson, json);
@@ -536,7 +536,7 @@ public class UserNoteStoreTest {
       store.commit(id, 1, new NoteWrite(id, true, "d-" + id, "device-1", null));
     }
     long before = store.getLastSeq();
-    Path stuck = root.resolve("notes").resolve(A);
+    Path stuck = root.resolve(A);
     Files.setPosixFilePermissions(stuck, PosixFilePermissions.fromString("r-xr-xr-x"));
     try {
       Assume.assumeFalse("root can delete anyway", Files.isWritable(stuck));
@@ -559,7 +559,7 @@ public class UserNoteStoreTest {
   }
 
   private Path revisionPath(String noteId, int revision) {
-    return root.resolve("notes").resolve(noteId).resolve("revisions").resolve(String.format("%06d.json.lz4", revision));
+    return root.resolve(noteId).resolve("revisions").resolve(String.format("%06d.json.lz4", revision));
   }
 
   private JsonObject storedRevision(String noteId, int revision) throws IOException {
@@ -630,7 +630,7 @@ public class UserNoteStoreTest {
   @Test
   public void crashBeforeTheDeltaLeavesThePreviousRevisionComplete() throws Exception {
     store.commit(A, 0, write("a long enough first text", "c1"));
-    commitCrashingAfter(UserNoteStore.CommitStep.USER_STATE, A, 1, "a long enough first text, edited");
+    commitCrashingAfter(UserNoteStore.CommitStep.SYNC_STATE, A, 1, "a long enough first text, edited");
     reopen();
 
     assertTrue(storedRevision(A, 1).has("content"));

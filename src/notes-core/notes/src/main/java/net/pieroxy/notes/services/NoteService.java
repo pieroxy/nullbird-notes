@@ -497,7 +497,7 @@ public class NoteService implements Service {
 
   /** Null while the user has none. */
   public Vault vault(String username) throws IOException {
-    return noteStores.getStore(username).getVault();
+    return noteStores.getVault(username).get();
   }
 
   /**
@@ -509,7 +509,7 @@ public class NoteService implements Service {
   public Vault saveVault(String username, int baseRevision, VaultKeys keys) throws IOException {
     String invalid = keys == null ? "No keys." : keys.invalid();
     if (invalid != null) throw new InvalidInputException(invalid);
-    Vault saved = noteStores.getStore(username).saveVault(baseRevision, keys);
+    Vault saved = noteStores.getVault(username).save(baseRevision, keys);
     if (saved != null) LOGGER.info(username + (baseRevision == 0 ? " created their vault" : " changed their vault"));
     return saved;
   }

@@ -15,6 +15,7 @@ import net.pieroxy.nullbird.services.WebServerService;
 import net.pieroxy.nullbird.storage.MetaWrite;
 import net.pieroxy.nullbird.storage.NoteMeta;
 import net.pieroxy.nullbird.storage.UserNoteStore;
+import net.pieroxy.nullbird.storage.UserVault;
 import net.pieroxy.nullbird.sync.ChangesPage;
 import net.pieroxy.nullbird.sync.Merge3;
 import net.pieroxy.nullbird.sync.MetaChange;
@@ -835,7 +836,7 @@ public class NoteServiceTest {
     long cursor = service.changes("alice", 0).seq();
     service.renameTag("alice", "device-1", "work", "job");
     long seq = stores.getStore("alice").getLastSeq();
-    UserNoteStore reopened = UserNoteStore.open(tmp.getRoot().toPath().resolve("users").resolve("alice"), java.time.Clock.systemUTC());
+    UserNoteStore reopened = UserNoteStore.open(tmp.getRoot().toPath().resolve("users").resolve("alice").resolve("notes"), java.time.Clock.systemUTC());
     assertEquals(seq, reopened.getLastSeq());
     assertEquals(1, reopened.tagEventsAfter(cursor).size());
   }
@@ -915,7 +916,7 @@ public class NoteServiceTest {
   public void tagOptionsSurviveARestart() throws Exception {
     service.pushTagOptions("alice", List.of(new TagOptionsChange("work", colors("red", "teal"))), null);
     long seq = stores.getStore("alice").getLastSeq();
-    UserNoteStore reopened = UserNoteStore.open(tmp.getRoot().toPath().resolve("users").resolve("alice"), java.time.Clock.systemUTC());
+    UserNoteStore reopened = UserNoteStore.open(tmp.getRoot().toPath().resolve("users").resolve("alice").resolve("notes"), java.time.Clock.systemUTC());
     assertEquals(seq, reopened.getLastSeq());
     assertEquals(Map.of("work", colors("red", "teal")), reopened.getTagOptions().tags());
   }
@@ -943,7 +944,7 @@ public class NoteServiceTest {
   public void noteDefaultsSurviveARestart() throws Exception {
     service.pushNoteDefaults("alice", new NoteDefaults(null, true, null));
     long seq = stores.getStore("alice").getLastSeq();
-    UserNoteStore reopened = UserNoteStore.open(tmp.getRoot().toPath().resolve("users").resolve("alice"), java.time.Clock.systemUTC());
+    UserNoteStore reopened = UserNoteStore.open(tmp.getRoot().toPath().resolve("users").resolve("alice").resolve("notes"), java.time.Clock.systemUTC());
     assertEquals(seq, reopened.getLastSeq());
     assertEquals(new NoteDefaults(null, true, null), reopened.noteDefaults());
   }
@@ -984,7 +985,7 @@ public class NoteServiceTest {
     long cursor = service.changes("alice", 0).seq();
     service.purge("alice", List.of(A));
     long seq = stores.getStore("alice").getLastSeq();
-    UserNoteStore reopened = UserNoteStore.open(tmp.getRoot().toPath().resolve("users").resolve("alice"), java.time.Clock.systemUTC());
+    UserNoteStore reopened = UserNoteStore.open(tmp.getRoot().toPath().resolve("users").resolve("alice").resolve("notes"), java.time.Clock.systemUTC());
     assertNull(reopened.get(A));
     assertEquals(seq, reopened.getLastSeq());
     assertEquals(1, reopened.purgesAfter(cursor).size());
@@ -1067,8 +1068,8 @@ public class NoteServiceTest {
     assertEquals(new Vault(2, keys("a2V5Mw==")), service.saveVault("alice", 1, keys("a2V5Mw==")));
     assertNull("replacing an older revision", service.saveVault("alice", 1, keys("a2V5NA==")));
 
-    UserNoteStore reopened = UserNoteStore.open(tmp.getRoot().toPath().resolve("users").resolve("alice"), java.time.Clock.systemUTC());
-    assertEquals(new Vault(2, keys("a2V5Mw==")), reopened.getVault());
+    UserVault reopened = UserVault.open(tmp.getRoot().toPath().resolve("users").resolve("alice"));
+    assertEquals(new Vault(2, keys("a2V5Mw==")), reopened.get());
   }
 
   @Test

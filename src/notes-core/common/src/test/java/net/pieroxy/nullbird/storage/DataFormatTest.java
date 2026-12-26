@@ -10,6 +10,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Stream;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertThrows;
@@ -129,5 +130,76 @@ public class DataFormatTest {
     DataFormat.upgrade(data);
 
     assertEquals("{\"version\":" + DataFormat.CURRENT_VERSION + "}", Files.readString(file()));
+  }
+
+  /** alice's folder as format 2 had it; bob's, never synced. */
+  private Path format2() throws IOException {
+    Files.writeString(file(), "{\"version\": 2}");
+    Path alice = data.resolve("users/alice");
+    Files.createDirectories(alice.resolve("notes/some-note"));
+    Files.createDirectories(data.resolve("users/bob"));
+    for (String name : List.of("user", "tag-order", "tag-events", "tag-options", "note-defaults", "purged", "vault")) {
+      Files.writeString(alice.resolve(name + ".json"), name);
+    }
+    return alice;
+  }
+
+  private static List<String> names(Path folder) throws IOException {
+    try (Stream<Path> files = Files.list(folder)) {
+      return files.map(p -> p.getFileName().toString()).sorted().toList();
+    }
+  }
+
+  private void assertMoved(Path alice) throws IOException {
+    assertEquals(List.of("notes", "vault.json"), names(alice));
+    assertEquals(List.of("note-defaults.json", "purged.json", "some-note", "sync.json", "tag-events.json", "tag-options.json", "tag-order.json"),
+        names(alice.resolve("notes")));
+    assertEquals("user", Files.readString(alice.resolve("notes/sync.json")));
+    assertEquals("tag-order", Files.readString(alice.resolve("notes/tag-order.json")));
+    assertEquals("{\"version\":3}", Files.readString(file()));
+  }
+
+  @Test
+  public void format3MovesTheNotesFilesNextToTheNotesAndLeavesTheVault() throws Exception {
+    Path alice = format2();
+
+    DataFormat.upgrade(data);
+    DataFormat.upgrade(data);
+
+    assertMoved(alice);
+    assertEquals(List.of(), names(data.resolve("users/bob")));
+  }
+
+  @Test
+  public void aMoveInterruptedResumes() throws Exception {
+    Path alice = format2();
+    Files.move(alice.resolve("user.json"), alice.resolve("notes/sync.json"));
+
+    DataFormat.upgrade(data);
+
+    assertMoved(alice);
+  }
+
+  @Test
+  public void anOldBackupInAnEmptyFolderIsMigrated() throws Exception {
+    Path alice = format2();
+    Files.delete(file());
+
+    DataFormat.upgrade(data);
+
+    assertMoved(alice);
+  }
+
+  @Test
+  public void anOldBackupOverNewerDataRefusesToStartAndTouchesNothing() throws Exception {
+    Path alice = format2();
+    DataFormat.upgrade(data);
+    Files.writeString(alice.resolve("tag-order.json"), "older");
+
+    IllegalStateException e = assertThrows(IllegalStateException.class, () -> DataFormat.upgrade(data));
+
+    assertTrue(e.getMessage(), e.getMessage().contains("users/alice/tag-order.json") && e.getMessage().contains("older backup"));
+    assertEquals("older", Files.readString(alice.resolve("tag-order.json")));
+    assertEquals("tag-order", Files.readString(alice.resolve("notes/tag-order.json")));
   }
 }
