@@ -123,7 +123,7 @@ public class TotpFactorApiTest {
     String behind = confirm(codeAt(secret, -10)).get("error").getAsString();
 
     assertTrue(ahead, ahead.matches("This code is from a clock about [56] min ahead of this server's: .*"));
-    assertTrue(behind, behind.matches("This code is from a clock about [45] min behind this server's: .*"));
+    assertTrue(behind, behind.matches("This code is from a clock about [56] min behind this server's: .*"));
     assertFalse(bobsEntry().has("secondFactor"));
   }
 
