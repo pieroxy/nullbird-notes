@@ -23,7 +23,7 @@ import java.util.regex.Pattern;
  *   <li>failed logins lock logging in, for {@link #FAILED_LOGIN_WINDOW}; and at most
  *   {@link #MAX_CONCURRENT_CHECKS} passwords are checked at once, server-wide;</li>
  *   <li>404s without a session, typically from a scanner probing paths, ban the address from the
- *   whole web server for {@link #BAN_DURATION}.</li>
+ *   whole web server for {@link #BAN_DURATION}, but not the browsers with a session (see AccessValve).</li>
  * </ul>
  * It also remembers the untrusted addresses that forward requests (see {@link #countRequest}): likely
  * reverse proxies left out of trustedProxies, which the admin's Config page offers to add.
@@ -34,9 +34,13 @@ public class ClientGuardService implements Service {
   public static final int MAX_NOT_FOUND = 4;
   public static final Duration NOT_FOUND_WINDOW = Duration.ofSeconds(10);
   public static final Duration BAN_DURATION = Duration.ofMinutes(15);
-  /** Requested at the site root by browsers and crawlers on their own: a missing one must not count. */
+  /**
+   * Requested by browsers and crawlers on their own: a missing one must not count. The last one by
+   * Chrome with its developer tools open, each time the page's address changes, "#" part included.
+   */
   public static final Set<String> IGNORED_NOT_FOUND_PATHS = Set.of(
-      "/favicon.ico", "/apple-touch-icon.png", "/apple-touch-icon-precomposed.png", "/robots.txt");
+      "/favicon.ico", "/apple-touch-icon.png", "/apple-touch-icon-precomposed.png", "/robots.txt",
+      "/.well-known/appspecific/com.chrome.devtools.json");
   /** The webapp's hashed bundles: a page loaded before a redeploy still asks for the old hash. */
   public static final Pattern IGNORED_NOT_FOUND_PATTERN = Pattern.compile("/bundle-[^/]*\\.(js|css)");
 

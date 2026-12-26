@@ -45,7 +45,8 @@ public class AccessValve extends ValveBase implements org.apache.catalina.Access
    * {@link TrustedProxies}), for everything downstream. An untrusted address forwarding requests is
    * likely a proxy left out: counted (see {@link ClientGuardService#countRequest}), and with none
    * configured, warned about once. Refuses a banned client outright, and counts its 404s otherwise
-   * (see {@link ClientGuardService#notFound}).
+   * (see {@link ClientGuardService#notFound}): neither for a browser logged in, whatever others do
+   * from the same address.
    */
   @Override
   public void invoke(Request request, Response response) throws IOException, ServletException {
@@ -73,18 +74,20 @@ public class AccessValve extends ValveBase implements org.apache.catalina.Access
     try {
       guard.checkBanned(client);
     } catch (RateLimiter.RateExceededException e) {
-      response.setStatus(TOO_MANY_REQUESTS);
-      response.setHeader("Retry-After", String.valueOf(Math.max(1, (e.getRetryAfterMillis() + 999) / 1000)));
-      response.setContentType("text/plain;charset=UTF-8");
-      response.getWriter().write("Too many requests.");
-      return;
+      if (!hasSession(request)) {
+        response.setStatus(TOO_MANY_REQUESTS);
+        response.setHeader("Retry-After", String.valueOf(Math.max(1, (e.getRetryAfterMillis() + 999) / 1000)));
+        response.setContentType("text/plain;charset=UTF-8");
+        response.getWriter().write("Too many requests.");
+        return;
+      }
     }
 
     getNext().invoke(request, response);
 
     // A trusted proxy as the client means its forwarding header was missing: banning it would ban
     // everyone behind it.
-    if (response.getStatus() == HttpServletResponse.SC_NOT_FOUND && sessionUser(request) == null
+    if (response.getStatus() == HttpServletResponse.SC_NOT_FOUND && !hasSession(request)
         && !trustedProxies.isTrusted(client) && guard.notFound(client, request.getRequestURI())) {
       LOGGER.warning("Banned " + client + " for " + ClientGuardService.BAN_DURATION.toMinutes() + " min: "
           + ClientGuardService.MAX_NOT_FOUND + " requests answered 404 within "
@@ -117,6 +120,14 @@ public class AccessValve extends ValveBase implements org.apache.catalina.Access
   @Override
   public boolean getRequestAttributesEnabled() {
     return requestAttributesEnabled;
+  }
+
+  /**
+   * Whether the request comes from a browser some account is logged in on: its cookie says so. What a
+   * browser asks for by itself (the page, an icon, a source map) doesn't name the account.
+   */
+  private boolean hasSession(Request request) {
+    return serviceProvider.getSessionService().get(ServletApiContext.sessionIdOf(request, serviceProvider.getApp())) != null;
   }
 
   /** The username when the request names an account logged in on its session (see ServletApiContext#accountOf). Null otherwise. */

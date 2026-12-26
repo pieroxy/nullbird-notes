@@ -4,8 +4,9 @@
 // own copy, on its own port or domain, with its own caches.
 //
 // - The page ("/"): from the server first, so a deploy shows at once; from the cache if the server
-//   can't be reached or takes longer than NAVIGATION_TIMEOUT_MS. Each copy fetched replaces the
-//   cached one, with the bundles it names; bundles it doesn't name are dropped.
+//   can't be reached, takes longer than NAVIGATION_TIMEOUT_MS, or can't serve it now (see busy).
+//   Each copy fetched replaces the cached one, with the bundles it names; bundles it doesn't name
+//   are dropped.
 // - The bundles: named after their content, so from the cache when there.
 // - Icons, manifest and compat.js: from the cache, refreshed in the background.
 // - The installed fonts' files (/fonts/): from FONT_CACHE, where the page keeps those chosen on this
@@ -50,6 +51,14 @@ self.addEventListener("fetch", (event) => {
   else if (url.pathname.startsWith("/icons/") || url.pathname === "/manifest.webmanifest" || url.pathname === "/compat.js") event.respondWith(refreshInBackground(event));
 });
 
+/**
+ * An answer that isn't the page nor anything for the user to act on: too many requests, or an error
+ * of the server's, or of a proxy before it. Not a proxy's own login (a redirect, a 401), which must show.
+ */
+function busy(response) {
+  return response.status === 429 || response.status >= 500;
+}
+
 /** The server's page if it answers in time, else the cached one; a late answer still updates the cache. */
 async function page(event) {
   const fromServer = fetch(event.request).then(async (response) => {
@@ -60,7 +69,7 @@ async function page(event) {
   const timeout = new Promise((resolve) => setTimeout(() => resolve(undefined), NAVIGATION_TIMEOUT_MS));
   try {
     const response = await Promise.race([fromServer, timeout]);
-    if (response) return response;
+    if (response && !(busy(response) && await caches.match(PAGE))) return response;
   } catch {
     // Offline, or the server is down: the cached page, below.
   }
