@@ -1,7 +1,7 @@
 import { optionsOf } from "../../../common/ts/sync/Metadata";
 import { SyncEngine } from "../../../common/ts/sync/SyncEngine";
 import { ranksToPlace } from "../../../common/ts/utils/Rank";
-import { descendants, DONE, ListButton, PARENT, RANK, TaskNode, TaskTree, taskTree, WHEN_DONE, WhenDone } from "./TaskTree";
+import { descendants, DONE, ListButton, PARENT, RANK, ROOT, TaskNode, TaskTree, taskTree, WHEN_DONE, WhenDone } from "./TaskTree";
 
 /** How long a completed task stays, where they expire: as the server has it (TaskService.java). */
 const DONE_KEPT = 24 * 3600 * 1000;
@@ -20,6 +20,14 @@ export class Tasks {
   /** The tasks not deleted. */
   tree(): TaskTree {
     return taskTree(this.engine.list());
+  }
+
+  /** The task {@code id} and those right under it: the root task and the top level for {@link ROOT}, or none. */
+  list(id: string = ROOT): { node?: TaskNode; children: TaskNode[] } {
+    const { roots, root, byId } = this.tree();
+    if (id === ROOT) return { node: root, children: roots };
+    const node = byId.get(id);
+    return { node, children: node?.children ?? [] };
   }
 
   /** A new task, the last under {@code parent}, or at the top level. @return its ID. */
@@ -54,10 +62,9 @@ export class Tasks {
 
   /** The tasks under {@code id}, or of the top level, shown in the user's order: all but those done, where they're shown apart, or hidden. */
   ordered(id?: string, hideDone = false): TaskNode[] {
-    const { roots, byId } = this.tree();
-    const node = byId.get(id ?? "");
+    const { node, children } = this.list(id);
     const apart = hideDone || node?.whenDone === "move" || node?.whenDone === "expire";
-    return (node?.children ?? roots).filter((task) => !apart || task.done === undefined);
+    return children.filter((task) => !apart || task.done === undefined);
   }
 
   /** Moves a task to {@code index} among those {@link ordered} with it: any others don't count. */
@@ -88,7 +95,7 @@ export class Tasks {
 
   /** Reopens the done tasks right under {@code id}, not those under them. @return how many, and what completes them again, as they were. */
   reopenAll(id: string): { count: number; undo: () => void } {
-    const done = (this.tree().byId.get(id)?.children ?? []).filter((task) => task.done !== undefined);
+    const done = this.list(id).children.filter((task) => task.done !== undefined);
     for (const task of done) this.reopen(task.id);
     return {
       count: done.length,
@@ -133,17 +140,19 @@ export class Tasks {
 
   /** Those of the tasks under {@code id}, or of the top level, that are done with nothing open under them. */
   clearable(id?: string): string[] {
-    const { roots, byId } = this.tree();
-    const children = id === undefined ? roots : byId.get(id)?.children ?? [];
-    return children.filter((task) => [task, ...descendants(task)].every((each) => each.done !== undefined)).map((task) => task.id);
+    return this.list(id).children.filter((task) => [task, ...descendants(task)].every((each) => each.done !== undefined)).map((task) => task.id);
   }
 
-  /** Those {@link clearable} that the server would delete at once, if they expired there: done for a day, with all those under them. */
+  /**
+   * Those {@link clearable} that the server would delete at once, if they expired there: done for a day, with all
+   * those under them. Not those at the top level only because their parent was deleted.
+   */
   expired(id: string): string[] {
     const { byId } = this.tree();
     const before = Date.now() - DONE_KEPT;
     return this.clearable(id).filter((each) => {
       const task = byId.get(each)!;
+      if (id === ROOT && optionsOf(task.task)[PARENT] !== undefined) return false;
       return [task, ...descendants(task)].every(({ done }) => Date.parse(done!) <= before);
     });
   }

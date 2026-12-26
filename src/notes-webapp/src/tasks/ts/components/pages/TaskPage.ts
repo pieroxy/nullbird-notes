@@ -12,7 +12,7 @@ import { removedMergeMark } from "../../../../common/ts/editor/MergeMarks";
 import { Endpoints } from "../../../../common/ts/utils/navigation/Endpoints";
 import { session } from "../../sync/Session";
 import { Tasks } from "../../sync/Tasks";
-import { descendants, hasButton, ListButton, listButtons, SHOW_CLEAR, SHOW_HIDE, SHOW_REOPEN, TaskNode, WhenDone } from "../../sync/TaskTree";
+import { descendants, hasButton, ListButton, listButtons, ROOT, SHOW_CLEAR, SHOW_HIDE, SHOW_REOPEN, TaskNode, WhenDone } from "../../sync/TaskTree";
 import { loadHiddenDone, saveHiddenDone } from "../../utils/HiddenDone";
 import { MoveTarget, moveTargets } from "../../utils/MoveTargets";
 import { goTo, goUp, openedFrom, TaskMode, taskPath } from "../../utils/navigation/TaskRoute";
@@ -115,7 +115,10 @@ export class TaskPage extends AbstractPage<TaskPageAttrs> {
 
   private page(attrs: TaskPageAttrs, tasks: Tasks | undefined, node: TaskNode | undefined): m.Children {
     this.closeText = undefined;
-    if (attrs.id === undefined) return frame({ title: "Tasks" }, (opened) => this.list(opened));
+    if (attrs.id === undefined || attrs.id === ROOT) {
+      if (attrs.mode === undefined) return frame({ title: "Tasks", buttons: settingsLink(ROOT, "Settings of this list") }, (opened) => this.list(opened));
+      return frame({ back: back(Endpoints.HOME, "Tasks", true), title: "", scrollKey: ROOT }, homeSettings);
+    }
     if (!tasks || !node) return frame({ back: back(Endpoints.HOME, "Tasks"), title: "" }, missing);
     this.listing ??= node.children.length > 0;
     if (attrs.mode === "text" || this.openingText) return this.textEditor(tasks, node);
@@ -130,28 +133,27 @@ export class TaskPage extends AbstractPage<TaskPageAttrs> {
     }
     return frame({
       back: back(abovePath, above), title: taskName(node), scrollKey: node.id,
-      buttons: m(m.route.Link, { href: taskPath(node.id, "edit"), options: openedFrom(taskPath(node.id)), class: "iconlink", title: "Edit the task", "aria-label": "Edit the task" },
-        icon("sliders-horizontal")),
-    }, () => this.list(tasks, node));
+      buttons: settingsLink(node.id, "Edit the task"),
+    }, () => this.list(tasks, node.id));
   }
 
-  /** The tasks under {@code node}, or of the top level, and a field to add some; then those done, last done first, where they're shown apart. */
-  private list(tasks: Tasks, node?: TaskNode): m.Children {
-    const nodes = node ? node.children : tasks.tree().roots;
+  /** The tasks under {@code id}, or of the top level, and a field to add some; then those done, last done first, where they're shown apart. */
+  private list(tasks: Tasks, id?: string): m.Children {
+    const { node, children: nodes } = tasks.list(id);
     const hiding = !!node && hasButton(node, SHOW_HIDE) && this.hiddenDone.has(node.id);
-    const ordered = tasks.ordered(node?.id, hiding);
+    const ordered = tasks.ordered(id, hiding);
     const shown = new Set(ordered.map((task) => task.id));
     const apart = hiding ? [] : nodes.filter((task) => !shown.has(task.id)).sort((a, b) => (a.done! < b.done! ? 1 : -1));
-    const buttons = this.doneButtons(tasks, nodes, node, hiding);
-    const from = taskPath(node?.id);
+    const buttons = node ? this.doneButtons(tasks, node, hiding) : null;
+    const from = taskPath(id);
     const onToggle = (task: TaskNode) => void toggle(tasks, task);
     return [
       m(".above", [
-        !node && nodes.length === 0 ? m(".pagemessage", "No tasks yet: add your first one below.") : null,
+        id === undefined && nodes.length === 0 ? m(".pagemessage", "No tasks yet: add your first one below.") : null,
         // Another page's, another list: what's under a finger there isn't what was here.
-        [m(OrderedTasks, { key: node?.id ?? "", nodes: ordered, from, onToggle, onMove: (task, index) => tasks.reorder(task.id, index, hiding) })],
+        [m(OrderedTasks, { key: id ?? "", nodes: ordered, from, onToggle, onMove: (task, index) => tasks.reorder(task.id, index, hiding) })],
       ]),
-      this.addField(tasks, node, "Add a task"),
+      this.addField(tasks, id, "Add a task"),
       apart.length > 0 ? m("section.donetasks", [
         m(".donehead", [
           m("h2", "Done (" + apart.length + ")"),
@@ -162,38 +164,38 @@ export class TaskPage extends AbstractPage<TaskPageAttrs> {
     ];
   }
 
-  /** What can be done with the done tasks among {@code nodes}, those right under {@code node}: what it says, or clearing them at the top level. */
-  private doneButtons(tasks: Tasks, nodes: TaskNode[], node: TaskNode | undefined, hiding: boolean): m.Children {
-    const done = nodes.filter((task) => task.done !== undefined).length;
+  /** What can be done with the done tasks right under {@code node}: what it says. */
+  private doneButtons(tasks: Tasks, node: TaskNode, hiding: boolean): m.Children {
+    const done = node.children.filter((task) => task.done !== undefined).length;
     if (done === 0) return null;
-    const clearable = tasks.clearable(node?.id);
+    const clearable = tasks.clearable(node.id);
     const button = (title: string, label: string, onclick: () => void) => m("button.link", { type: "button", title, onclick }, label);
     return m(".donebuttons", [
-      node && hasButton(node, SHOW_HIDE) ? button(hiding ? "Show the tasks done" : "Hide the tasks done", (hiding ? "Show" : "Hide") + " done (" + done + ")", () => {
+      hasButton(node, SHOW_HIDE) ? button(hiding ? "Show the tasks done" : "Hide the tasks done", (hiding ? "Show" : "Hide") + " done (" + done + ")", () => {
         if (!this.hiddenDone.delete(node.id)) this.hiddenDone.add(node.id);
         const { byId } = tasks.tree();
-        saveHiddenDone(this.hiddenDone, (id) => byId.has(id));
+        saveHiddenDone(this.hiddenDone, (id) => id === ROOT || byId.has(id));
       }) : null,
-      node && hasButton(node, SHOW_REOPEN) ? button("Untick the tasks done", "Reopen all", () => {
+      hasButton(node, SHOW_REOPEN) ? button("Untick the tasks done", "Reopen all", () => {
         const reopened = tasks.reopenAll(node.id);
         notify("Reopened " + count(reopened.count, "task") + ".", reopened.undo);
       }) : null,
       // None: they all have open tasks under them, which would go too.
-      clearable.length > 0 && (!node || hasButton(node, SHOW_CLEAR)) ? button("Delete the tasks done", "Clear done", () =>
+      clearable.length > 0 && hasButton(node, SHOW_CLEAR) ? button("Delete the tasks done", "Clear done", () =>
         notifyDeleted("Cleared " + count(clearable.length, "task") + ".", tasks, tasks.delete(...clearable))) : null,
     ]);
   }
 
   /** One per task: what's typed in it doesn't follow to another. It stays, focused, when the first one added makes the page a list. */
-  private addField(tasks: Tasks, node: TaskNode | undefined, label: string): m.Children {
+  private addField(tasks: Tasks, id: string | undefined, label: string): m.Children {
     return [m(AddField, {
-      key: node?.id ?? "", label, hint: "Type the task first.", focused: this.added,
+      key: id ?? "", label, hint: "Type the task first.", focused: this.added,
       onAdd: (text) => {
-        tasks.create(text, node?.id);
+        tasks.create(text, id);
         this.added = true;
-        if (!node) return;
+        if (id === undefined) return;
         this.listing = true;
-        const path = taskPath(node.id);
+        const path = taskPath(id);
         if (m.route.get() !== path) m.route.set(path, null, { replace: true });
       },
     })];
@@ -221,7 +223,7 @@ export class TaskPage extends AbstractPage<TaskPageAttrs> {
           m("button.secondary.delete", { type: "button", onclick: () => deleteTask(tasks, node) }, "Delete"),
         ]),
       ]),
-      node.children.length === 0 ? this.addField(tasks, node, "Add a subtask") : null,
+      node.children.length === 0 ? this.addField(tasks, id, "Add a subtask") : null,
     ];
   }
 
@@ -268,11 +270,22 @@ export class TaskPage extends AbstractPage<TaskPageAttrs> {
   }
 }
 
+/** To what can be edited, from the page listing the tasks under {@code id}. */
+function settingsLink(id: string, title: string): m.Children {
+  const from = id === ROOT ? Endpoints.HOME : taskPath(id);
+  return m(m.route.Link, { href: taskPath(id, "edit"), options: openedFrom(from), class: "iconlink", title, "aria-label": title }, icon("sliders-horizontal"));
+}
+
+function homeSettings(tasks: Tasks): m.Children {
+  const { node } = tasks.list();
+  return node ? listSettings(tasks, node) : m(".pagemessage", "The server hasn't sent this list's settings yet.");
+}
+
 /** How a task shows those under it. */
 function listSettings(tasks: Tasks, node: TaskNode): m.Children {
   return m(".listsettings", [
     m("label.taskproperty", [
-      m("span", "When a subtask is completed"),
+      m("span", "When a " + itemUnder(node.id) + " is completed"),
       m("select", {
         value: String(WHEN_DONE_CHOICES.findIndex((choice) => choice.value === node.whenDone)),
         onchange: (e: Event) => void setWhenDone(tasks, node, WHEN_DONE_CHOICES[Number((e.target as HTMLSelectElement).value)].value),
@@ -315,12 +328,18 @@ async function toggle(tasks: Tasks, node: TaskNode) {
     { action: "Complete" })) complete(tasks, node.id);
 }
 
+/** What a task right under {@code id} is called. */
+function itemUnder(id: string): string {
+  return id === ROOT ? "task" : "subtask";
+}
+
 /** Then deletes it, if that's what its parent says: not with open tasks under it, which would go too. */
 function complete(tasks: Tasks, id: string) {
   // As it is by now: a question may have been answered in between.
-  const node = tasks.tree().byId.get(id);
+  const { root, byId } = tasks.tree();
+  const node = byId.get(id);
   if (!node) return;
-  if (node.parent?.whenDone !== "delete" || tasks.openSubtasks(id) > 0) tasks.complete(id);
+  if ((node.parent ?? root)?.whenDone !== "delete" || tasks.openSubtasks(id) > 0) tasks.complete(id);
   // Not completed first: undone, it's open again.
   else notifyDeleted("Completed and deleted “" + taskName(node) + "”.", tasks, tasks.delete(id));
 }
@@ -329,12 +348,12 @@ function complete(tasks: Tasks, id: string) {
 async function setWhenDone(tasks: Tasks, { id }: TaskNode, whenDone: WhenDone) {
   const expire = whenDone === "expire";
   const there = whenDone === "delete" ? tasks.clearable(id) : expire ? tasks.expired(id) : [];
-  if (there.length > 0 && !await ask("This also deletes the " + count(there.length, "subtask") + (expire ? " completed more than a day ago." : " already completed."),
+  if (there.length > 0 && !await ask("This also deletes the " + count(there.length, itemUnder(id)) + (expire ? " completed more than a day ago." : " already completed."),
     { action: "Delete", danger: expire })) return;
   tasks.setWhenDone(id, whenDone);
   if (there.length === 0) return;
   const deleted = tasks.delete(...there);
-  const message = "Deleted " + count(there.length, "completed subtask") + ".";
+  const message = "Deleted " + count(there.length, "completed " + itemUnder(id)) + ".";
   // Undone, they'd expire again at once.
   if (expire) notify(message);
   else notifyDeleted(message, tasks, deleted);

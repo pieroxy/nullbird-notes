@@ -4,7 +4,7 @@ import { LocalStore } from "../../../common/ts/sync/LocalStore";
 import { SyncEngine } from "../../../common/ts/sync/SyncEngine";
 import { FakeServer } from "../../../common/test/sync/FakeServer";
 import { until, useInstantDigest } from "../../../common/test/sync/FakeTime";
-import { hasButton, SHOW_CLEAR, SHOW_HIDE, SHOW_REOPEN, TaskNode } from "../../ts/sync/TaskTree";
+import { hasButton, ROOT, SHOW_CLEAR, SHOW_HIDE, SHOW_REOPEN, TaskNode } from "../../ts/sync/TaskTree";
 import { Tasks } from "../../ts/sync/Tasks";
 
 /** Two devices of a user, and their server. */
@@ -264,6 +264,26 @@ describe("Tasks", () => {
     tasks.setWhenDone(id, undefined);
     tasks.setButton(id, SHOW_REOPEN, false);
     expect(on()).toEqual([SHOW_HIDE, SHOW_CLEAR]);
+  });
+
+  test("the top level has settings as any list, in the root task", async () => {
+    server.write(ROOT, "");
+    const { laptop, phone, food, bills, milk } = await twoDevices();
+    expect(shown(phone)).toBe("Food(Milk(Oat) Eggs) Bills");
+    laptop.tasks.setWhenDone(ROOT, "move");
+    laptop.tasks.setButton(ROOT, SHOW_CLEAR, true);
+    laptop.tasks.complete(bills);
+    await until(() => phone.tasks.list().node?.whenDone === "move" && phone.tasks.ordered().length === 1);
+    await synced(laptop, phone);
+    expect(phone.tasks.ordered().map((task) => task.id)).toEqual([food]);
+    expect(hasButton(phone.tasks.list().node!, SHOW_CLEAR)).toBe(true);
+    expect(phone.tasks.clearable(ROOT)).toEqual([bills]);
+
+    laptop.tasks.complete(milk);
+    jest.setSystemTime(Date.now() + 25 * 3600 * 1000);
+    expect(laptop.tasks.expired(ROOT)).toEqual([bills]);
+    expect(laptop.tasks.reopenAll(ROOT).count).toBe(1);
+    expect(shown(laptop)).toBe("Food(Milk+(Oat) Eggs) Bills");
   });
 
   test("those done for a day expire, with all those under them", async () => {

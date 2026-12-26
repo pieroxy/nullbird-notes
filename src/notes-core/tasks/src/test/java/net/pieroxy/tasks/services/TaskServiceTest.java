@@ -54,6 +54,13 @@ public class TaskServiceTest {
 
   @Before
   public void setUp() throws IOException {
+    setUpServices();
+    for (String id : List.of(A, B, C)) {
+      service.push("alice", "laptop", new NoteChange("new-" + id, id, 0, null, id, null, Hashes.sha256(id), false, null));
+    }
+  }
+
+  private void setUpServices() {
     SettingsService settings = new SettingsService(new Configuration(), new File(tmp.getRoot(), "credentials.json"), tmp.getRoot());
     NoteStoreService users = new NoteStoreService();
     service = new TaskService();
@@ -62,9 +69,6 @@ public class TaskServiceTest {
     users.init(provider);
     service.init(provider);
     stores = users.forApp(TaskService.FOLDER);
-    for (String id : List.of(A, B, C)) {
-      service.push("alice", "laptop", new NoteChange("new-" + id, id, 0, null, id, null, Hashes.sha256(id), false, null));
-    }
   }
 
   @After
@@ -104,7 +108,8 @@ public class TaskServiceTest {
 
   private void expect(String message, Instant now, String... left) throws IOException {
     service.deleteExpired(now);
-    assertEquals(message, List.of(left), stores.getStore("alice").list().stream().filter(task -> !task.deleted()).map(NoteMeta::id).sorted().toList());
+    assertEquals(message, List.of(left), stores.getStore("alice").list().stream().filter(task -> !task.deleted()).map(NoteMeta::id)
+        .filter(id -> !id.equals(TaskOptions.ROOT)).sorted().toList());
   }
 
   @Test
@@ -122,6 +127,8 @@ public class TaskServiceTest {
     expect("open again", dayLater, A, B, C);
     set(B, Map.of("done", NOON));
     expect("neither its parent, nor one at the top level", dayLater, A, C);
+    set(TaskOptions.ROOT, Map.of("whenDone", "expire"));
+    expect("the top level says so too", dayLater, A);
   }
 
   @Test
@@ -140,13 +147,43 @@ public class TaskServiceTest {
   public void nothingExpiresUnderADeletedTask() throws IOException {
     set(A, Map.of("whenDone", "expire"));
     set(B, Map.of("parent", A, "done", NOON));
+    set(TaskOptions.ROOT, Map.of("whenDone", "expire"));
     delete(A);
     expect("at the top level, as the app shows it", Instant.parse(NOON).plus(Duration.ofDays(2)), B, C);
   }
 
   @Test
+  public void everyoneHasARootTaskWithOptionsOnly() throws IOException {
+    NoteMeta root = stores.getStore("alice").get(TaskOptions.ROOT);
+    assertEquals(PushStatus.APPLIED, set(TaskOptions.ROOT, Map.of("whenDone", "move", "showClear", "true")).status());
+    for (Map<String, String> options : List.of(Map.of("parent", A), Map.of("rank", "V"), Map.of("done", NOON, "whenDone", "delete"))) {
+      assertEquals(options.toString(), RejectReason.INVALID, set(TaskOptions.ROOT, options).reason());
+    }
+    delete(TaskOptions.ROOT);
+    service.push("alice", "laptop", new NoteChange("text", TaskOptions.ROOT, root.revision(), null, "Home", null, Hashes.sha256("Home"), false, null));
+    NoteMeta after = stores.getStore("alice").get(TaskOptions.ROOT);
+    assertEquals(root.revision(), after.revision());
+    assertEquals(Map.of("whenDone", "move", "showClear", "true"), after.options());
+  }
+
+  @Test
+  public void tasksFromBeforeTheRootTaskGetIt() throws IOException {
+    java.nio.file.Path users = tmp.getRoot().toPath().resolve("users");
+    // A user with data and no root, as before it.
+    stores.setOnCreated((username, store) -> {});
+    stores.getStore("bob");
+    assertEquals(null, stores.getStore("bob").get(TaskOptions.ROOT));
+    assertEquals(true, java.nio.file.Files.isDirectory(users.resolve("bob/tasks")));
+
+    service.destroy();
+    setUpServices();
+    assertEquals(Map.of(), stores.getStore("bob").get(TaskOptions.ROOT).options());
+    assertEquals("only once", 1, stores.getStore("alice").get(TaskOptions.ROOT).revision());
+  }
+
+  @Test
   public void invalidValuesAreRefused() throws IOException {
-    for (Map<String, String> options : List.of(Map.of("parent", ""), Map.of("parent", "nope"), Map.of("rank", ""), Map.of("rank", "a0"),
+    for (Map<String, String> options : List.of(Map.of("parent", ""), Map.of("parent", "nope"), Map.of("parent", TaskOptions.ROOT), Map.of("rank", ""), Map.of("rank", "a0"),
         Map.of("rank", "é"), Map.of("done", "true"), Map.of("done", "2026-12-26"), Map.of("whenDone", "explode"), Map.of("showClear", "yes"))) {
       assertEquals(options.toString(), RejectReason.INVALID, set(A, options).reason());
     }

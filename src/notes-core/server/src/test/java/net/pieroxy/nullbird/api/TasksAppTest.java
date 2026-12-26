@@ -84,26 +84,31 @@ public class TasksAppTest {
 
   private static final String ID = "11111111-1111-4111-8111-111111111111";
 
+  private static final String ROOT = "00000000-0000-0000-0000-000000000000";
+
   private static String push(String changeId, int baseRevision, String text, String tag) {
     return "{\"deviceId\":\"d\",\"changes\":[{\"changeId\":\"" + changeId + "\",\"noteId\":\"" + ID + "\",\"baseRevision\":" + baseRevision
         + ",\"deleted\":false,\"content\":\"" + text + "\",\"contentHash\":\"" + Hashes.sha256(text) + "\"}],"
         + "\"metaChanges\":[{\"changeId\":\"m-" + changeId + "\",\"noteId\":\"" + ID + "\",\"addTags\":[\"" + tag + "\"]}]}";
   }
 
-  /** The only item {@code client}'s app has: its title and tags. */
+  /** The only item {@code client}'s app has, the root task aside: its title and tags. */
   private static String only(TestServer.Client client) throws Exception {
-    JsonArray items = client.get("Changes", "{\"since\":0}").result().getAsJsonArray("notes");
+    List<JsonObject> items = client.get("Changes", "{\"since\":0}").result().getAsJsonArray("notes").asList().stream()
+        .map(JsonElement::getAsJsonObject).filter(item -> !item.get("id").getAsString().equals(ROOT)).toList();
     assertEquals(1, items.size());
-    return items.get(0).getAsJsonObject().get("title").getAsString() + " " + items.get(0).getAsJsonObject().get("tags");
+    return items.get(0).get("title").getAsString() + " " + items.get(0).get("tags");
   }
 
   @Test
   public void twoDevicesSyncTasks() throws Exception {
     TestServer.Client laptop = withTasks().tasksClient(server.client()).login("alice", "alice-password");
     TestServer.Client phone = server.tasksClient(server.client()).login("alice", "alice-password");
-    assertEquals(0, phone.get("Changes", "{\"since\":0}").result().getAsJsonArray("notes").size());
+    JsonArray first = phone.get("Changes", "{\"since\":0}").result().getAsJsonArray("notes");
+    assertEquals("the root task", 1, first.size());
+    assertEquals(ROOT, first.get(0).getAsJsonObject().get("id").getAsString());
 
-    CompletableFuture<TestServer.Response> poll = phone.getAsync("Changes", "{\"since\":0,\"wait\":true}");
+    CompletableFuture<TestServer.Response> poll = phone.getAsync("Changes", "{\"since\":1,\"wait\":true}");
     laptop.post("Push", push("c1", 0, "Buy milk", "home"));
     assertEquals("the phone is told", 1, poll.get(10, TimeUnit.SECONDS).result().getAsJsonArray("notes").size());
 
@@ -123,7 +128,7 @@ public class TasksAppTest {
     TestServer.Client laptop = withTasks().tasksClient(server.client()).login("alice", "alice-password");
     TestServer.Client phone = server.tasksClient(server.client()).login("alice", "alice-password");
     laptop.post("Push", push("list", 0, "Groceries", "home"));
-    CompletableFuture<TestServer.Response> poll = phone.getAsync("Changes", "{\"since\":2,\"wait\":true}");
+    CompletableFuture<TestServer.Response> poll = phone.getAsync("Changes", "{\"since\":3,\"wait\":true}");
     Thread.sleep(300);
 
     List<String> texts = new ArrayList<>();

@@ -1,5 +1,5 @@
 import { LocalNote } from "../../../common/ts/sync/LocalNote";
-import { TaskNode, taskTree } from "../../ts/sync/TaskTree";
+import { ROOT, TaskNode, taskTree } from "../../ts/sync/TaskTree";
 
 function task(id: string, options: { [key: string]: string } = {}): LocalNote {
   return { id, text: id, info: { options } } as unknown as LocalNote;
@@ -23,6 +23,16 @@ describe("TaskTree", () => {
 
   test("a parent that isn't there leaves its tasks at the top level", () => {
     expect(tree(task("a", { parent: "gone" }), task("b", { parent: "a" }))).toBe("a(b)");
+  });
+
+  test("the root task is over the top level, and never in it", () => {
+    const { roots, root, byId } = taskTree([task("b", { parent: "gone" }), task(ROOT, { whenDone: "move" }), task("a", { parent: ROOT, rank: "V" }), task("c", { parent: "a" })]);
+    expect(shown(roots)).toBe("a(c) b");
+    expect(root!.children).toBe(roots);
+    expect(root!.whenDone).toBe("move");
+    expect(roots.map((node) => node.parent)).toEqual([undefined, undefined]);
+    expect([...byId.keys()].sort()).toEqual(["a", "b", "c"]);
+    expect(taskTree([]).root).toBeUndefined();
   });
 
   test("a loop hides nothing, and breaks at the same task whatever the order they come in", () => {

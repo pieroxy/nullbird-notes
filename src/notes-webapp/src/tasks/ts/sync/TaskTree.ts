@@ -3,6 +3,11 @@ import { isOn, optionsOf } from "../../../common/ts/sync/Metadata";
 import { isRank } from "../../../common/ts/utils/Rank";
 
 /** What a task adds to a note, kept as options, as the server names them (TaskOptions.java). */
+/**
+ * The root task, by ID: the one those at the top level are under, for its options, the home page's.
+ * They have no parent, rather than this one. The server makes it.
+ */
+export const ROOT = "00000000-0000-0000-0000-000000000000";
 /** The ID of the task it's under. */
 export const PARENT = "parent";
 /** Its place among the tasks under the same one (see Rank.ts). */
@@ -51,6 +56,9 @@ export interface TaskNode {
 export interface TaskTree {
   /** The top level. */
   roots: TaskNode[];
+  /** The root task, over {@link roots}, which don't have it as their parent. None until the server gave it. */
+  root?: TaskNode;
+  /** All of them but the root. */
   byId: Map<string, TaskNode>;
 }
 
@@ -68,16 +76,22 @@ export function taskTree(tasks: Iterable<LocalNote>): TaskTree {
       id: task.id, task, rank: rank !== undefined && isRank(rank) ? rank : undefined, done,
       whenDone: whenDone === "move" || whenDone === "expire" || whenDone === "delete" ? whenDone : undefined, children: [],
     });
-    if (parent !== undefined) parentIds.set(task.id, parent);
+    if (parent !== undefined && parent !== ROOT) parentIds.set(task.id, parent);
   }
   for (const id of byId.keys()) if (breaksLoop(id, parentIds)) parentIds.delete(id);
   const roots: TaskNode[] = [];
   for (const node of byId.values()) {
+    if (node.id === ROOT) continue;
     node.parent = byId.get(parentIds.get(node.id) ?? "");
     (node.parent?.children ?? roots).push(node);
   }
   for (const list of [roots, ...[...byId.values()].map((node) => node.children)]) list.sort(compare);
-  return { roots, byId };
+  const root = byId.get(ROOT);
+  if (root) {
+    byId.delete(ROOT);
+    root.children = roots;
+  }
+  return { roots, root, byId };
 }
 
 /** Whether {@code id} is in a loop, and the first of it by ID. */

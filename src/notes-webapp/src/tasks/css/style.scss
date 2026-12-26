@@ -283,6 +283,12 @@
     border-top: 1px solid var(--border);
   }
 
+  // The home page's, alone on its page.
+  .taskscolumn > .listsettings {
+    margin-top: 0;
+    border-top: none;
+  }
+
   .taskflag {
     display: flex;
     align-items: center;

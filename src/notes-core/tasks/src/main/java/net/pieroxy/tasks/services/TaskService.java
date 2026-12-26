@@ -1,10 +1,16 @@
 package net.pieroxy.tasks.services;
 
+import net.pieroxy.nullbird.services.IServiceProvider;
 import net.pieroxy.nullbird.services.SyncService;
 import net.pieroxy.nullbird.storage.NoteMeta;
+import net.pieroxy.nullbird.storage.NoteWrite;
+import net.pieroxy.nullbird.storage.StaleRevisionException;
 import net.pieroxy.nullbird.storage.UserNoteStore;
 import net.pieroxy.nullbird.sync.MetaChange;
 import net.pieroxy.nullbird.sync.NoteChange;
+import net.pieroxy.nullbird.sync.PushResult;
+import net.pieroxy.nullbird.sync.PushStatus;
+import net.pieroxy.nullbird.sync.RejectReason;
 
 import java.io.IOException;
 import java.time.Duration;
@@ -23,6 +29,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 /** The tasks: synced as notes are, with what a task adds to a note (see {@link TaskOptions}). They never form a loop. */
 public class TaskService extends SyncService {
@@ -41,6 +48,51 @@ public class TaskService extends SyncService {
 
   public TaskService() {
     super(FOLDER);
+  }
+
+  /** Gives the root task to those who lack it: from before it, or whose data was restored from then. */
+  @Override
+  public void init(IServiceProvider serviceProvider) {
+    super.init(serviceProvider);
+    noteStores.setOnCreated(TaskService::addRoot);
+    for (String username : noteStores.usernamesWithData()) {
+      try {
+        addRoot(username, noteStores.getStore(username));
+      } catch (IOException | RuntimeException e) {
+        LOGGER.log(Level.SEVERE, "Could not open the tasks of " + username, e);
+      }
+    }
+  }
+
+  private static void addRoot(String username, UserNoteStore store) {
+    try {
+      if (store.get(TaskOptions.ROOT) == null) {
+        store.commit(TaskOptions.ROOT, 0, new NoteWrite("", false, UUID.randomUUID().toString(), "server", null));
+      }
+    } catch (IOException | StaleRevisionException | RuntimeException e) {
+      LOGGER.log(Level.SEVERE, "Could not make the root task of " + username + ": no settings for their home page", e);
+    }
+  }
+
+  /** The root task has options only: no text, and it can't be deleted. */
+  @Override
+  public PushResult push(String username, String deviceId, NoteChange change) throws IOException {
+    if (TaskOptions.ROOT.equals(change.noteId())) return rootRefused(change.changeId());
+    return super.push(username, deviceId, change);
+  }
+
+  /** The root task isn't under another, nor completed. */
+  @Override
+  public PushResult pushMeta(String username, String deviceId, MetaChange change, Long knownSeq) throws IOException {
+    if (TaskOptions.ROOT.equals(change.noteId()) && change.setOptions() != null
+        && Stream.of(TaskOptions.PARENT, TaskOptions.RANK, TaskOptions.DONE).anyMatch(change.setOptions()::containsKey)) {
+      return rootRefused(change.changeId());
+    }
+    return super.pushMeta(username, deviceId, change, knownSeq);
+  }
+
+  private static PushResult rootRefused(String changeId) {
+    return new PushResult(changeId, PushStatus.REJECTED, RejectReason.INVALID, "The root task can't be changed that way.", null, null);
   }
 
   @Override
@@ -81,8 +133,9 @@ public class TaskService extends SyncService {
     for (NoteMeta task : noteStores.getStore(username).list()) {
       if (task.deleted()) continue;
       tasks.put(task.id(), task);
-      String parent = task.options().get(TaskOptions.PARENT);
-      if (parent != null) children.computeIfAbsent(parent, id -> new ArrayList<>()).add(task);
+      if (task.id().equals(TaskOptions.ROOT)) continue;
+      // One whose parent was deleted isn't the root's, though the app shows it there: nobody put it there.
+      children.computeIfAbsent(task.options().getOrDefault(TaskOptions.PARENT, TaskOptions.ROOT), id -> new ArrayList<>()).add(task);
     }
     // One may be under another that expires too: once each.
     Map<String, NoteMeta> expired = new HashMap<>();
@@ -114,7 +167,7 @@ public class TaskService extends SyncService {
   @Override
   protected String invalidOption(String key, String value) {
     boolean valid = switch (key) {
-      case TaskOptions.PARENT -> UserNoteStore.NOTE_ID_PATTERN.matcher(value).matches();
+      case TaskOptions.PARENT -> !value.equals(TaskOptions.ROOT) && UserNoteStore.NOTE_ID_PATTERN.matcher(value).matches();
       case TaskOptions.RANK -> RANK_PATTERN.matcher(value).matches();
       case TaskOptions.DONE -> isInstant(value);
       case TaskOptions.WHEN_DONE -> TaskOptions.WHEN_DONE_VALUES.contains(value);
