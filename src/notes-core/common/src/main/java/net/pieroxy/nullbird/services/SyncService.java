@@ -160,6 +160,7 @@ public class SyncService implements Service {
       NoteMeta head = store.get(change.noteId());
       if (head == null) return rejected(change.changeId(), change.noteId(), RejectReason.UNKNOWN_NOTE, "No such note.");
       if (head.deleted() || change.noteId().equals(store.findMetaChange(change.changeId()))) return applied(change.changeId(), head);
+      change = applicable(store, head, change);
       MetaWrite write = new MetaWrite(change.changeId(), deviceId, change.addTags(), change.removeTags(), change.setOptions(),
           change.unsetOptions());
       List<String> tags = UserNoteStore.tagsAfter(head, write);
@@ -171,6 +172,23 @@ public class SyncService implements Service {
       if (tags.equals(head.tags()) && options.equals(head.options())) return applied(change.changeId(), head);
       return applied(change.changeId(), store.commitMeta(head.id(), write));
     }
+  }
+
+  /**
+   * For an app whose options have rules.
+   *
+   * @return why {@code value} can't be set, refusing the whole change; null if it can.
+   */
+  protected String invalidOption(String key, String value) {
+    return null;
+  }
+
+  /**
+   * For an app whose notes depend on each other: what of {@code change} to apply to {@code head}, as
+   * the store is now. Called with the store locked.
+   */
+  protected MetaChange applicable(UserNoteStore store, NoteMeta head, MetaChange change) {
+    return change;
   }
 
   /** {@code change} with each event applied to its tags, in order. */
@@ -479,6 +497,8 @@ public class SyncService implements Service {
         if (!isValidOptionKey(option.getKey())) return "Invalid option name.";
         if (NoteOptions.PUBLISHED.equals(option.getKey())) return PUBLISHED_BY_SERVER;
         if (option.getValue() == null || option.getValue().length() > MAX_OPTION_VALUE_LENGTH) return "Invalid value for option " + option.getKey() + ".";
+        String invalid = invalidOption(option.getKey(), option.getValue());
+        if (invalid != null) return invalid;
       }
     }
     if (change.unsetOptions() != null) {

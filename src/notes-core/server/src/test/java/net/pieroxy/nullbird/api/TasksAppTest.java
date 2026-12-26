@@ -1,6 +1,7 @@
 package net.pieroxy.nullbird.api;
 
 import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
 import net.pieroxy.nullbird.utils.Hashes;
 import org.junit.After;
 import org.junit.Rule;
@@ -107,6 +108,27 @@ public class TasksAppTest {
     assertEquals("Buy oat milk [\"home\",\"shop\"]", only(laptop));
     assertEquals(1, laptop.post("RenameTag", "{\"from\":\"home\",\"to\":\"house\"}").result().getAsJsonArray("noteIds").size());
     assertTrue(only(phone).contains("house"));
+  }
+
+  private static String move(String changeId, String id, String parent) {
+    return "{\"deviceId\":\"d\",\"changes\":[],\"metaChanges\":[{\"changeId\":\"" + changeId + "\",\"noteId\":\"" + id
+        + "\",\"setOptions\":{\"parent\":\"" + parent + "\"}}]}";
+  }
+
+  @Test
+  public void twoDevicesMoveTasksIntoEachOther() throws Exception {
+    TestServer.Client laptop = withTasks().tasksClient(server.client()).login("alice", "alice-password");
+    TestServer.Client phone = server.tasksClient(server.client()).login("alice", "alice-password");
+    String other = ID.replace('1', '2');
+    laptop.post("Push", push("c1", 0, "One", "home"));
+    laptop.post("Push", push("c2", 0, "Two", "home").replace(ID, other));
+
+    JsonObject first = laptop.post("Push", move("m1", ID, other)).result().getAsJsonArray("metaResults").get(0).getAsJsonObject();
+    JsonObject second = phone.post("Push", move("m2", other, ID)).result().getAsJsonArray("metaResults").get(0).getAsJsonObject();
+
+    assertEquals(other, first.getAsJsonObject("note").getAsJsonObject("options").get("parent").getAsString());
+    assertEquals("no error to show: the phone gets the task as it is", "APPLIED", second.get("status").getAsString());
+    assertFalse(second.getAsJsonObject("note").getAsJsonObject("options").has("parent"));
   }
 
   @Test

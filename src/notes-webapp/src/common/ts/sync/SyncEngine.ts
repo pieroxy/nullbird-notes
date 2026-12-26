@@ -435,8 +435,13 @@ export class SyncEngine {
 
   /** An option's value, none to unset it: a note's own, over its tags' (see NoteOptions). */
   setOptionValue(id: string, key: string, value: string | undefined) {
+    this.setOptionValues(id, { [key]: value });
+  }
+
+  /** Several options, sent as one change. */
+  setOptionValues(id: string, values: { [key: string]: string | undefined }) {
     const note = this.notes.get(id);
-    if (note) this.changeMeta(note, setOption(note.metaOps ?? noOps(), key, value));
+    if (note) this.changeMeta(note, Object.entries(values).reduce((ops, [key, value]) => setOption(ops, key, value), note.metaOps ?? noOps()));
   }
 
   /** A boolean option: off is its default, so it's unset rather than set to "false". */

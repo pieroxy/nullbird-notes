@@ -1,5 +1,5 @@
 import { LocalNote } from "../../../common/ts/sync/LocalNote";
-import { moveStar, rankBetween, starOrder, StarredNote } from "../../ts/utils/StarOrder";
+import { moveStar, starOrder, StarredNote } from "../../ts/utils/StarOrder";
 
 function note(id: string, text: string, options: { [key: string]: string }): LocalNote {
   return { id, text, info: { options } } as unknown as LocalNote;
@@ -17,30 +17,6 @@ function applied(list: StarredNote[], ranks: { id: string; rank: string }[]): st
 }
 
 describe("StarOrder", () => {
-  test("a rank sorts between its neighbors, and ends in no 0", () => {
-    const cases: [string | undefined, string | undefined][] = [
-      [undefined, undefined], [undefined, "1"], ["z", undefined], ["a", "b"], ["a", "a1"], ["az", "b"], ["0001", "0002"], ["V", "V1"],
-    ];
-    for (const [a, b] of cases) {
-      const rank = rankBetween(a, b);
-      if (a !== undefined) expect(rank > a).toBe(true);
-      if (b !== undefined) expect(rank < b).toBe(true);
-      expect(rank).toMatch(/[1-9A-Za-z]$/);
-    }
-  });
-
-  test("moves at the same place keep ranks short", () => {
-    let low = "a";
-    let high = "b";
-    for (let i = 0; i < 100; i++) {
-      const rank = rankBetween(low, high);
-      expect(rank > low && rank < high).toBe(true);
-      if (i % 2) low = rank;
-      else high = rank;
-    }
-    expect(high.length).toBeLessThan(80);
-  });
-
   test("starred notes only: ranked first, the others alphabetically, a bad rank as none", () => {
     const notes = [
       note("1", "Zebra", { pinned: "true" }),

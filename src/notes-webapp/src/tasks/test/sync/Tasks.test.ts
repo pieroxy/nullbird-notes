@@ -1,0 +1,168 @@
+import "fake-indexeddb/auto";
+import { IDBFactory } from "fake-indexeddb";
+import { LocalStore } from "../../../common/ts/sync/LocalStore";
+import { SyncEngine } from "../../../common/ts/sync/SyncEngine";
+import { FakeServer } from "../../../common/test/sync/FakeServer";
+import { until, useInstantDigest } from "../../../common/test/sync/FakeTime";
+import { TaskNode } from "../../ts/sync/TaskTree";
+import { Tasks } from "../../ts/sync/Tasks";
+
+/** Two devices of a user, and their server. */
+describe("Tasks", () => {
+  let server: FakeServer;
+  const opened: { engine: SyncEngine; store: LocalStore }[] = [];
+
+  /** Its own copy of the tasks: a store per device. */
+  async function device(name: string) {
+    const store = await LocalStore.open(name);
+    const engine = new SyncEngine(store, server);
+    opened.push({ engine, store });
+    await engine.start();
+    await until(() => engine.status().state === "synced");
+    return { engine, tasks: new Tasks(engine) };
+  }
+
+  /** "Food(Milk+ Eggs)": Milk, done, and Eggs under Food. */
+  function shown({ tasks }: { tasks: Tasks }): string {
+    const show = (nodes: TaskNode[]): string => nodes
+      .map((n) => n.task.text + (n.done ? "+" : "") + (n.children.length ? "(" + show(n.children) + ")" : "")).join(" ");
+    return show(tasks.tree().roots);
+  }
+
+  const synced = (...devices: { engine: SyncEngine }[]) => until(() =>
+    devices.every(({ engine }) => engine.status().state === "synced" && engine.status().pending === 0));
+
+  beforeEach(() => {
+    jest.useFakeTimers({ doNotFake: ["setImmediate", "queueMicrotask", "nextTick"] });
+    useInstantDigest();
+    globalThis.indexedDB = new IDBFactory();
+    server = new FakeServer();
+  });
+
+  afterEach(async () => {
+    for (const { engine, store } of opened.splice(0)) {
+      await engine.stop();
+      store.close();
+    }
+    jest.useRealTimers();
+    jest.restoreAllMocks();
+  });
+
+  /** Food(Milk(Oat) Eggs) Bills, on both devices. */
+  async function twoDevices() {
+    const laptop = await device("laptop");
+    const food = laptop.tasks.create("Food");
+    const milk = laptop.tasks.create("Milk", food);
+    const oat = laptop.tasks.create("Oat", milk);
+    const eggs = laptop.tasks.create("Eggs", food);
+    const bills = laptop.tasks.create("Bills");
+    await synced(laptop);
+    const phone = await device("phone");
+    expect(shown(phone)).toBe("Food(Milk(Oat) Eggs) Bills");
+    return { laptop, phone, food, milk, oat, eggs, bills };
+  }
+
+  test("a new task goes last, with its place and parent on the other device too", async () => {
+    const { laptop, phone, food } = await twoDevices();
+    phone.tasks.create("Bread", food);
+    expect(shown(phone)).toBe("Food(Milk(Oat) Eggs Bread) Bills");
+    await until(() => shown(laptop) === "Food(Milk(Oat) Eggs Bread) Bills");
+  });
+
+  test("tasks moved on two devices at once are both where they were put", async () => {
+    const { laptop, phone, food, eggs, bills } = await twoDevices();
+    laptop.tasks.move(eggs, food, 0);
+    phone.tasks.move(bills, undefined, 0);
+    await until(() => [laptop, phone].every((d) => shown(d) === "Bills Food(Eggs Milk(Oat))"));
+  });
+
+  test("to another parent, back to the top, never under itself", async () => {
+    const { laptop, phone, food, milk, oat, bills } = await twoDevices();
+    expect(laptop.tasks.move(food, oat, 0)).toBe(false);
+    expect(laptop.tasks.move(food, food, 0)).toBe(false);
+    expect(laptop.tasks.move(milk, "gone", 0)).toBe(false);
+    expect(shown(laptop)).toBe("Food(Milk(Oat) Eggs) Bills");
+
+    expect(laptop.tasks.move(milk, bills, 5)).toBe(true);
+    expect(laptop.tasks.move(oat, undefined, 1)).toBe(true);
+    expect(shown(laptop)).toBe("Food(Eggs) Oat Bills(Milk)");
+    await until(() => shown(phone) === "Food(Eggs) Oat Bills(Milk)");
+  });
+
+  test("a move the server ignores goes back, with no error, and the rest of the change stays", async () => {
+    const { laptop, phone, food, bills } = await twoDevices();
+    // As TaskService: Food is under Bills by then.
+    server.onMeta = (change) => {
+      if (change.noteId !== bills || !change.setOptions?.parent) return change;
+      const { parent: _parent, rank: _rank, ...rest } = change.setOptions;
+      return { ...change, setOptions: rest };
+    };
+    laptop.tasks.move(food, bills, 0);
+    phone.tasks.move(bills, food, 0);
+    phone.tasks.complete(bills);
+
+    await until(() => [laptop, phone].every((d) => shown(d) === "Bills+(Food(Milk(Oat) Eggs))"));
+    await synced(laptop, phone);
+    expect(phone.engine.status().noteErrors).toBe(0);
+  });
+
+  test("completing leaves subtasks open, and tells how many there are", async () => {
+    const { laptop, phone, food, milk, eggs } = await twoDevices();
+    laptop.tasks.complete(eggs);
+    expect(laptop.tasks.openSubtasks(food)).toBe(2);
+    expect(laptop.tasks.openSubtasks(eggs)).toBe(0);
+    laptop.tasks.complete(food);
+    await until(() => shown(phone) === "Food+(Milk(Oat) Eggs+) Bills");
+
+    const date = phone.tasks.tree().byId.get(food)!.done;
+    phone.tasks.complete(food);
+    expect(phone.tasks.tree().byId.get(food)!.done).toBe(date);
+    phone.tasks.reopen(food);
+    phone.tasks.complete(milk);
+    await until(() => shown(laptop) === "Food(Milk+(Oat) Eggs+) Bills");
+  });
+
+  test("deleted and restored with everything under it, from another device", async () => {
+    const { laptop, phone, food, eggs } = await twoDevices();
+    laptop.tasks.delete(eggs);
+    laptop.tasks.delete(food);
+    expect(shown(laptop)).toBe("Bills");
+    await until(() => shown(phone) === "Bills");
+    await synced(laptop, phone);
+
+    await phone.tasks.restore(food);
+    expect(shown(phone)).toBe("Food(Milk(Oat) Eggs) Bills");
+    await until(() => shown(laptop) === "Food(Milk(Oat) Eggs) Bills");
+  });
+
+  test("a subtask restored alone is at the top level, then back under its parent once that's restored", async () => {
+    const { laptop, food, milk } = await twoDevices();
+    laptop.tasks.delete(food);
+    await laptop.tasks.restore(milk);
+    expect(shown(laptop)).toBe("Milk(Oat) Bills");
+    await laptop.tasks.restore(food);
+    expect(shown(laptop)).toBe("Food(Milk(Oat) Eggs) Bills");
+  });
+
+  test("a subtask added while its parent was deleted elsewhere isn't lost", async () => {
+    const { laptop, phone, food } = await twoDevices();
+    laptop.tasks.delete(food);
+    phone.tasks.create("Bread", food);
+    await until(() => [laptop, phone].every((d) => shown(d).split(" ").sort().join(" ") === "Bills Bread"));
+  });
+
+  test("restores everything or nothing when the server can't be reached for a text", async () => {
+    const { laptop, food, oat } = await twoDevices();
+    laptop.tasks.delete(food);
+    await synced(laptop);
+    // Never had the tasks: only knows they're in the trash.
+    const tablet = await device("tablet");
+    const trashedText = server.trashedText.bind(server);
+    server.trashedText = async (id) => {
+      if (id === oat) throw new Error("Cannot reach the server.");
+      return trashedText(id);
+    };
+    await expect(tablet.tasks.restore(food)).rejects.toThrow("Cannot reach the server.");
+    expect(shown(tablet)).toBe("Bills");
+  });
+});

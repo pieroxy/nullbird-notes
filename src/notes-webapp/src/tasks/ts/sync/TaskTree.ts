@@ -1,0 +1,79 @@
+import { LocalNote } from "../../../common/ts/sync/LocalNote";
+import { optionsOf } from "../../../common/ts/sync/Metadata";
+import { isRank } from "../../../common/ts/utils/Rank";
+
+/** What a task adds to a note, kept as options, as the server names them (TaskOptions.java). */
+/** The ID of the task it's under. */
+export const PARENT = "parent";
+/** Its place among the tasks under the same one (see Rank.ts). */
+export const RANK = "rank";
+/** When it was completed: ISO 8601, in UTC. */
+export const DONE = "done";
+
+/** A task, and those under it, in the user's order. */
+export interface TaskNode {
+  id: string;
+  task: LocalNote;
+  /** None, for a task shown at the top level. */
+  parent?: TaskNode;
+  rank?: string;
+  /** When it was completed; none while it's open. */
+  done?: string;
+  children: TaskNode[];
+}
+
+export interface TaskTree {
+  /** The top level. */
+  roots: TaskNode[];
+  byId: Map<string, TaskNode>;
+}
+
+/**
+ * {@code tasks} as a tree. One whose parent isn't among them (deleted, or not here yet) is at the
+ * top level: never hidden. So is one task of a loop, the same on every device: two devices moved
+ * tasks into each other, and this one hasn't heard from the server yet, which breaks it.
+ */
+export function taskTree(tasks: Iterable<LocalNote>): TaskTree {
+  const byId = new Map<string, TaskNode>();
+  const parentIds = new Map<string, string>();
+  for (const task of tasks) {
+    const { [PARENT]: parent, [RANK]: rank, [DONE]: done } = optionsOf(task);
+    byId.set(task.id, { id: task.id, task, rank: rank !== undefined && isRank(rank) ? rank : undefined, done, children: [] });
+    if (parent !== undefined) parentIds.set(task.id, parent);
+  }
+  for (const id of byId.keys()) if (breaksLoop(id, parentIds)) parentIds.delete(id);
+  const roots: TaskNode[] = [];
+  for (const node of byId.values()) {
+    node.parent = byId.get(parentIds.get(node.id) ?? "");
+    (node.parent?.children ?? roots).push(node);
+  }
+  for (const list of [roots, ...[...byId.values()].map((node) => node.children)]) list.sort(compare);
+  return { roots, byId };
+}
+
+/** Whether {@code id} is in a loop, and the first of it by ID. */
+function breaksLoop(id: string, parentIds: Map<string, string>): boolean {
+  let first = id;
+  const seen = new Set<string>();
+  for (let at = parentIds.get(id); at !== undefined && !seen.has(at); at = parentIds.get(at)) {
+    if (at === id) return first === id;
+    seen.add(at);
+    if (at < first) first = at;
+  }
+  return false;
+}
+
+/** By rank, those without one last. Equal ranks, set on two devices at once, go by ID: the same everywhere. */
+function compare(a: TaskNode, b: TaskNode): number {
+  if (a.rank !== b.rank) {
+    if (a.rank === undefined) return 1;
+    if (b.rank === undefined) return -1;
+    return a.rank < b.rank ? -1 : 1;
+  }
+  return a.id < b.id ? -1 : 1;
+}
+
+/** Every task under {@code node}, at any level. */
+export function descendants(node: TaskNode): TaskNode[] {
+  return node.children.flatMap((child) => [child, ...descendants(child)]);
+}

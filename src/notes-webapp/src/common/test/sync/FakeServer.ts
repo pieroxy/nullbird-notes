@@ -38,6 +38,8 @@ export class FakeServer implements SyncApi {
   silent = false;
   /** Answers a change instead of the default fast-forward, when it returns something. */
   onPush?: (change: NoteChange) => PushResult | undefined;
+  /** What of a metadata change to apply, for an app with rules of its own. */
+  onMeta?: (change: MetaChange) => MetaChange;
   /** Holds pushes until resolved, to act while one is in flight. */
   gate?: Promise<void>;
   /** Holds note fetches likewise. */
@@ -267,6 +269,8 @@ export class FakeServer implements SyncApi {
   private applyMeta(change: MetaChange): PushResult {
     const note = this.notes.get(change.noteId);
     if (!note) return { changeId: change.changeId, status: PushStatus.REJECTED, reason: RejectReason.UNKNOWN_NOTE, message: "No such note." };
+    if (note.info.deleted) return { changeId: change.changeId, status: PushStatus.APPLIED, note: note.info };
+    change = this.onMeta?.(change) ?? change;
     const tags = note.info.tags.filter((tag) => !change.removeTags?.includes(tag));
     for (const tag of change.addTags ?? []) if (!tags.includes(tag)) tags.push(tag);
     const options = { ...note.info.options };
