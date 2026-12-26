@@ -52,11 +52,11 @@
       }
     }
 
-    // The name gives way to it, up to a point.
+    // On the right. The name gives way to it, up to a point.
     .syncindicator {
-      flex: 1 0 auto;
+      flex: 0 0 auto;
       max-width: 60%;
-      justify-content: flex-end;
+      margin-left: auto;
     }
 
     > .dropdown {
