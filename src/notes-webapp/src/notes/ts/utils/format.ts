@@ -10,10 +10,6 @@ export function shortDate(millis: number, now: number = Date.now()): string {
   return date.toLocaleDateString();
 }
 
-export function time(millis: number): string {
-  return new Date(millis).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-}
-
 /**
  * The first line, like the server's NoteInfo.title: blank, the title is empty. The next non-blank
  * one as an excerpt. Merge marks aren't lines of the note's. Each cut where an image's data starts

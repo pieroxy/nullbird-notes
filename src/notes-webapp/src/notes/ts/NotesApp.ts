@@ -1,7 +1,7 @@
 import m from "mithril";
 import { logo } from "./components/Logo";
 import { NotesSettings } from "./components/NotesSettings";
-import { SyncStatusIndicator } from "./components/SyncStatusIndicator";
+import { SyncStatusIndicator } from "../../common/ts/components/SyncStatusIndicator";
 import { ask } from "../../common/ts/components/Toasts";
 import { session } from "./sync/Session";
 import { vault } from "./sync/Vault";
@@ -22,7 +22,7 @@ export const notesApp: HostApp = {
 
   syncStatus() {
     const engine = session.engine;
-    return engine ? m(SyncStatusIndicator, { status: engine.status(), onRetry: () => engine.retryNow(), align: "right" }) : null;
+    return engine ? m(SyncStatusIndicator, { app: notesApp, status: engine.status(), onRetry: () => engine.retryNow(), align: "right" }) : null;
   },
 
   settingsSections() {

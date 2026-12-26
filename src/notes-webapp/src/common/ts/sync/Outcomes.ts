@@ -1,4 +1,4 @@
-import { NoteChange, NoteContent, NoteInfo, PushResult, PushStatus, RejectReason } from "../../../common/ts/auto/api-types";
+import { NoteChange, NoteContent, NoteInfo, PushResult, PushStatus, RejectReason } from "../auto/api-types";
 import { LocalNote } from "./LocalNote";
 import { isOn, mergeOps, metaStateOf, noOps, PINNED } from "./Metadata";
 import { applySplice, computeSplice } from "./Splice";

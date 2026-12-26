@@ -1,4 +1,4 @@
-import { NoteInfo } from "../../../common/ts/auto/api-types";
+import { NoteInfo } from "../auto/api-types";
 
 /** A note as this device holds it: what the user sees, and what sync needs to reconcile it. */
 export interface LocalNote {

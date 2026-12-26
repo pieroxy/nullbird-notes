@@ -1,4 +1,4 @@
-import { ancestorsOf, isUnder, parentOf, rankOf, treeOrder, withAncestors } from "./TagTree";
+import { ancestorsOf, isUnder, parentOf, rankOf, treeOrder, withAncestors } from "../../../common/ts/utils/TagTree";
 
 /**
  * Which notes the list shows: those with all of {@code tags} (a note with "work/clients" has

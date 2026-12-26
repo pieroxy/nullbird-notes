@@ -1,4 +1,4 @@
-import { MetaChange, NoteInfo, PushResult, PushStatus } from "../../../common/ts/auto/api-types";
+import { MetaChange, NoteInfo, PushResult, PushStatus } from "../auto/api-types";
 import { LocalNote, MetaOps } from "./LocalNote";
 import { normalizeTag, SEPARATOR } from "../utils/TagTree";
 

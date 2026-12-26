@@ -4,8 +4,8 @@ import { ApiEndpoints } from "../../../common/ts/auto/ApiEndpoints";
 import { FontFamily, NoteDefaults, TagOptions } from "../../../common/ts/auto/api-types";
 import { refreshFonts } from "../../../common/ts/utils/Fonts";
 import { SORT_ORDERS } from "../utils/NoteOptions";
-import { isValidTag, MAX_TAG_PATH_LENGTH, TAG_RULE } from "../sync/Metadata";
-import { isUnder, normalizeTag } from "../utils/TagTree";
+import { isValidTag, MAX_TAG_PATH_LENGTH, TAG_RULE } from "../../../common/ts/sync/Metadata";
+import { isUnder, normalizeTag } from "../../../common/ts/utils/TagTree";
 import { noteStripe, TAG_COLORS, tagClasses, tagDot } from "../utils/TagLook";
 import { iconButton } from "../../../common/ts/components/Icons";
 

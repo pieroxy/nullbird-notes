@@ -1,4 +1,4 @@
-import { TagOrder } from "../../../common/ts/auto/api-types";
+import { TagOrder } from "../auto/api-types";
 
 /**
  * The user moved {@code tag} right after {@code after}, or to the top when it's null. Kept until

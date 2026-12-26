@@ -1,4 +1,4 @@
-import { NoteInfo, PushStatus, RejectReason } from "../../../common/ts/auto/api-types";
+import { NoteInfo, PushStatus, RejectReason } from "../../ts/auto/api-types";
 import { LocalNote } from "../../ts/sync/LocalNote";
 import {
   addTag, applyMetaResult, hasMetaToPush, isOn, isValidTag, mergeOps, metaChangeOf, noOps, optionsOf, prepareMeta, removeTag,

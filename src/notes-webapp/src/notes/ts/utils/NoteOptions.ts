@@ -1,6 +1,6 @@
 import { NoteDefaults, TagOptions } from "../../../common/ts/auto/api-types";
-import { MARKDOWN, MONOSPACE, NOWRAP } from "../sync/Metadata";
-import { nearest, withoutRedundant } from "./TagTree";
+import { MARKDOWN, MONOSPACE, NOWRAP } from "../../../common/ts/sync/Metadata";
+import { nearest, withoutRedundant } from "../../../common/ts/utils/TagTree";
 
 /**
  * A note's options as they apply: its own when set ("true" or "false"), otherwise its tags', the

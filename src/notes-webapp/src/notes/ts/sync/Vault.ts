@@ -7,9 +7,9 @@ import { ApiError, ApiErrorKind } from "../../../common/ts/utils/api/Api";
 import { Auth } from "../../../common/ts/utils/Auth";
 import { NativeVaultKey } from "../utils/NativeVaultKey";
 import { createVault, decryptNote, encryptNote, isEncrypted, keyCheck, keyFromRaw, rawKey, unlock, withNewPassword } from "../utils/VaultCrypto";
-import { LocalNote } from "./LocalNote";
-import { reportPendingEdits } from "./PendingEdits";
-import { SyncEngine } from "./SyncEngine";
+import { LocalNote } from "../../../common/ts/sync/LocalNote";
+import { reportPendingEdits } from "../../../common/ts/sync/PendingEdits";
+import { SyncEngine } from "../../../common/ts/sync/SyncEngine";
 
 /**
  * <ul>

@@ -1,4 +1,4 @@
-import { NoteInfo, PushResult, PushStatus, RejectReason } from "../../../common/ts/auto/api-types";
+import { NoteInfo, PushResult, PushStatus, RejectReason } from "../../ts/auto/api-types";
 import { LocalNote } from "../../ts/sync/LocalNote";
 import {
   applyPushResult, applyRemote, changeOf, created, deletedLocally, edited, forResync, haveRevision, isPushable, needsFetch,

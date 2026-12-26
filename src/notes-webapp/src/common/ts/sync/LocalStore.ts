@@ -1,4 +1,4 @@
-import { NoteDefaults, TagOptions, TagOptionsChange, TagOrder } from "../../../common/ts/auto/api-types";
+import { NoteDefaults, TagOptions, TagOptionsChange, TagOrder } from "../auto/api-types";
 import { TagMove } from "./TagOrder";
 import { LocalNote } from "./LocalNote";
 
@@ -35,7 +35,7 @@ export abstract class StoreGoneError extends Error {}
  */
 export class StoreDeletedError extends StoreGoneError {
   constructor() {
-    super("This device's copy of your notes was deleted (logged out in another tab, or site data cleared): reload the page.");
+    super("This device's copy of your data was deleted (logged out in another tab, or site data cleared): reload the page.");
     this.name = "StoreDeletedError";
   }
 }

@@ -1,7 +1,7 @@
 import m from "mithril";
-import { LocalNote } from "../sync/LocalNote";
-import { isOn, PINNED, publishedToken } from "../sync/Metadata";
-import { sortKey } from "../sync/Outcomes";
+import { LocalNote } from "../../../common/ts/sync/LocalNote";
+import { isOn, PINNED, publishedToken } from "../../../common/ts/sync/Metadata";
+import { sortKey } from "../../../common/ts/sync/Outcomes";
 import { shortDate, titleAndExcerpt } from "../utils/format";
 import { noteHasMergeMark } from "../utils/MergeMarks";
 import { TagOptions } from "../../../common/ts/auto/api-types";
@@ -10,7 +10,7 @@ import { Snippet } from "../utils/Search";
 import { isActive, NO_FILTER, TagFilter, toggle } from "../utils/TagFilter";
 import { icon, iconButton } from "../../../common/ts/components/Icons";
 import { noteSearch, NoteSearchAttrs } from "./NoteSearch";
-import { leafOf, parentOf, SEPARATOR, withoutRedundant } from "../utils/TagTree";
+import { leafOf, parentOf, SEPARATOR, withoutRedundant } from "../../../common/ts/utils/TagTree";
 
 export interface NoteListAttrs extends NoteSearchAttrs {
   /** Those the tag filter and the search let through. */

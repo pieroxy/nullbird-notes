@@ -1,4 +1,4 @@
-import { LocalNote } from "../../ts/sync/LocalNote";
+import { LocalNote } from "../../../common/ts/sync/LocalNote";
 import { SortOrder } from "../../ts/utils/NoteOptions";
 import { sortNotes } from "../../ts/utils/NoteSort";
 

@@ -1,6 +1,6 @@
 import m from "mithril";
 import { TagOptions } from "../../../common/ts/auto/api-types";
-import { withAncestors } from "./TagTree";
+import { withAncestors } from "../../../common/ts/utils/TagTree";
 
 /**
  * How a tag looks, as set in its settings (see TagOptions on the server): its dot, stripe,

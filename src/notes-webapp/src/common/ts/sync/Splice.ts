@@ -1,4 +1,4 @@
-import { Splice } from "../../../common/ts/auto/api-types";
+import { Splice } from "../auto/api-types";
 
 /**
  * The server's Splice, on the client side: lengths count UTF-16 code units (JavaScript's and Java's

@@ -2,7 +2,6 @@ import { LocalStore } from "./LocalStore";
 import { SyncApi } from "./SyncApi";
 import { SyncEngine } from "./SyncEngine";
 import { TabClaim } from "./TabClaim";
-import { vault } from "./Vault";
 
 /**
  * <ul>
@@ -14,6 +13,14 @@ import { vault } from "./Vault";
  * </ul>
  */
 export type SessionPhase = "idle" | "opening" | "active" | "elsewhere" | "failed";
+
+/** What an app holds in memory from the notes, such as the key of protected ones: let go of along with them. */
+export interface SessionSecrets {
+  /** Before the engine stops: what's being typed reaches it first. */
+  lock(): Promise<void>;
+  /** The user's notes are closed. */
+  forget(): Promise<void>;
+}
 
 /**
  * The logged-in user's notes on this device, for every page: opened by the first page that needs
@@ -34,8 +41,9 @@ export class NotesSession {
   /**
    * @param newApi the server, for each engine.
    * @param onChange called when the phase or the notes change.
+   * @param secrets the app's, if it has any.
    */
-  constructor(private readonly newApi: () => SyncApi, private readonly onChange: () => void) {}
+  constructor(private readonly newApi: () => SyncApi, private readonly onChange: () => void, private readonly secrets?: SessionSecrets) {}
 
   get phase(): SessionPhase {
     return this.currentPhase;
@@ -133,7 +141,7 @@ export class NotesSession {
 
   /** Protected notes lock first: what's being typed in one reaches the engine before it stops. */
   private async deactivate() {
-    await vault.lock();
+    await this.secrets?.lock();
     const engine = this.currentEngine;
     this.currentEngine = undefined;
     this.unsubscribe?.();
@@ -145,7 +153,7 @@ export class NotesSession {
 
   private async close() {
     await this.deactivate();
-    await vault.forget();
+    await this.secrets?.forget();
     this.claim?.close();
     this.claim = undefined;
     this.username = undefined;

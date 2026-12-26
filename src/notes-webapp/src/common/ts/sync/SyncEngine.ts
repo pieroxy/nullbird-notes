@@ -1,5 +1,5 @@
-import { ChangesPage, MetaChange, NoteChange, NoteContent, NoteDefaults, NoteRequest, PushResult, TagEvent, TagOptions, TagOptionsChange, TagOrderChange, TagOrderResult, TagOrderStatus } from "../../../common/ts/auto/api-types";
-import { ApiError, ApiErrorKind } from "../../../common/ts/utils/api/Api";
+import { ChangesPage, MetaChange, NoteChange, NoteContent, NoteDefaults, NoteRequest, PushResult, TagEvent, TagOptions, TagOptionsChange, TagOrderChange, TagOrderResult, TagOrderStatus } from "../auto/api-types";
+import { ApiError, ApiErrorKind } from "../utils/api/Api";
 import { LocalNote } from "./LocalNote";
 import { LocalStore, StoreGoneError, SyncMeta } from "./LocalStore";
 import {

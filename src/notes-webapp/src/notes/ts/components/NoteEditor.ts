@@ -3,9 +3,9 @@ import { Annotation, ChangeSet, Compartment, EditorState, Extension, RangeSetBui
 import { Decoration, DecorationSet, EditorView, keymap, placeholder, ViewPlugin, ViewUpdate, WidgetType } from "@codemirror/view";
 import m from "mithril";
 import { TagOptions } from "../../../common/ts/auto/api-types";
-import { LocalNote } from "../sync/LocalNote";
-import { addPendingEdits } from "../sync/PendingEdits";
-import { computeSplice } from "../sync/Splice";
+import { LocalNote } from "../../../common/ts/sync/LocalNote";
+import { addPendingEdits } from "../../../common/ts/sync/PendingEdits";
+import { computeSplice } from "../../../common/ts/sync/Splice";
 import { continueList } from "../utils/ListContinuation";
 import { formatList, ListKind, taskShorthand } from "../utils/ListFormat";
 import { isMergeMark, removedMergeMark } from "../utils/MergeMarks";

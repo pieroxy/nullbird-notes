@@ -1,4 +1,4 @@
-import { LocalNote } from "../../ts/sync/LocalNote";
+import { LocalNote } from "../../../common/ts/sync/LocalNote";
 import { moveStar, rankBetween, starOrder, StarredNote } from "../../ts/utils/StarOrder";
 
 function note(id: string, text: string, options: { [key: string]: string }): LocalNote {

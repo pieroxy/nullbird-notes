@@ -1,8 +1,8 @@
 import {
   ChangesPage, MetaChange, NoteChange, NoteDefaults, NoteInfo, NoteRequest, NotesResult, PushApiOutput, PushResult, PushStatus, RejectReason,
   TagEditOutput, TagEvent, TagOptions, TagOrder, TagOrderChange, TagOrderResult, TagOrderStatus,
-} from "../../../common/ts/auto/api-types";
-import { ApiError, ApiErrorKind } from "../../../common/ts/utils/api/Api";
+} from "../../ts/auto/api-types";
+import { ApiError, ApiErrorKind } from "../../ts/utils/api/Api";
 import { sha256Bytes } from "../../ts/sync/Sha256";
 import { applySplice, computeSplice, fullSplice } from "../../ts/sync/Splice";
 import { retagged } from "../../ts/sync/Metadata";

@@ -1,5 +1,5 @@
-import { LocalNote } from "../sync/LocalNote";
-import { isOn, optionsOf, PINNED, STAR_BREAK, STAR_RANK } from "../sync/Metadata";
+import { LocalNote } from "../../../common/ts/sync/LocalNote";
+import { isOn, optionsOf, PINNED, STAR_BREAK, STAR_RANK } from "../../../common/ts/sync/Metadata";
 import { titleAndExcerpt } from "./format";
 
 /**

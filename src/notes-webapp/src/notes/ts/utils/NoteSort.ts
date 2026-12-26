@@ -1,6 +1,6 @@
-import { LocalNote } from "../sync/LocalNote";
-import { isOn, PINNED } from "../sync/Metadata";
-import { compareNotes, sortKey } from "../sync/Outcomes";
+import { LocalNote } from "../../../common/ts/sync/LocalNote";
+import { isOn, PINNED } from "../../../common/ts/sync/Metadata";
+import { compareNotes, sortKey } from "../../../common/ts/sync/Outcomes";
 import { titleAndExcerpt } from "./format";
 import { SortOrder } from "./NoteOptions";
 

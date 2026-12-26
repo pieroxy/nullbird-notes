@@ -1,10 +1,12 @@
 import m from "mithril";
 import { SessionPhase } from "../sync/NotesSession";
 import { SyncStatus } from "../sync/SyncEngine";
-import { time } from "../utils/format";
-import { Dropdown } from "../../../common/ts/components/Dropdown";
+import { HostApp } from "../utils/HostApp";
+import { Dropdown } from "./Dropdown";
 
 export interface SyncStatusIndicatorAttrs {
+  /** Names what couldn't be saved. */
+  app: Pick<HostApp, "item" | "items">;
   status: SyncStatus;
   onRetry: () => void;
   /** Which side of the status its panel lines up with: left by default. */
@@ -67,7 +69,7 @@ export class SyncStatusIndicator implements m.ClassComponent<SyncStatusIndicator
         [state, label, detail] = ["error", "Signed out", "log in again to sync" + (notSynced ? " (" + notSynced + ")" : "")];
         break;
     }
-    const notSaved = status.noteErrors > 0 ? status.noteErrors + (status.noteErrors > 1 ? " notes" : " note") + " not saved" : undefined;
+    const notSaved = status.noteErrors > 0 ? status.noteErrors + " " + (status.noteErrors > 1 ? attrs.app.items : attrs.app.item) + " not saved" : undefined;
     const retry = (cls: string) => m("button.link." + cls, { type: "button", onclick: attrs.onRetry }, "Retry now");
     return m(".syncindicator", [
       m(Dropdown, {
@@ -88,4 +90,8 @@ export class SyncStatusIndicator implements m.ClassComponent<SyncStatusIndicator
       retryable ? retry("inlineretry") : null,
     ]);
   }
+}
+
+function time(millis: number): string {
+  return new Date(millis).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 }

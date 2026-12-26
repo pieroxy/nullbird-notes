@@ -128,4 +128,18 @@ describe("NotesSession", () => {
 
     expect(session.phase).toBe("active");
   });
+
+  it("an app's secrets are let go of: locked while the engine still takes edits, forgotten once closed", async () => {
+    const calls: string[] = [];
+    const session: NotesSession = new NotesSession(() => server, () => undefined, {
+      lock: async () => void calls.push("lock, engine " + session.engine?.status().state),
+      forget: async () => void calls.push("forget, engine " + session.engine?.status().state),
+    });
+    sessions.push(session);
+    await settle(session.open("alice"));
+    await until(() => session.engine?.status().state === "synced", 10_000);
+    calls.length = 0;
+    await settle(session.destroy("alice"));
+    expect(calls).toEqual(["lock, engine synced", "forget, engine undefined"]);
+  });
 });

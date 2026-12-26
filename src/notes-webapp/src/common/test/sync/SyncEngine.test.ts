@@ -1,6 +1,6 @@
 import "fake-indexeddb/auto";
 import { forceCloseDatabase, IDBFactory } from "fake-indexeddb";
-import { PushStatus, RejectReason } from "../../../common/ts/auto/api-types";
+import { PushStatus, RejectReason } from "../../ts/auto/api-types";
 import { LocalStore, StoreDeletedError } from "../../ts/sync/LocalStore";
 import { tagsOf } from "../../ts/sync/Metadata";
 import { sha256Bytes } from "../../ts/sync/Sha256";
@@ -110,7 +110,7 @@ describe("SyncEngine", () => {
       const results = await push(deviceId, batch);
       if (lose) {
         lose = false;
-        throw new (await import("../../../common/ts/utils/api/Api")).ApiError(0, "Cannot reach the server.");
+        throw new (await import("../../ts/utils/api/Api")).ApiError(0, "Cannot reach the server.");
       }
       return results;
     };

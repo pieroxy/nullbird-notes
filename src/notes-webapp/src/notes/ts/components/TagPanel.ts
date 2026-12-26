@@ -3,7 +3,7 @@ import { isActive, NO_FILTER, TagCount, TagFilter, toggle, toggleMerged, toggleT
 import { TagOptions } from "../../../common/ts/auto/api-types";
 import { tagClasses, tagDot } from "../utils/TagLook";
 import { icon, iconButton, IconName } from "../../../common/ts/components/Icons";
-import { ancestorsOf, isUnder, leafOf, parentOf, siblingsOf, withSiblingMoved } from "../utils/TagTree";
+import { ancestorsOf, isUnder, leafOf, parentOf, siblingsOf, withSiblingMoved } from "../../../common/ts/utils/TagTree";
 
 export interface TagPanelAttrs {
   filter: TagFilter;

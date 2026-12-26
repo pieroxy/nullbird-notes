@@ -1,6 +1,6 @@
 import m from "mithril";
-import { TAG_RULE } from "../sync/Metadata";
-import { leafOf, parentOf, SEPARATOR, Suggestion, suggestTags } from "../utils/TagTree";
+import { TAG_RULE } from "../../../common/ts/sync/Metadata";
+import { leafOf, parentOf, SEPARATOR, Suggestion, suggestTags } from "../../../common/ts/utils/TagTree";
 import { TagOptions } from "../../../common/ts/auto/api-types";
 import { tagClasses, tagDot } from "../utils/TagLook";
 import { iconButton } from "../../../common/ts/components/Icons";

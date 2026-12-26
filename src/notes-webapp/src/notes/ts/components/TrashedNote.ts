@@ -1,8 +1,8 @@
 import m from "mithril";
 import { ask } from "../../../common/ts/components/Toasts";
-import { LocalNote } from "../sync/LocalNote";
+import { LocalNote } from "../../../common/ts/sync/LocalNote";
 import { shortDate } from "../utils/format";
-import { sortKey } from "../sync/Outcomes";
+import { sortKey } from "../../../common/ts/sync/Outcomes";
 import { MarkdownView } from "./MarkdownView";
 
 export interface TrashedNoteAttrs {

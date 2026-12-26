@@ -1,14 +1,15 @@
 import m from "mithril";
-import { LocalNote } from "../../sync/LocalNote";
-import { isOn, MARKDOWN, MONOSPACE, NOWRAP, optionsOf, PINNED, publishedToken, retagged, STAR_BREAK, STAR_RANK, tagsOf } from "../../sync/Metadata";
+import { LocalNote } from "../../../../common/ts/sync/LocalNote";
+import { isOn, MARKDOWN, MONOSPACE, NOWRAP, optionsOf, PINNED, publishedToken, retagged, STAR_BREAK, STAR_RANK, tagsOf } from "../../../../common/ts/sync/Metadata";
 import { moveStar, starOrder } from "../../utils/StarOrder";
 import { activeSort, AppliedOptions, appliedOptions, decidingTags, defaultFlag, FlagKey, fromTags, ownValueFor, protectingTag } from "../../utils/NoteOptions";
 import { tagFontValue, useTagFonts } from "../../../../common/ts/utils/Fonts";
-import { movesFor } from "../../sync/TagOrder";
-import { isUnder, nearest, parentOf, siblingsOf, withSiblingMoved } from "../../utils/TagTree";
-import { reportPendingEdits } from "../../sync/PendingEdits";
+import { movesFor } from "../../../../common/ts/sync/TagOrder";
+import { isUnder, nearest, parentOf, siblingsOf, withSiblingMoved } from "../../../../common/ts/utils/TagTree";
+import { reportPendingEdits } from "../../../../common/ts/sync/PendingEdits";
+import { notesApp } from "../../NotesApp";
 import { session } from "../../sync/Session";
-import { SyncEngine } from "../../sync/SyncEngine";
+import { SyncEngine } from "../../../../common/ts/sync/SyncEngine";
 import { Auth } from "../../../../common/ts/utils/Auth";
 import { refreshFontsOnce } from "../../../../common/ts/utils/Fonts";
 import { shortDate, titleAndExcerpt } from "../../utils/format";
@@ -31,7 +32,7 @@ import { icon, iconButton, IconName } from "../../../../common/ts/components/Ico
 import { FindAttrs, NoteEditor } from "../NoteEditor";
 import { NoteList } from "../NoteList";
 import { noteSearch } from "../NoteSearch";
-import { phaseStatus, SyncStatusIndicator } from "../SyncStatusIndicator";
+import { phaseStatus, SyncStatusIndicator } from "../../../../common/ts/components/SyncStatusIndicator";
 import { TagPanel, tagSearch } from "../TagPanel";
 import { StarOrderDialog } from "../StarOrderDialog";
 import { TagSettings } from "../TagSettings";
@@ -375,7 +376,7 @@ export class NotesPage extends AbstractPage<NotesPageAttrs> {
   }
 
   private syncStatus(): m.Children {
-    return this.engine ? m(SyncStatusIndicator, { status: this.engine.status(), onRetry: () => this.engine?.retryNow() }) : phaseStatus(session.phase);
+    return this.engine ? m(SyncStatusIndicator, { app: notesApp, status: this.engine.status(), onRetry: () => this.engine?.retryNow() }) : phaseStatus(session.phase);
   }
 
   /** With the open note's items first, if given. */
