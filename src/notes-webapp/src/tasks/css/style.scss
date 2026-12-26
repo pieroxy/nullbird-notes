@@ -277,14 +277,34 @@
     }
   }
 
+  .listsettings {
+    margin-top: 8px;
+    padding: 12px 8px 0;
+    border-top: 1px solid var(--border);
+  }
+
+  .taskflag {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 44px;
+    cursor: pointer;
+
+    input {
+      flex: none;
+      width: 20px;
+      height: 20px;
+      margin: 0;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+  }
+
   .taskproperty {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 4px 12px;
-    margin-top: 8px;
-    padding: 12px 8px 0;
-    border-top: 1px solid var(--border);
 
     select {
       max-width: 100%;
@@ -346,9 +366,15 @@
     }
   }
 
-  .cleardone .link {
-    min-height: 44px;
-    padding: 0 6px;
+  .donebuttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 12px;
+
+    .link {
+      min-height: 44px;
+      padding: 0 6px;
+    }
   }
 
   .donetasks {
@@ -366,11 +392,6 @@
       color: var(--text-muted);
       font-size: scaled(13px);
       font-weight: 500;
-    }
-
-    .link {
-      min-height: 44px;
-      padding: 0 6px;
     }
   }
 }

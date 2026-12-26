@@ -1,5 +1,5 @@
 import { LocalNote } from "../../../common/ts/sync/LocalNote";
-import { optionsOf } from "../../../common/ts/sync/Metadata";
+import { isOn, optionsOf } from "../../../common/ts/sync/Metadata";
 import { isRank } from "../../../common/ts/utils/Rank";
 
 /** What a task adds to a note, kept as options, as the server names them (TaskOptions.java). */
@@ -17,6 +17,23 @@ export const WHEN_DONE = "whenDone";
  * later. "delete": deleted at once. None: they stay in their place.
  */
 export type WhenDone = "move" | "expire" | "delete" | undefined;
+
+/** The buttons that can show with the tasks right under one, off unless it says so: clear the done ones, reopen them, hide them. */
+export const SHOW_CLEAR = "showClear";
+export const SHOW_REOPEN = "showReopen";
+export const SHOW_HIDE = "showHide";
+export type ListButton = typeof SHOW_CLEAR | typeof SHOW_REOPEN | typeof SHOW_HIDE;
+
+/** Those that make sense with {@code whenDone}, whichever are on. */
+export function listButtons(whenDone: WhenDone): ListButton[] {
+  if (whenDone === "delete") return [];
+  return whenDone === undefined ? [SHOW_HIDE, SHOW_REOPEN, SHOW_CLEAR] : [SHOW_REOPEN, SHOW_CLEAR];
+}
+
+/** Whether the tasks right under {@code node} show that button. */
+export function hasButton(node: TaskNode, button: ListButton): boolean {
+  return listButtons(node.whenDone).includes(button) && isOn(node.task, button);
+}
 
 /** A task, and those under it, in the user's order. */
 export interface TaskNode {

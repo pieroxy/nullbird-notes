@@ -1,7 +1,7 @@
 import { optionsOf } from "../../../common/ts/sync/Metadata";
 import { SyncEngine } from "../../../common/ts/sync/SyncEngine";
 import { ranksToPlace } from "../../../common/ts/utils/Rank";
-import { descendants, DONE, PARENT, RANK, TaskNode, TaskTree, taskTree, WHEN_DONE, WhenDone } from "./TaskTree";
+import { descendants, DONE, ListButton, PARENT, RANK, TaskNode, TaskTree, taskTree, WHEN_DONE, WhenDone } from "./TaskTree";
 
 /** How long a completed task stays, where they expire: as the server has it (TaskService.java). */
 const DONE_KEPT = 24 * 3600 * 1000;
@@ -52,21 +52,21 @@ export class Tasks {
     return true;
   }
 
-  /** The tasks under {@code id}, or of the top level, shown in the user's order: all but those done, where they're shown apart. */
-  ordered(id?: string): TaskNode[] {
+  /** The tasks under {@code id}, or of the top level, shown in the user's order: all but those done, where they're shown apart, or hidden. */
+  ordered(id?: string, hideDone = false): TaskNode[] {
     const { roots, byId } = this.tree();
     const node = byId.get(id ?? "");
-    const apart = node?.whenDone === "move" || node?.whenDone === "expire";
+    const apart = hideDone || node?.whenDone === "move" || node?.whenDone === "expire";
     return (node?.children ?? roots).filter((task) => !apart || task.done === undefined);
   }
 
-  /** Moves a task to {@code index} among those {@link ordered} with it: any others, done and shown apart, don't count. */
-  reorder(id: string, index: number) {
+  /** Moves a task to {@code index} among those {@link ordered} with it: any others don't count. */
+  reorder(id: string, index: number, hideDone = false) {
     const { roots, byId } = this.tree();
     const node = byId.get(id);
     if (!node) return;
     const others = (node.parent?.children ?? roots).filter((task) => task !== node);
-    const next = this.ordered(node.parent?.id).filter((task) => task.id !== id)[index];
+    const next = this.ordered(node.parent?.id, hideDone).filter((task) => task.id !== id)[index];
     this.move(id, node.parent?.id, next ? others.findIndex((task) => task.id === next.id) : others.length);
   }
 
@@ -84,6 +84,22 @@ export class Tasks {
 
   reopen(id: string) {
     if (this.tree().byId.get(id)?.done !== undefined) this.engine.setOptionValue(id, DONE, undefined);
+  }
+
+  /** Reopens the done tasks right under {@code id}, not those under them. @return how many, and what completes them again, as they were. */
+  reopenAll(id: string): { count: number; undo: () => void } {
+    const done = (this.tree().byId.get(id)?.children ?? []).filter((task) => task.done !== undefined);
+    for (const task of done) this.reopen(task.id);
+    return {
+      count: done.length,
+      undo: () => {
+        const { byId } = this.tree();
+        for (const task of done) {
+          const now = byId.get(task.id);
+          if (now && now.done === undefined) this.engine.setOptionValue(task.id, DONE, task.done);
+        }
+      },
+    };
   }
 
   /** Deletes the tasks and every task under them. @return what {@link undelete} brings back. */
@@ -134,6 +150,10 @@ export class Tasks {
 
   setWhenDone(id: string, whenDone: WhenDone) {
     this.engine.setOptionValue(id, WHEN_DONE, whenDone);
+  }
+
+  setButton(id: string, button: ListButton, on: boolean) {
+    this.engine.setOption(id, button, on);
   }
 
   /** Replaces the task's text. */

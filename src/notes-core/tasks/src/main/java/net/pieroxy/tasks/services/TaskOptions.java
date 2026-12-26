@@ -18,5 +18,8 @@ public final class TaskOptions {
   /** The others are up to the web app: shown apart, or deleted at once. */
   public static final Set<String> WHEN_DONE_VALUES = Set.of("move", "delete", EXPIRE);
 
+  /** The buttons shown with the tasks right under it: clear the done ones, reopen them, hide them. "true", or absent. */
+  public static final Set<String> BUTTONS = Set.of("showClear", "showReopen", "showHide");
+
   private TaskOptions() {}
 }

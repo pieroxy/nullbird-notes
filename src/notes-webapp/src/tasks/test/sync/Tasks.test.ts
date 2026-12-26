@@ -4,7 +4,7 @@ import { LocalStore } from "../../../common/ts/sync/LocalStore";
 import { SyncEngine } from "../../../common/ts/sync/SyncEngine";
 import { FakeServer } from "../../../common/test/sync/FakeServer";
 import { until, useInstantDigest } from "../../../common/test/sync/FakeTime";
-import { TaskNode } from "../../ts/sync/TaskTree";
+import { hasButton, SHOW_CLEAR, SHOW_HIDE, SHOW_REOPEN, TaskNode } from "../../ts/sync/TaskTree";
 import { Tasks } from "../../ts/sync/Tasks";
 
 /** Two devices of a user, and their server. */
@@ -217,6 +217,53 @@ describe("Tasks", () => {
     expect(laptop.tasks.clearable()).toEqual([]);
     laptop.tasks.complete(food);
     expect(laptop.tasks.clearable()).toEqual([food]);
+  });
+
+  test("reopens the done ones right under a task, and completes them again as they were", async () => {
+    const { laptop, phone, food, milk, oat, eggs } = await twoDevices();
+    for (const id of [oat, milk, eggs]) laptop.tasks.complete(id);
+    const doneAt = () => laptop.tasks.tree().byId.get(milk)!.done;
+    const before = doneAt();
+    const { count, undo } = laptop.tasks.reopenAll(food);
+    expect(count).toBe(2);
+    await until(() => shown(phone) === "Food(Milk(Oat+) Eggs) Bills");
+    await synced(laptop, phone);
+
+    jest.setSystemTime(Date.now() + 1000);
+    phone.tasks.delete(eggs);
+    await until(() => shown(laptop) === "Food(Milk(Oat+)) Bills");
+    undo();
+    expect(shown(laptop)).toBe("Food(Milk+(Oat+)) Bills");
+    expect(doneAt()).toBe(before);
+  });
+
+  test("moved past hidden ones, a task goes next to those shown", async () => {
+    const { tasks } = await device("laptop");
+    const [a, b, , d] = ["A", "B", "C", "D"].map((text) => tasks.create(text));
+    tasks.complete(b);
+    expect(tasks.ordered(undefined, true).map((task) => task.task.text)).toEqual(["A", "C", "D"]);
+    tasks.reorder(d, 1, true);
+    expect(shown({ tasks })).toBe("A B+ D C");
+    tasks.reorder(a, 2, true);
+    expect(shown({ tasks })).toBe("B+ D C A");
+  });
+
+  test("the buttons that apply, and are on", async () => {
+    const { tasks } = await device("laptop");
+    const id = tasks.create("Food");
+    const on = () => ([SHOW_HIDE, SHOW_REOPEN, SHOW_CLEAR] as const).filter((button) => hasButton(tasks.tree().byId.get(id)!, button));
+    expect(on()).toEqual([]);
+    for (const button of [SHOW_HIDE, SHOW_REOPEN, SHOW_CLEAR] as const) tasks.setButton(id, button, true);
+    expect(on()).toEqual([SHOW_HIDE, SHOW_REOPEN, SHOW_CLEAR]);
+    for (const apart of ["move", "expire"] as const) {
+      tasks.setWhenDone(id, apart);
+      expect(on()).toEqual([SHOW_REOPEN, SHOW_CLEAR]);
+    }
+    tasks.setWhenDone(id, "delete");
+    expect(on()).toEqual([]);
+    tasks.setWhenDone(id, undefined);
+    tasks.setButton(id, SHOW_REOPEN, false);
+    expect(on()).toEqual([SHOW_HIDE, SHOW_CLEAR]);
   });
 
   test("those done for a day expire, with all those under them", async () => {

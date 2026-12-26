@@ -12,7 +12,8 @@ import { removedMergeMark } from "../../../../common/ts/editor/MergeMarks";
 import { Endpoints } from "../../../../common/ts/utils/navigation/Endpoints";
 import { session } from "../../sync/Session";
 import { Tasks } from "../../sync/Tasks";
-import { descendants, TaskNode, WhenDone } from "../../sync/TaskTree";
+import { descendants, hasButton, ListButton, listButtons, SHOW_CLEAR, SHOW_HIDE, SHOW_REOPEN, TaskNode, WhenDone } from "../../sync/TaskTree";
+import { loadHiddenDone, saveHiddenDone } from "../../utils/HiddenDone";
 import { MoveTarget, moveTargets } from "../../utils/MoveTargets";
 import { goTo, goUp, openedFrom, TaskMode, taskPath } from "../../utils/navigation/TaskRoute";
 import { changed, taskName } from "../../utils/TaskText";
@@ -35,6 +36,12 @@ const WHEN_DONE_CHOICES: { value: WhenDone; label: string }[] = [
   { value: "delete", label: "Delete it" },
 ];
 
+const BUTTON_NAMES: { [button in ListButton]: string } = {
+  [SHOW_HIDE]: "Hide done",
+  [SHOW_REOPEN]: "Reopen all",
+  [SHOW_CLEAR]: "Clear done",
+};
+
 /**
  * Every page of tasks, the same at any level. A task with others under it shows them, as the top
  * level does. One with none shows what can be edited, as does any task in "edit" mode. "text" is
@@ -48,6 +55,8 @@ export class TaskPage extends AbstractPage<TaskPageAttrs> {
   /** Whether one was added since the page opened: the field keeps the focus, on a page made anew too. */
   private added = false;
   private moving = false;
+  /** The tasks that hide the done ones under them, on this device. */
+  private readonly hiddenDone = loadHiddenDone();
   /** The text's editor, shown before its route is there: iOS brings its keyboard up only for a field focused during the tap. */
   private openingText = false;
   private openAt?: number;
@@ -129,31 +138,50 @@ export class TaskPage extends AbstractPage<TaskPageAttrs> {
   /** The tasks under {@code node}, or of the top level, and a field to add some; then those done, last done first, where they're shown apart. */
   private list(tasks: Tasks, node?: TaskNode): m.Children {
     const nodes = node ? node.children : tasks.tree().roots;
-    const ordered = tasks.ordered(node?.id);
+    const hiding = !!node && hasButton(node, SHOW_HIDE) && this.hiddenDone.has(node.id);
+    const ordered = tasks.ordered(node?.id, hiding);
     const shown = new Set(ordered.map((task) => task.id));
-    const done = nodes.filter((task) => !shown.has(task.id)).sort((a, b) => (a.done! < b.done! ? 1 : -1));
-    const clearable = tasks.clearable(node?.id);
-    const clear = (label: string) => clearable.length > 0 ? m("button.link", {
-      type: "button", title: "Delete the tasks done",
-      onclick: () => notifyDeleted("Cleared " + count(clearable.length, "task") + ".", tasks, tasks.delete(...clearable)),
-    }, label) : null;
+    const apart = hiding ? [] : nodes.filter((task) => !shown.has(task.id)).sort((a, b) => (a.done! < b.done! ? 1 : -1));
+    const buttons = this.doneButtons(tasks, nodes, node, hiding);
     const from = taskPath(node?.id);
     const onToggle = (task: TaskNode) => void toggle(tasks, task);
     return [
       m(".above", [
         !node && nodes.length === 0 ? m(".pagemessage", "No tasks yet: add your first one below.") : null,
         // Another page's, another list: what's under a finger there isn't what was here.
-        [m(OrderedTasks, { key: node?.id ?? "", nodes: ordered, from, onToggle, onMove: (task, index) => tasks.reorder(task.id, index) })],
+        [m(OrderedTasks, { key: node?.id ?? "", nodes: ordered, from, onToggle, onMove: (task, index) => tasks.reorder(task.id, index, hiding) })],
       ]),
       this.addField(tasks, node, "Add a task"),
-      done.length > 0 ? m("section.donetasks", [
+      apart.length > 0 ? m("section.donetasks", [
         m(".donehead", [
-          m("h2", "Done (" + done.length + ")"),
-          clear("Clear"),
+          m("h2", "Done (" + apart.length + ")"),
+          buttons,
         ]),
-        m("ul.tasks", done.map((row) => m(TaskRow, { key: row.id, node: row, from, onToggle }))),
-      ]) : m(".cleardone", clear("Clear done (" + clearable.length + ")")),
+        m("ul.tasks", apart.map((row) => m(TaskRow, { key: row.id, node: row, from, onToggle }))),
+      ]) : buttons,
     ];
+  }
+
+  /** What can be done with the done tasks among {@code nodes}, those right under {@code node}: what it says, or clearing them at the top level. */
+  private doneButtons(tasks: Tasks, nodes: TaskNode[], node: TaskNode | undefined, hiding: boolean): m.Children {
+    const done = nodes.filter((task) => task.done !== undefined).length;
+    if (done === 0) return null;
+    const clearable = tasks.clearable(node?.id);
+    const button = (title: string, label: string, onclick: () => void) => m("button.link", { type: "button", title, onclick }, label);
+    return m(".donebuttons", [
+      node && hasButton(node, SHOW_HIDE) ? button(hiding ? "Show the tasks done" : "Hide the tasks done", (hiding ? "Show" : "Hide") + " done (" + done + ")", () => {
+        if (!this.hiddenDone.delete(node.id)) this.hiddenDone.add(node.id);
+        const { byId } = tasks.tree();
+        saveHiddenDone(this.hiddenDone, (id) => byId.has(id));
+      }) : null,
+      node && hasButton(node, SHOW_REOPEN) ? button("Untick the tasks done", "Reopen all", () => {
+        const reopened = tasks.reopenAll(node.id);
+        notify("Reopened " + count(reopened.count, "task") + ".", reopened.undo);
+      }) : null,
+      // None: they all have open tasks under them, which would go too.
+      clearable.length > 0 && (!node || hasButton(node, SHOW_CLEAR)) ? button("Delete the tasks done", "Clear done", () =>
+        notifyDeleted("Cleared " + count(clearable.length, "task") + ".", tasks, tasks.delete(...clearable))) : null,
+    ]);
   }
 
   /** One per task: what's typed in it doesn't follow to another. It stays, focused, when the first one added makes the page a list. */
@@ -187,13 +215,7 @@ export class TaskPage extends AbstractPage<TaskPageAttrs> {
             m.redraw.sync();
           },
         })),
-        this.listing || node.children.length > 0 || node.whenDone ? m("label.taskproperty", [
-          m("span", "When a subtask is completed"),
-          m("select", {
-            value: String(WHEN_DONE_CHOICES.findIndex((choice) => choice.value === node.whenDone)),
-            onchange: (e: Event) => void setWhenDone(tasks, node, WHEN_DONE_CHOICES[Number((e.target as HTMLSelectElement).value)].value),
-          }, WHEN_DONE_CHOICES.map((choice, i) => m("option", { value: String(i) }, choice.label))),
-        ]) : null,
+        this.listing || node.children.length > 0 || node.whenDone ? listSettings(tasks, node) : null,
         m(".taskactions", [
           m("button.secondary", { type: "button", onclick: () => (this.moving = true) }, "Move to…"),
           m("button.secondary.delete", { type: "button", onclick: () => deleteTask(tasks, node) }, "Delete"),
@@ -244,6 +266,26 @@ export class TaskPage extends AbstractPage<TaskPageAttrs> {
       onClose: () => (this.moving = false),
     });
   }
+}
+
+/** How a task shows those under it. */
+function listSettings(tasks: Tasks, node: TaskNode): m.Children {
+  return m(".listsettings", [
+    m("label.taskproperty", [
+      m("span", "When a subtask is completed"),
+      m("select", {
+        value: String(WHEN_DONE_CHOICES.findIndex((choice) => choice.value === node.whenDone)),
+        onchange: (e: Event) => void setWhenDone(tasks, node, WHEN_DONE_CHOICES[Number((e.target as HTMLSelectElement).value)].value),
+      }, WHEN_DONE_CHOICES.map((choice, i) => m("option", { value: String(i) }, choice.label))),
+    ]),
+    listButtons(node.whenDone).map((button) => m("label.taskflag", [
+      m("input", {
+        type: "checkbox", checked: hasButton(node, button),
+        onchange: (e: Event) => tasks.setButton(node.id, button, (e.target as HTMLInputElement).checked),
+      }),
+      "Show “" + BUTTON_NAMES[button] + "”",
+    ])),
+  ]);
 }
 
 /** To the page above: its name with it, where the page itself shows none at the top. */
