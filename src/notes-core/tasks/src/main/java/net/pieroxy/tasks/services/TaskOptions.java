@@ -1,5 +1,7 @@
 package net.pieroxy.tasks.services;
 
+import java.util.Set;
+
 /** What a task adds to a note, kept as options (see NoteMeta#options). The web app has the same names (TaskTree.ts). */
 public final class TaskOptions {
   /** The ID of the task it's under; absent at the top level. That task may be deleted, or gone. */
@@ -8,6 +10,11 @@ public final class TaskOptions {
   public static final String RANK = "rank";
   /** When it was completed, in UTC (ISO 8601); absent while it's open. */
   public static final String DONE = "done";
+
+  /** What becomes of the tasks right under it once completed: one of {@link #WHEN_DONE_VALUES}; absent: they stay in their place. */
+  public static final String WHEN_DONE = "whenDone";
+  /** Shown apart, or deleted at once. The web app does it. */
+  public static final Set<String> WHEN_DONE_VALUES = Set.of("move", "delete");
 
   private TaskOptions() {}
 }

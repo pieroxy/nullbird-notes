@@ -1,7 +1,7 @@
 import { optionsOf } from "../../../common/ts/sync/Metadata";
 import { SyncEngine } from "../../../common/ts/sync/SyncEngine";
 import { ranksToPlace } from "../../../common/ts/utils/Rank";
-import { descendants, DONE, PARENT, RANK, TaskTree, taskTree } from "./TaskTree";
+import { descendants, DONE, PARENT, RANK, TaskNode, TaskTree, taskTree, WHEN_DONE, WhenDone } from "./TaskTree";
 
 /** A task as it was when deleted. */
 export interface DeletedTask {
@@ -49,14 +49,21 @@ export class Tasks {
     return true;
   }
 
-  /** Moves an open task to {@code index} among the open ones beside it: those done, listed apart, don't count. */
+  /** The tasks under {@code id}, or of the top level, shown in the user's order: all but those done, where they're shown apart. */
+  ordered(id?: string): TaskNode[] {
+    const { roots, byId } = this.tree();
+    const node = byId.get(id ?? "");
+    return (node?.children ?? roots).filter((task) => node?.whenDone !== "move" || task.done === undefined);
+  }
+
+  /** Moves a task to {@code index} among those {@link ordered} with it: any others, done and shown apart, don't count. */
   reorder(id: string, index: number) {
     const { roots, byId } = this.tree();
     const node = byId.get(id);
     if (!node) return;
     const others = (node.parent?.children ?? roots).filter((task) => task !== node);
-    const open = others.filter((task) => task.done === undefined);
-    this.move(id, node.parent?.id, index < open.length ? others.indexOf(open[index]) : others.length);
+    const next = this.ordered(node.parent?.id).filter((task) => task.id !== id)[index];
+    this.move(id, node.parent?.id, next ? others.findIndex((task) => task.id === next.id) : others.length);
   }
 
   /** The open tasks under {@code id}, at any level: completing it leaves them open. */
@@ -109,6 +116,10 @@ export class Tasks {
     const { roots, byId } = this.tree();
     const children = id === undefined ? roots : byId.get(id)?.children ?? [];
     return children.filter((task) => [task, ...descendants(task)].every((each) => each.done !== undefined)).map((task) => task.id);
+  }
+
+  setWhenDone(id: string, whenDone: WhenDone) {
+    this.engine.setOptionValue(id, WHEN_DONE, whenDone);
   }
 
   /** Replaces the task's text. */

@@ -12,13 +12,13 @@ import { removedMergeMark } from "../../../../common/ts/editor/MergeMarks";
 import { Endpoints } from "../../../../common/ts/utils/navigation/Endpoints";
 import { session } from "../../sync/Session";
 import { Tasks } from "../../sync/Tasks";
-import { descendants, TaskNode } from "../../sync/TaskTree";
+import { descendants, TaskNode, WhenDone } from "../../sync/TaskTree";
 import { MoveTarget, moveTargets } from "../../utils/MoveTargets";
 import { goTo, goUp, openedFrom, TaskMode, taskPath } from "../../utils/navigation/TaskRoute";
 import { changed, taskName } from "../../utils/TaskText";
 import { AddField } from "../AddField";
 import { MoveDialog } from "../MoveDialog";
-import { OpenTasks } from "../OpenTasks";
+import { OrderedTasks } from "../OrderedTasks";
 import { TaskRow } from "../TaskRow";
 import { frame, notifyDeleted, openedTasks, openTasks } from "./TasksFrame";
 
@@ -27,6 +27,12 @@ export interface TaskPageAttrs {
   id?: string;
   mode?: TaskMode;
 }
+
+const WHEN_DONE_CHOICES: { value: WhenDone; label: string }[] = [
+  { value: undefined, label: "Leave it in place" },
+  { value: "move", label: "Move it to Done" },
+  { value: "delete", label: "Delete it" },
+];
 
 /**
  * Every page of tasks, the same at any level. A task with others under it shows them, as the top
@@ -119,31 +125,33 @@ export class TaskPage extends AbstractPage<TaskPageAttrs> {
     }, () => this.list(tasks, node));
   }
 
-  /** The tasks under {@code node}, or of the top level: those to do, a field to add some, then those done, last done first. */
+  /** The tasks under {@code node}, or of the top level, and a field to add some; then those done, last done first, where they're shown apart. */
   private list(tasks: Tasks, node?: TaskNode): m.Children {
     const nodes = node ? node.children : tasks.tree().roots;
-    const todo = nodes.filter((task) => task.done === undefined);
-    const done = nodes.filter((task) => task.done !== undefined).sort((a, b) => (a.done! < b.done! ? 1 : -1));
+    const ordered = tasks.ordered(node?.id);
+    const shown = new Set(ordered.map((task) => task.id));
+    const done = nodes.filter((task) => !shown.has(task.id)).sort((a, b) => (a.done! < b.done! ? 1 : -1));
     const clearable = tasks.clearable(node?.id);
+    const clear = (label: string) => clearable.length > 0 ? m("button.link", {
+      type: "button", title: "Delete the tasks done",
+      onclick: () => notifyDeleted("Cleared " + count(clearable.length, "task") + ".", tasks, tasks.delete(...clearable)),
+    }, label) : null;
     const from = taskPath(node?.id);
     const onToggle = (task: TaskNode) => void toggle(tasks, task);
     return [
       m(".above", [
         !node && nodes.length === 0 ? m(".pagemessage", "No tasks yet: add your first one below.") : null,
         // Another page's, another list: what's under a finger there isn't what was here.
-        [m(OpenTasks, { key: node?.id ?? "", nodes: todo, from, onToggle, onMove: (task, index) => tasks.reorder(task.id, index) })],
+        [m(OrderedTasks, { key: node?.id ?? "", nodes: ordered, from, onToggle, onMove: (task, index) => tasks.reorder(task.id, index) })],
       ]),
       this.addField(tasks, node, "Add a task"),
       done.length > 0 ? m("section.donetasks", [
         m(".donehead", [
           m("h2", "Done (" + done.length + ")"),
-          clearable.length > 0 ? m("button.link", {
-            type: "button", title: "Delete the tasks done",
-            onclick: () => notifyDeleted("Cleared " + count(clearable.length, "task") + ".", tasks, tasks.delete(...clearable)),
-          }, "Clear") : null,
+          clear("Clear"),
         ]),
         m("ul.tasks", done.map((row) => m(TaskRow, { key: row.id, node: row, from, onToggle }))),
-      ]) : null,
+      ]) : m(".cleardone", clear("Clear done (" + clearable.length + ")")),
     ];
   }
 
@@ -178,6 +186,13 @@ export class TaskPage extends AbstractPage<TaskPageAttrs> {
             m.redraw.sync();
           },
         })),
+        this.listing || node.children.length > 0 || node.whenDone ? m("label.taskproperty", [
+          m("span", "When a subtask is completed"),
+          m("select", {
+            value: String(WHEN_DONE_CHOICES.findIndex((choice) => choice.value === node.whenDone)),
+            onchange: (e: Event) => void setWhenDone(tasks, node, WHEN_DONE_CHOICES[Number((e.target as HTMLSelectElement).value)].value),
+          }, WHEN_DONE_CHOICES.map((choice, i) => m("option", { value: String(i) }, choice.label))),
+        ]) : null,
         m(".taskactions", [
           m("button.secondary", { type: "button", onclick: () => (this.moving = true) }, "Move to…"),
           m("button.secondary.delete", { type: "button", onclick: () => deleteTask(tasks, node) }, "Delete"),
@@ -254,7 +269,25 @@ async function toggle(tasks: Tasks, node: TaskNode) {
   }
   const open = tasks.openSubtasks(node.id);
   if (open === 0 || await ask("“" + taskName(node) + "” still has " + count(open, "open task") + " under it. Complete it anyway?",
-    { action: "Complete" })) tasks.complete(node.id);
+    { action: "Complete" })) complete(tasks, node.id);
+}
+
+/** Then deletes it, if that's what its parent says: not with open tasks under it, which would go too. */
+function complete(tasks: Tasks, id: string) {
+  // As it is by now: a question may have been answered in between.
+  const node = tasks.tree().byId.get(id);
+  if (!node) return;
+  if (node.parent?.whenDone !== "delete" || tasks.openSubtasks(id) > 0) tasks.complete(id);
+  // Not completed first: undone, it's open again.
+  else notifyDeleted("Completed and deleted “" + taskName(node) + "”.", tasks, tasks.delete(id));
+}
+
+/** Those completed before go too, if they're to be deleted: only if that's fine. */
+async function setWhenDone(tasks: Tasks, { id }: TaskNode, whenDone: WhenDone) {
+  const there = whenDone === "delete" ? tasks.clearable(id) : [];
+  if (there.length > 0 && !await ask("This also deletes the " + count(there.length, "subtask") + " already completed.", { action: "Delete" })) return;
+  tasks.setWhenDone(id, whenDone);
+  if (there.length > 0) notifyDeleted("Deleted " + count(there.length, "completed subtask") + ".", tasks, tasks.delete(...there));
 }
 
 function deleteTask(tasks: Tasks, node: TaskNode) {

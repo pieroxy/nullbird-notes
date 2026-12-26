@@ -76,12 +76,21 @@ describe("Tasks", () => {
     await until(() => [laptop, phone].every((d) => shown(d) === "Bills Food(Eggs Milk(Oat))"));
   });
 
-  test("put in order among the open ones, whatever is done between them", async () => {
+  test("put in order among those shown with it: not the done ones shown apart", async () => {
     const [laptop, phone] = [await device("laptop"), await device("phone")];
     const food = laptop.tasks.create("Food");
     const [a, b, c, d] = ["A", "B", "C", "D"].map((text) => laptop.tasks.create(text, food));
     laptop.tasks.complete(b);
+    laptop.tasks.reorder(d, 2);
+    expect(shown(laptop)).toBe("Food(A B+ D C)");
+    laptop.tasks.reorder(b, 0);
+    expect(shown(laptop)).toBe("Food(B+ A D C)");
+    laptop.tasks.reorder(b, 1);
+    laptop.tasks.reorder(d, 3);
+    expect(shown(laptop)).toBe("Food(A B+ C D)");
 
+    laptop.tasks.setWhenDone(food, "move");
+    expect(laptop.tasks.ordered(food).map((task) => task.id)).toEqual([a, c, d]);
     laptop.tasks.reorder(d, 0);
     expect(shown(laptop)).toBe("Food(D A B+ C)");
     laptop.tasks.reorder(d, 1);
@@ -91,6 +100,9 @@ describe("Tasks", () => {
     laptop.tasks.reorder(c, 0);
     await synced(laptop, phone);
     expect(shown(phone)).toBe("Food(B+ C D A)");
+    expect(phone.tasks.tree().byId.get(food)!.whenDone).toBe("move");
+    phone.tasks.setWhenDone(food, undefined);
+    expect(phone.tasks.ordered(food).map((task) => task.id)).toEqual([b, c, d, a]);
   });
 
   test("to another parent, back to the top, never under itself", async () => {

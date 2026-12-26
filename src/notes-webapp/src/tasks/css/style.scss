@@ -277,6 +277,27 @@
     }
   }
 
+  .taskproperty {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 12px;
+    margin-top: 8px;
+    padding: 12px 8px 0;
+    border-top: 1px solid var(--border);
+
+    select {
+      max-width: 100%;
+      min-height: 44px;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--bg);
+      color: var(--text);
+      font: inherit;
+    }
+  }
+
   .taskactions {
     display: flex;
     flex-wrap: wrap;
@@ -325,6 +346,11 @@
     }
   }
 
+  .cleardone .link {
+    min-height: 44px;
+    padding: 0 6px;
+  }
+
   .donetasks {
     margin-top: 24px;
 
@@ -351,7 +377,7 @@
 
 // iOS zooms in on a field whose text is smaller than 16px, and stays zoomed.
 @media (pointer: coarse) {
-  .taskspage .addfield input {
+  .taskspage .addfield input, .taskspage .taskproperty select {
     font-size: max(16px, scaled(15px));
   }
 }

@@ -103,11 +103,12 @@ public class TaskServiceTest {
   @Test
   public void invalidValuesAreRefused() throws IOException {
     for (Map<String, String> options : List.of(Map.of("parent", ""), Map.of("parent", "nope"), Map.of("rank", ""), Map.of("rank", "a0"),
-        Map.of("rank", "é"), Map.of("done", "true"), Map.of("done", "2026-12-26"))) {
+        Map.of("rank", "é"), Map.of("done", "true"), Map.of("done", "2026-12-26"), Map.of("whenDone", "explode"))) {
       assertEquals(options.toString(), RejectReason.INVALID, set(A, options).reason());
     }
     assertEquals(Map.of(), options(A));
     assertEquals("as JavaScript writes it", PushStatus.APPLIED, set(A, Map.of("done", "2026-12-26T12:00:00.123Z")).status());
+    for (String value : TaskOptions.WHEN_DONE_VALUES) assertEquals(value, PushStatus.APPLIED, set(A, Map.of("whenDone", value)).status());
   }
 
   @Test

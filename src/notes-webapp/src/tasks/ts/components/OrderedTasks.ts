@@ -3,7 +3,7 @@ import { TaskNode } from "../sync/TaskTree";
 import { DragOrder } from "../utils/DragOrder";
 import { TaskRow } from "./TaskRow";
 
-export interface OpenTasksAttrs {
+export interface OrderedTasksAttrs {
   nodes: TaskNode[];
   /** The path of the page they're on. */
   from: string;
@@ -12,12 +12,12 @@ export interface OpenTasksAttrs {
   onMove: (node: TaskNode, index: number) => void;
 }
 
-/** The tasks to do, which the user puts in order: by dragging them (see DragOrder), or with Alt+Up and Alt+Down. */
-export class OpenTasks implements m.ClassComponent<OpenTasksAttrs> {
-  private attrs!: OpenTasksAttrs;
+/** Tasks the user puts in order: by dragging them (see DragOrder), or with Alt+Up and Alt+Down. */
+export class OrderedTasks implements m.ClassComponent<OrderedTasksAttrs> {
+  private attrs!: OrderedTasksAttrs;
   private drag?: DragOrder;
 
-  oncreate({ dom }: m.VnodeDOM<OpenTasksAttrs>) {
+  oncreate({ dom }: m.VnodeDOM<OrderedTasksAttrs>) {
     this.drag = new DragOrder(dom as HTMLElement, dom.closest<HTMLElement>(".taskscontent")!, (from, to) => this.move(this.attrs.nodes[from], to));
   }
 
@@ -29,7 +29,7 @@ export class OpenTasks implements m.ClassComponent<OpenTasksAttrs> {
     this.drag?.stop();
   }
 
-  view({ attrs }: m.Vnode<OpenTasksAttrs>) {
+  view({ attrs }: m.Vnode<OrderedTasksAttrs>) {
     this.attrs = attrs;
     const { nodes, from, onToggle } = attrs;
     return m("ul.tasks", nodes.map((node, index) => m(TaskRow, {
