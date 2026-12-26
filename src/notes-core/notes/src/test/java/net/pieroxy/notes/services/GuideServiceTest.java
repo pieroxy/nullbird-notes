@@ -7,6 +7,7 @@ import net.pieroxy.nullbird.services.BackupService;
 import net.pieroxy.nullbird.services.ClientGuardService;
 import net.pieroxy.nullbird.services.FontService;
 import net.pieroxy.nullbird.services.MailInService;
+import net.pieroxy.nullbird.services.AppStores;
 import net.pieroxy.nullbird.services.NoteStoreService;
 import net.pieroxy.nullbird.services.SecondFactorService;
 import net.pieroxy.nullbird.services.ServiceProvider;
@@ -71,7 +72,8 @@ public class GuideServiceTest {
   public TemporaryFolder tmp = new TemporaryFolder();
 
   private SettingsService settings;
-  private NoteStoreService stores;
+  private NoteStoreService users;
+  private AppStores stores;
   private ServiceProvider provider;
 
   @Before
@@ -83,11 +85,12 @@ public class GuideServiceTest {
         + "{\"username\":\"carol\",\"password\":" + hash + "}]}", StandardCharsets.UTF_8);
     settings = new SettingsService(new Configuration(), new File(tmp.getRoot(), "credentials.json"), tmp.getRoot());
     settings.start();
-    stores = new NoteStoreService();
-    provider = new ServiceProvider(settings, new SessionService(), new ClientGuardService(), stores, new NoteService(),
+    users = new NoteStoreService();
+    stores = users.forApp(NoteService.FOLDER);
+    provider = new ServiceProvider(settings, new SessionService(), new ClientGuardService(), users, new NoteService(),
         new ImportService(), new FontService(), new WebServerService(new NotesWebApp()), new SecondFactorService(), new BackupService(), new MailInService(),
         GuideService.none());
-    stores.init(provider);
+    users.init(provider);
   }
 
   private GuideService started(String version) {
@@ -117,6 +120,16 @@ public class GuideServiceTest {
     assertEquals(Map.of("markdown", "true"), first.options());
     assertEquals(List.of(GuideService.ADMIN_TAG), notes("alice").get(2).tags());
     assertEquals(Boolean.TRUE, stores.getStore("alice").getTagOptions().tags().get(GuideService.TAG).rendered());
+  }
+
+  @Test
+  public void aUserOfAnotherAppGetsItWhenTheyFirstUseNotes() throws IOException {
+    users.forApp("other").getStore("bob");
+    started("1.0.0");
+    assertFalse(stores.hasData("bob"));
+
+    assertEquals(List.of("# First", "# Second"), titles("bob"));
+    assertEquals("the other app's data has none", 0, users.forApp("other").getStore("bob").list().size());
   }
 
   @Test

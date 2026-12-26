@@ -1,5 +1,7 @@
 package net.pieroxy.nullbird.api;
 
+import com.google.gson.JsonArray;
+import net.pieroxy.nullbird.utils.Hashes;
 import org.junit.After;
 import org.junit.Rule;
 import org.junit.Test;
@@ -10,6 +12,8 @@ import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -65,13 +69,63 @@ public class TasksAppTest {
     TestServer.Client notes = withTasks().client().login("alice", "alice-password");
     TestServer.Client tasks = server.tasksClient(notes).login("alice", "alice-password");
 
-    assertEquals(200, notes.get("ServerInfo", "{}").status());
-    assertEquals(404, tasks.get("ServerInfo", "{}").status());
+    assertEquals(200, notes.post("Vault", "{}").status());
+    assertEquals(404, tasks.post("Vault", "{}").status());
     assertEquals(200, notes.rawBytes("/export?user=alice").statusCode());
     assertEquals(404, tasks.rawBytes("/export?user=alice").statusCode());
     assertEquals("shared", 200, tasks.get("Version", "{}").status());
     String csp = tasks.raw("/").headers().firstValue("Content-Security-Policy").orElseThrow();
     assertTrue(csp, csp.endsWith("; trusted-types notes-sw"));
+  }
+
+  private static final String ID = "11111111-1111-4111-8111-111111111111";
+
+  private static String push(String changeId, int baseRevision, String text, String tag) {
+    return "{\"deviceId\":\"d\",\"changes\":[{\"changeId\":\"" + changeId + "\",\"noteId\":\"" + ID + "\",\"baseRevision\":" + baseRevision
+        + ",\"deleted\":false,\"content\":\"" + text + "\",\"contentHash\":\"" + Hashes.sha256(text) + "\"}],"
+        + "\"metaChanges\":[{\"changeId\":\"m-" + changeId + "\",\"noteId\":\"" + ID + "\",\"addTags\":[\"" + tag + "\"]}]}";
+  }
+
+  /** The only item {@code client}'s app has: its title and tags. */
+  private static String only(TestServer.Client client) throws Exception {
+    JsonArray items = client.get("Changes", "{\"since\":0}").result().getAsJsonArray("notes");
+    assertEquals(1, items.size());
+    return items.get(0).getAsJsonObject().get("title").getAsString() + " " + items.get(0).getAsJsonObject().get("tags");
+  }
+
+  @Test
+  public void twoDevicesSyncTasks() throws Exception {
+    TestServer.Client laptop = withTasks().tasksClient(server.client()).login("alice", "alice-password");
+    TestServer.Client phone = server.tasksClient(server.client()).login("alice", "alice-password");
+    assertEquals(0, phone.get("Changes", "{\"since\":0}").result().getAsJsonArray("notes").size());
+
+    CompletableFuture<TestServer.Response> poll = phone.getAsync("Changes", "{\"since\":0,\"wait\":true}");
+    laptop.post("Push", push("c1", 0, "Buy milk", "home"));
+    assertEquals("the phone is told", 1, poll.get(10, TimeUnit.SECONDS).result().getAsJsonArray("notes").size());
+
+    phone.post("Push", push("c2", 1, "Buy oat milk", "shop"));
+    assertEquals("Buy oat milk [\"home\",\"shop\"]", only(laptop));
+    assertEquals(1, laptop.post("RenameTag", "{\"from\":\"home\",\"to\":\"house\"}").result().getAsJsonArray("noteIds").size());
+    assertTrue(only(phone).contains("house"));
+  }
+
+  @Test
+  public void notesAndTasksNeverMix() throws Exception {
+    TestServer.Client notes = withTasks().client().login("alice", "alice-password");
+    TestServer.Client tasks = server.tasksClient(notes).login("alice", "alice-password");
+    notes.post("Push", push("c1", 0, "A note", "noted"));
+    // Even with the same IDs.
+    tasks.post("Push", push("c1", 0, "A task", "todo"));
+
+    assertEquals("A note [\"noted\"]", only(notes));
+    assertEquals("A task [\"todo\"]", only(tasks));
+    notes.post("RenameTag", "{\"from\":\"noted\",\"to\":\"todo\"}");
+    notes.post("DeleteTag", "{\"tag\":\"todo\"}");
+    assertEquals("A note []", only(notes));
+    assertEquals("A task [\"todo\"]", only(tasks));
+    assertNotEquals(notes.get("Changes", "{\"since\":0}").result().get("storeId"), tasks.get("Changes", "{\"since\":0}").result().get("storeId"));
+    assertTrue(new File(tmp.getRoot(), "data/users/alice/notes/" + ID + "/content.txt").isFile());
+    assertTrue(new File(tmp.getRoot(), "data/users/alice/tasks/" + ID + "/content.txt").isFile());
   }
 
   @Test

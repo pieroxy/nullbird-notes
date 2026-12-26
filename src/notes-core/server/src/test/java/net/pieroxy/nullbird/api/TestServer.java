@@ -26,6 +26,7 @@ import net.pieroxy.nullbird.services.SettingsService;
 import net.pieroxy.nullbird.services.WebServerService;
 import net.pieroxy.nullbird.utils.BuildInfo;
 import net.pieroxy.nullbird.services.WebApp;
+import net.pieroxy.tasks.services.TaskService;
 import net.pieroxy.tasks.services.TasksWebApp;
 
 import java.io.File;
@@ -119,7 +120,7 @@ class TestServer implements AutoCloseable {
       // Plain HTTP: the client's CookieManager wouldn't send a secure cookie back.
       config.setSecureCookie(false);
       ServiceProvider services = new ServiceProvider(new SettingsService(config, credentialsPath, new File(dir, "data")), new SessionService(),
-          new ClientGuardService(), new NoteStoreService(), new NoteService(), new ImportService(), new FontService(), new WebServerService(new NotesWebApp(), new TasksWebApp()),
+          new ClientGuardService(), new NoteStoreService(), new NoteService(), new TaskService(), new ImportService(), new FontService(), new WebServerService(new NotesWebApp(), new TasksWebApp()),
           new SecondFactorService(), new BackupService(), new MailInService(), new MailToNoteService(), GuideService.none());
       try {
         services.init();

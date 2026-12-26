@@ -7,6 +7,7 @@ import net.pieroxy.notes.webserver.PublishedPageServlet;
 import net.pieroxy.nullbird.config.Configuration;
 import net.pieroxy.nullbird.services.IServiceProvider;
 import net.pieroxy.nullbird.services.Service;
+import net.pieroxy.nullbird.services.SyncService;
 import net.pieroxy.nullbird.services.WebApp;
 
 import java.util.List;
@@ -38,6 +39,11 @@ public class NotesWebApp implements WebApp {
   @Override
   public String webFolder() {
     return "webapp";
+  }
+
+  @Override
+  public Class<? extends SyncService> syncService() {
+    return NoteService.class;
   }
 
   @Override

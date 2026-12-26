@@ -1,4 +1,4 @@
-package net.pieroxy.notes.api.implementations.sync;
+package net.pieroxy.nullbird.api.implementations.sync;
 
 import net.pieroxy.nullbird.api.metadata.AbstractAsyncAuthenticatedEndpoint;
 import net.pieroxy.nullbird.api.metadata.ApiMethod;
@@ -6,7 +6,6 @@ import net.pieroxy.nullbird.api.metadata.AuthenticatedApiInput;
 import net.pieroxy.nullbird.api.metadata.Endpoint;
 import net.pieroxy.nullbird.api.metadata.Required;
 import net.pieroxy.nullbird.api.metadata.TypeScriptType;
-import net.pieroxy.notes.services.NoteService;
 import net.pieroxy.nullbird.services.IServiceProvider;
 import net.pieroxy.nullbird.sync.ChangesPage;
 
@@ -29,9 +28,9 @@ public class ChangesApi extends AbstractAsyncAuthenticatedEndpoint<ChangesApiInp
   @Override
   public CompletableFuture<ChangesPage> processAuthenticatedAsync(ChangesApiInput input) throws Exception {
     if (Boolean.TRUE.equals(input.getWait())) {
-      return serviceProvider.get(NoteService.class).awaitChanges(input.getUsername(), input.getSince(), LONG_POLL_MILLIS);
+      return serviceProvider.getSyncService().awaitChanges(input.getUsername(), input.getSince(), LONG_POLL_MILLIS);
     }
-    return CompletableFuture.completedFuture(serviceProvider.get(NoteService.class).changes(input.getUsername(), input.getSince()));
+    return CompletableFuture.completedFuture(serviceProvider.getSyncService().changes(input.getUsername(), input.getSince()));
   }
 }
 

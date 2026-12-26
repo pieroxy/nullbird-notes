@@ -1,5 +1,6 @@
 package net.pieroxy.notes.webserver;
 
+import net.pieroxy.notes.services.NoteService;
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -43,7 +44,7 @@ public class ExportServlet extends HttpServlet {
     res.setHeader("Content-Disposition", "attachment; filename=\"notes-" + username + "-" + LocalDate.now() + ".zip\"");
     res.setHeader("Cache-Control", "no-store");
     try {
-      SimplenoteExport.write(serviceProvider.getNoteStoreService().getStore(username), res.getOutputStream());
+      SimplenoteExport.write(serviceProvider.getNoteStoreService().forApp(NoteService.FOLDER).getStore(username), res.getOutputStream());
       LOGGER.info("User \"" + username + "\" exported their notes from " + req.getRemoteAddr());
     } catch (IOException e) {
       // Usually the download cancelled. Once the zip has started, there's no error to send: it ends cut short.

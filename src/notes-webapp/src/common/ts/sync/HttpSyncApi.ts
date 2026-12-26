@@ -1,8 +1,8 @@
-import { ApiEndpoints } from "../../../common/ts/auto/ApiEndpoints";
-import { ChangesPage, NoteRequest, NotesResult, PushApiOutput, TagEditOutput } from "../../../common/ts/auto/api-types";
-import { PushBatch, SyncApi } from "../../../common/ts/sync/SyncApi";
+import { ApiEndpoints } from "../auto/ApiEndpoints";
+import { ChangesPage, NoteRequest, NotesResult, PushApiOutput, TagEditOutput } from "../auto/api-types";
+import { PushBatch, SyncApi } from "./SyncApi";
 
-/** Notes' own endpoints. */
+/** The server's endpoints: those of the app the page is, for its data. */
 export class HttpSyncApi implements SyncApi {
   async maxNoteSize(signal: AbortSignal): Promise<number> {
     return (await ApiEndpoints.ServerInfo.call({}, { signal })).maxNoteSize;

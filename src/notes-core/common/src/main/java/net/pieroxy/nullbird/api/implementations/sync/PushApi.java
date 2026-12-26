@@ -1,4 +1,4 @@
-package net.pieroxy.notes.api.implementations.sync;
+package net.pieroxy.nullbird.api.implementations.sync;
 
 import net.pieroxy.nullbird.api.metadata.AbstractAuthenticatedEndpoint;
 import net.pieroxy.nullbird.api.metadata.ApiMethod;
@@ -8,7 +8,7 @@ import net.pieroxy.nullbird.api.metadata.InvalidInputException;
 import net.pieroxy.nullbird.api.metadata.Required;
 import net.pieroxy.nullbird.api.metadata.TypeScriptType;
 import net.pieroxy.nullbird.services.IServiceProvider;
-import net.pieroxy.notes.services.NoteService;
+import net.pieroxy.nullbird.services.SyncService;
 import net.pieroxy.nullbird.sync.MetaChange;
 import net.pieroxy.nullbird.sync.NoteDefaults;
 import net.pieroxy.nullbird.sync.NoteChange;
@@ -39,14 +39,14 @@ public class PushApi extends AbstractAuthenticatedEndpoint<PushApiInput, PushApi
   public PushApiOutput processAuthenticated(PushApiInput input) throws Exception {
     List<MetaChange> metaChanges = input.getMetaChanges() == null ? List.of() : input.getMetaChanges();
     // Before anything is applied: a refusal after would leave the push half done.
-    if (input.getTagOptions() != null && input.getTagOptions().size() > NoteService.MAX_TAG_OPTIONS_CHANGES) {
-      throw new InvalidInputException("At most " + NoteService.MAX_TAG_OPTIONS_CHANGES + " tag options changes per push.");
+    if (input.getTagOptions() != null && input.getTagOptions().size() > SyncService.MAX_TAG_OPTIONS_CHANGES) {
+      throw new InvalidInputException("At most " + SyncService.MAX_TAG_OPTIONS_CHANGES + " tag options changes per push.");
     }
     if (input.getChanges().size() > MAX_CHANGES_PER_PUSH || metaChanges.size() > MAX_CHANGES_PER_PUSH) {
       throw new InvalidInputException("At most " + MAX_CHANGES_PER_PUSH + " changes and " + MAX_CHANGES_PER_PUSH
           + " metadata changes per push.");
     }
-    NoteService notes = serviceProvider.get(NoteService.class);
+    SyncService notes = serviceProvider.getSyncService();
     List<PushResult> results = new ArrayList<>();
     for (NoteChange change : input.getChanges()) {
       results.add(notes.push(input.getUsername(), input.getDeviceId(), change));
@@ -98,7 +98,7 @@ class PushApiInput extends AuthenticatedApiInput {
     this.noteDefaults = noteDefaults;
   }
 
-  /** The client's cursor: its metadata changes follow the tags renamed or removed since (see NoteService#pushMeta). */
+  /** The client's cursor: its metadata changes follow the tags renamed or removed since (see SyncService#pushMeta). */
   private Long since;
 
   public Long getSince() {

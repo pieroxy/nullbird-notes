@@ -120,7 +120,7 @@ public class ImportServiceTest {
   }
 
   private UserNoteStore store(String username) throws IOException {
-    return stores.getStore(username);
+    return stores.forApp(NoteService.FOLDER).getStore(username);
   }
 
   private static JsonObject note(String id, String content, String... tags) {

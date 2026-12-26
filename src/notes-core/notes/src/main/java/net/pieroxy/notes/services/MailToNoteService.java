@@ -5,6 +5,7 @@ import net.pieroxy.nullbird.config.MailToNoteAddress;
 import net.pieroxy.nullbird.mail.MailHandler;
 import net.pieroxy.nullbird.services.IServiceProvider;
 import net.pieroxy.nullbird.services.MailInService;
+import net.pieroxy.nullbird.services.AppStores;
 import net.pieroxy.nullbird.services.NoteStoreService;
 import net.pieroxy.nullbird.services.Service;
 import net.pieroxy.nullbird.services.SettingsService;
@@ -46,7 +47,7 @@ public class MailToNoteService implements Service, MailHandler {
   private final Map<String, Integer> mailsToday = new HashMap<>();
   private LocalDate countedDay;
   private SettingsService settings;
-  private NoteStoreService noteStores;
+  private AppStores noteStores;
   private MailInService mailIn;
 
   @Override
@@ -57,7 +58,7 @@ public class MailToNoteService implements Service, MailHandler {
   @Override
   public void init(IServiceProvider serviceProvider) {
     settings = serviceProvider.getSettingsService();
-    noteStores = serviceProvider.getNoteStoreService();
+    noteStores = serviceProvider.getNoteStoreService().forApp(NoteService.FOLDER);
     mailIn = serviceProvider.getMailInService();
     mailIn.setHandler(this);
   }

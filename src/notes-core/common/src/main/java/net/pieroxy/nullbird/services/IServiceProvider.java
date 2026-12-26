@@ -21,6 +21,11 @@ public interface IServiceProvider {
     throw new IllegalStateException("Not in an app");
   }
 
+  /** The app's data, synced (see {@link #getApp}). */
+  default SyncService getSyncService() {
+    return get(getApp().syncService());
+  }
+
   default SettingsService getSettingsService() {
     return get(SettingsService.class);
   }

@@ -9,7 +9,7 @@ import java.util.List;
 public class MailToNoteAddress {
   /** A random UUID, lowercase: knowing it is what allows adding notes. */
   private String id;
-  /** Valid and normalized (see NoteService#isValidTag). */
+  /** Valid and normalized (see SyncService#isValidTag). */
   private List<String> tags;
   /** ISO 8601. */
   private String createdAt;

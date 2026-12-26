@@ -27,7 +27,7 @@ export const MAX_TAG_PATH_LENGTH = 255;
 export const TAG_RULE = "A tag is 1 to " + MAX_TAG_LENGTH + " characters per level, without spaces.";
 
 /**
- * A tag name to give, as the server (NoteService.isValidTag), once normalized (see normalizeTag):
+ * A tag name to give, as the server (SyncService.isValidTag), once normalized (see normalizeTag):
  * no empty level, 1 to {@link MAX_TAG_LENGTH} characters per level and {@link MAX_TAG_PATH_LENGTH}
  * in all, no whitespace, no control characters, no bidi controls (they'd show it as another name).
  * Joiners and variation selectors are fine: emoji need them.

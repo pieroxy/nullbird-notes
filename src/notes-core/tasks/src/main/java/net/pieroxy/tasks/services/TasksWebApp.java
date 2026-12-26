@@ -4,6 +4,7 @@ import jakarta.servlet.http.HttpServlet;
 import net.pieroxy.nullbird.config.Configuration;
 import net.pieroxy.nullbird.services.IServiceProvider;
 import net.pieroxy.nullbird.services.Service;
+import net.pieroxy.nullbird.services.SyncService;
 import net.pieroxy.nullbird.services.WebApp;
 
 import java.util.List;
@@ -38,8 +39,13 @@ public class TasksWebApp implements WebApp {
   }
 
   @Override
+  public Class<? extends SyncService> syncService() {
+    return TaskService.class;
+  }
+
+  @Override
   public List<Class<? extends Service>> services() {
-    return List.of();
+    return List.of(TaskService.class);
   }
 
   @Override

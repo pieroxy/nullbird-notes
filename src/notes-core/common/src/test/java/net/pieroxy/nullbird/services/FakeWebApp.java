@@ -35,6 +35,11 @@ public class FakeWebApp implements WebApp {
   }
 
   @Override
+  public Class<? extends SyncService> syncService() {
+    return SyncService.class;
+  }
+
+  @Override
   public List<Class<? extends Service>> services() {
     return List.of();
   }

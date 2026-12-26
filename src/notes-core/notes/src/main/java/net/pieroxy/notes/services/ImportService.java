@@ -5,6 +5,7 @@ import net.pieroxy.notes.export.NotesFile;
 import net.pieroxy.nullbird.api.metadata.InvalidInputException;
 import net.pieroxy.nullbird.api.metadata.TooManyRequestsException;
 import net.pieroxy.nullbird.services.IServiceProvider;
+import net.pieroxy.nullbird.services.AppStores;
 import net.pieroxy.nullbird.services.NoteStoreService;
 import net.pieroxy.nullbird.services.Service;
 import net.pieroxy.nullbird.services.SettingsService;
@@ -83,7 +84,7 @@ public class ImportService implements Service {
   /** Package-visible for tests: taking its permits stands for imports in progress. */
   final Semaphore parsing = new Semaphore(MAX_CONCURRENT_IMPORTS);
   private SettingsService settings;
-  private NoteStoreService noteStores;
+  private AppStores noteStores;
   private Path folder;
 
   public ImportService() {
@@ -102,7 +103,7 @@ public class ImportService implements Service {
   @Override
   public void init(IServiceProvider serviceProvider) {
     settings = serviceProvider.getSettingsService();
-    noteStores = serviceProvider.getNoteStoreService();
+    noteStores = serviceProvider.getNoteStoreService().forApp(NoteService.FOLDER);
     folder = settings.getDataFolder().toPath().resolve("imports");
   }
 

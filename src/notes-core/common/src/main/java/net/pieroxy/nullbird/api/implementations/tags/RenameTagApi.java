@@ -1,4 +1,4 @@
-package net.pieroxy.notes.api.implementations.tags;
+package net.pieroxy.nullbird.api.implementations.tags;
 
 import net.pieroxy.nullbird.api.metadata.AbstractAuthenticatedEndpoint;
 import net.pieroxy.nullbird.api.metadata.ApiMethod;
@@ -6,12 +6,11 @@ import net.pieroxy.nullbird.api.metadata.AuthenticatedApiInput;
 import net.pieroxy.nullbird.api.metadata.Endpoint;
 import net.pieroxy.nullbird.api.metadata.Required;
 import net.pieroxy.nullbird.api.metadata.TypeScriptType;
-import net.pieroxy.notes.services.NoteService;
 import net.pieroxy.nullbird.services.IServiceProvider;
 
 /**
  * Renames a tag on every note, merging it into {@code to} if that's in use already (see
- * NoteService#renameTag). Online only: the notes changed reach every device with the next changes.
+ * SyncService#renameTag). Online only: the notes changed reach every device with the next changes.
  */
 @Endpoint(method = ApiMethod.POST)
 public class RenameTagApi extends AbstractAuthenticatedEndpoint<RenameTagApiInput, TagEditOutput> {
@@ -21,7 +20,7 @@ public class RenameTagApi extends AbstractAuthenticatedEndpoint<RenameTagApiInpu
 
   @Override
   public TagEditOutput processAuthenticated(RenameTagApiInput input) throws Exception {
-    return new TagEditOutput(serviceProvider.get(NoteService.class).renameTag(input.getUsername(), input.getDeviceId(), input.getFrom(), input.getTo()));
+    return new TagEditOutput(serviceProvider.getSyncService().renameTag(input.getUsername(), input.getDeviceId(), input.getFrom(), input.getTo()));
   }
 }
 

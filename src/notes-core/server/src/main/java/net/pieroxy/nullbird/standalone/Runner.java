@@ -22,6 +22,7 @@ import net.pieroxy.nullbird.utils.BuildInfo;
 import net.pieroxy.nullbird.utils.logging.LogRetention;
 import net.pieroxy.nullbird.utils.logging.LoggingBootstrap;
 import net.pieroxy.nullbird.utils.logging.OneLineLogFormatter;
+import net.pieroxy.tasks.services.TaskService;
 import net.pieroxy.tasks.services.TasksWebApp;
 
 import java.io.File;
@@ -81,7 +82,7 @@ public class Runner {
     try {
       DataFormat.upgrade(dataFolder.toPath());
       serviceProvider = new ServiceProvider(new SettingsService(config, configFile, credentialsFile, dataFolder), new SessionService(),
-          new ClientGuardService(), new NoteStoreService(), new NoteService(), new ImportService(), new FontService(), new WebServerService(new NotesWebApp(), new TasksWebApp()),
+          new ClientGuardService(), new NoteStoreService(), new NoteService(), new TaskService(), new ImportService(), new FontService(), new WebServerService(new NotesWebApp(), new TasksWebApp()),
           new SecondFactorService(), new BackupService(), new MailInService(), new MailToNoteService(), new GuideService());
       serviceProvider.init();
     } catch (IllegalStateException | IllegalArgumentException | IOException e) {

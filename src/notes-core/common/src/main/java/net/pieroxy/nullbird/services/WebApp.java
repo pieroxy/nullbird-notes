@@ -24,6 +24,9 @@ public interface WebApp {
   /** The folder of the jar its web files are in. Its own: its copy in the data folder is named after it. */
   String webFolder();
 
+  /** What keeps and syncs its data: one of {@link #services()}. */
+  Class<? extends SyncService> syncService();
+
   /** The app's own services that its API endpoints and {@link #servlets} use: started before the web server. */
   List<Class<? extends Service>> services();
 

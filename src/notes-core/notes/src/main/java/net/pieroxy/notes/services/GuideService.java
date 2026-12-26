@@ -2,6 +2,7 @@ package net.pieroxy.notes.services;
 
 import com.google.gson.Gson;
 import net.pieroxy.nullbird.services.IServiceProvider;
+import net.pieroxy.nullbird.services.AppStores;
 import net.pieroxy.nullbird.services.NoteStoreService;
 import net.pieroxy.nullbird.services.Service;
 import net.pieroxy.nullbird.services.SettingsService;
@@ -63,7 +64,7 @@ public class GuideService implements Service {
   private final Clock clock;
   private Index index;
   private SettingsService settings;
-  private NoteStoreService noteStores;
+  private AppStores noteStores;
 
   public GuideService() {
     this("guide", BuildInfo.VERSION, Clock.systemUTC());
@@ -89,7 +90,7 @@ public class GuideService implements Service {
   @Override
   public void init(IServiceProvider serviceProvider) {
     settings = serviceProvider.getSettingsService();
-    noteStores = serviceProvider.getNoteStoreService();
+    noteStores = serviceProvider.getNoteStoreService().forApp(NoteService.FOLDER);
   }
 
   @Override

@@ -1,4 +1,4 @@
-package net.pieroxy.notes.api.implementations.sync;
+package net.pieroxy.nullbird.api.implementations.sync;
 
 import net.pieroxy.nullbird.api.metadata.AbstractAuthenticatedEndpoint;
 import net.pieroxy.nullbird.api.metadata.ApiMethod;

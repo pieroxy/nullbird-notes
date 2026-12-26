@@ -4,6 +4,7 @@ import net.pieroxy.notes.services.GuideService;
 import net.pieroxy.notes.services.ImportService;
 import net.pieroxy.notes.services.NoteService;
 import net.pieroxy.notes.services.NotesWebApp;
+import net.pieroxy.tasks.services.TaskService;
 import net.pieroxy.nullbird.config.BackupConfiguration;
 import net.pieroxy.nullbird.config.Configuration;
 import net.pieroxy.nullbird.storage.DataFormat;
@@ -68,6 +69,7 @@ public class BackupServiceTest {
   private Path data;
   private Path folder;
   private NoteService notes;
+  private TaskService tasks;
   private BackupService backups;
   private int revision;
 
@@ -113,11 +115,13 @@ public class BackupServiceTest {
         data.toFile());
     NoteStoreService stores = new NoteStoreService();
     notes = new NoteService();
+    tasks = new TaskService();
     backups = new BackupService(clock);
-    ServiceProvider provider = new ServiceProvider(settings, new SessionService(), new ClientGuardService(), stores, notes,
+    ServiceProvider provider = new ServiceProvider(settings, new SessionService(), new ClientGuardService(), stores, notes, tasks,
         new ImportService(), new FontService(), new WebServerService(new NotesWebApp()), new SecondFactorService(), backups, new MailInService(), GuideService.none());
     stores.init(provider);
     notes.init(provider);
+    tasks.init(provider);
     backups.init(provider);
     backups.start();
     backups.configure(new BackupConfiguration(folder.toString(), BackupConfiguration.Frequency.HOURLY, 3));
@@ -129,6 +133,7 @@ public class BackupServiceTest {
     Logger.getLogger(BackupService.class.getName()).removeHandler(handler);
     backups.destroy();
     notes.destroy();
+    tasks.destroy();
   }
 
   private void write(String content) throws IOException {
@@ -193,6 +198,24 @@ public class BackupServiceTest {
     assertEquals(Long.valueOf(Files.size(zip)), status.lastBackupSize());
     assertNull(status.lastError());
     assertEquals(Long.valueOf(clock.millis() + Duration.ofHours(1).toMillis()), status.nextAt());
+  }
+
+  @Test
+  public void aTaskChangeAloneIsBackedUpAndABackupHasBothApps() throws IOException {
+    write("a note");
+    backups.run(false);
+    tasks.push("alice", "device", new NoteChange("task-1", NOTE, 0, null, "a task", null, Hashes.sha256("a task"), false, null));
+    clock.advance(Duration.ofHours(1));
+    backups.run(false);
+
+    assertEquals(2, files().size());
+    try (ZipFile file = new ZipFile(folder.resolve(files().get(1)).toFile())) {
+      for (String app : List.of("note", "task")) {
+        ZipEntry content = file.getEntry("data/users/alice/" + app + "s/" + NOTE + "/content.txt");
+        assertEquals("a " + app, new String(file.getInputStream(content).readAllBytes(), StandardCharsets.UTF_8));
+        assertNotNull(file.getEntry("data/users/alice/" + app + "s/sync.json"));
+      }
+    }
   }
 
   @Test

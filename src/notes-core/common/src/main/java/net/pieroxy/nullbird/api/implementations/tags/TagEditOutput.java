@@ -1,4 +1,4 @@
-package net.pieroxy.notes.api.implementations.tags;
+package net.pieroxy.nullbird.api.implementations.tags;
 
 import net.pieroxy.nullbird.api.metadata.Required;
 import net.pieroxy.nullbird.api.metadata.TypeScriptType;

@@ -52,7 +52,7 @@ export const TIMINGS = {
 
 const MAX_CHANGES_PER_PUSH = 100;
 const MAX_NOTES_PER_FETCH = 200;
-/** As the server's NoteService.MAX_PURGES_PER_REQUEST. */
+/** As the server's SyncService.MAX_PURGES_PER_REQUEST. */
 const MAX_PURGES = 1000;
 
 /**
@@ -145,7 +145,7 @@ export class SyncEngine {
   }
 
   /**
-   * Out of the trash: an edit, which beats the delete on the server (see NoteService), so that
+   * Out of the trash: an edit, which beats the delete on the server (see SyncService), so that
    * it works whichever device deleted it, and whether the delete was sent yet or not.
    */
   async restore(id: string) {
@@ -363,7 +363,7 @@ export class SyncEngine {
 
   /**
    * Renames {@code from} to {@code to} on every note, merging it into {@code to} if in use (see
-   * NoteService#renameTag). Needs the server: thrown its error if it can't be reached.
+   * SyncService#renameTag). Needs the server: thrown its error if it can't be reached.
    *
    * @return the IDs of the notes the server changed.
    */

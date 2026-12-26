@@ -1,4 +1,4 @@
-package net.pieroxy.notes.api.implementations.sync;
+package net.pieroxy.nullbird.api.implementations.sync;
 
 import net.pieroxy.nullbird.api.metadata.AbstractAuthenticatedEndpoint;
 import net.pieroxy.nullbird.api.metadata.ApiMethod;
@@ -6,7 +6,6 @@ import net.pieroxy.nullbird.api.metadata.AuthenticatedApiInput;
 import net.pieroxy.nullbird.api.metadata.Endpoint;
 import net.pieroxy.nullbird.api.metadata.Required;
 import net.pieroxy.nullbird.api.metadata.TypeScriptType;
-import net.pieroxy.notes.services.NoteService;
 import net.pieroxy.nullbird.services.IServiceProvider;
 import net.pieroxy.nullbird.sync.NoteRequest;
 import net.pieroxy.nullbird.sync.NotesResult;
@@ -22,7 +21,7 @@ public class GetNotesApi extends AbstractAuthenticatedEndpoint<GetNotesApiInput,
 
   @Override
   public NotesResult processAuthenticated(GetNotesApiInput input) throws Exception {
-    return serviceProvider.get(NoteService.class).getNotes(input.getUsername(), input.getNotes());
+    return serviceProvider.getSyncService().getNotes(input.getUsername(), input.getNotes());
   }
 }
 

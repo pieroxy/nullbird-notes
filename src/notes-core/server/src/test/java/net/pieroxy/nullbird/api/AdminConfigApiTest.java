@@ -101,7 +101,7 @@ public class AdminConfigApiTest {
 
   @Test
   public void notesOver1MbAreListedByUserDeletedOnesAside() throws Exception {
-    var store = server.services().getNoteStoreService().getStore("alice");
+    var store = server.services().getNoteStoreService().forApp("notes").getStore("alice");
     String big = "x".repeat(1_500_000);
     store.commit("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", 0, new NoteWrite(big, false, "c1", "d", null));
     store.commit("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", 0, new NoteWrite(big, false, "c2", "d", null));

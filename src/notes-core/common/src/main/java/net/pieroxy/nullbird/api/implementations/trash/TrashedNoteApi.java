@@ -1,4 +1,4 @@
-package net.pieroxy.notes.api.implementations.trash;
+package net.pieroxy.nullbird.api.implementations.trash;
 
 import net.pieroxy.nullbird.api.metadata.AbstractAuthenticatedEndpoint;
 import net.pieroxy.nullbird.api.metadata.ApiMethod;
@@ -8,11 +8,10 @@ import net.pieroxy.nullbird.api.metadata.InvalidInputException;
 import net.pieroxy.nullbird.api.metadata.NotFoundException;
 import net.pieroxy.nullbird.api.metadata.Required;
 import net.pieroxy.nullbird.api.metadata.TypeScriptType;
-import net.pieroxy.notes.services.NoteService;
 import net.pieroxy.nullbird.services.IServiceProvider;
 import net.pieroxy.nullbird.storage.UserNoteStore;
 
-/** A deleted note's text, for the trash on a device that never had it (see NoteService#trashedText). */
+/** A deleted note's text, for the trash on a device that never had it (see SyncService#trashedText). */
 @Endpoint(method = ApiMethod.POST)
 public class TrashedNoteApi extends AbstractAuthenticatedEndpoint<TrashedNoteApiInput, TrashedNoteApiOutput> {
   public TrashedNoteApi(IServiceProvider serviceProvider) {
@@ -22,7 +21,7 @@ public class TrashedNoteApi extends AbstractAuthenticatedEndpoint<TrashedNoteApi
   @Override
   public TrashedNoteApiOutput processAuthenticated(TrashedNoteApiInput input) throws Exception {
     if (!UserNoteStore.NOTE_ID_PATTERN.matcher(input.getNoteId()).matches()) throw new InvalidInputException("Invalid noteId.");
-    String text = serviceProvider.get(NoteService.class).trashedText(input.getUsername(), input.getNoteId());
+    String text = serviceProvider.getSyncService().trashedText(input.getUsername(), input.getNoteId());
     if (text == null) throw new NotFoundException("No such note in the trash.");
     return new TrashedNoteApiOutput(text);
   }
