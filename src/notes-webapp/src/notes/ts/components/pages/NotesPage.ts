@@ -26,7 +26,7 @@ import { emojiHelperShown, TOUCH } from "../../utils/Emoji";
 import { noteHasMergeMark, retainMergeMarks } from "../../utils/MergeMarks";
 import { EmojiPicker } from "../EmojiPicker";
 import { inOrder, isActive, loadFilter, matches, NO_FILTER, saveFilter, TagCount, TagFilter, tagCounts, toggle, visibleTags } from "../../utils/TagFilter";
-import { Dropdown } from "../../../../common/ts/components/Dropdown";
+import { Dropdown, menuItem } from "../../../../common/ts/components/Dropdown";
 import { icon, iconButton, IconName } from "../../../../common/ts/components/Icons";
 import { FindAttrs, NoteEditor } from "../NoteEditor";
 import { NoteList } from "../NoteList";
@@ -1012,11 +1012,6 @@ function loadFormatting(): boolean {
 }
 
 /** A menu entry with a check mark: {@code onToggle} gets the new state. */
-function menuItem(iconName: IconName, label: string, onclick: () => void, cls = ""): m.Children {
-  return m("button.menuitem.iconitem" + cls, { type: "button", onclick, "aria-disabled": cls === ".unavailable" ? "true" : undefined },
-    [icon(iconName), m("span.label", label)]);
-}
-
 /** Its check at the far right, the icons lined up with the other items'. */
 function checkItem(iconName: IconName, label: string, on: boolean, onToggle: (on: boolean) => void): m.Children {
   return m("button.menuitem.iconitem.checkitem", { type: "button", role: "menuitemcheckbox", "aria-checked": String(on), onclick: () => onToggle(!on) }, [

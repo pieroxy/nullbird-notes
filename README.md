@@ -14,7 +14,7 @@ words, both versions are kept, one after the other, below the line
 | Path | What |
 |---|---|
 | `src/notes-core` | Java backend: embedded Tomcat, JSON API, JSON files on disk. Its modules: `common` (what the apps share), `notes` (the Notes app), `tasks` (the Tasks app, not finished: off by default), `server` (starts everything, builds the runnable jar). |
-| `src/notes-webapp` | Web UI: TypeScript + mithril. Bundled into the jar. In `src`: `common` (what the apps share), `notes` (the Notes app). |
+| `src/notes-webapp` | Web UI: TypeScript + mithril. Bundled into the jar. In `src`: `common` (what the apps share), `notes` (the Notes app), `tasks` (the Tasks app, not finished). |
 | `src/notes-ios` | iOS app (Swift). See its README. |
 | `src/notes-mac` | macOS app (Swift). See its README. |
 | `src/notes-apple` | The Apple apps' shared Swift code and its tests. See its README. |
@@ -72,7 +72,9 @@ java -jar notes-core-<version>.jar <configDir>
 
 - `config.json` (optional, see `config.example.json`). Admins can also edit it in Administration >
   Config, except `dataFolder`; either way, it's read at startup only, so changes apply at the next restart.
-  - `httpPort`: defaults to 8080.
+  - `httpPort`: the port of Notes; defaults to 8080.
+  - `tasksPort`: the port of the Tasks app, still being built; without it, Tasks is off. Same accounts
+    as Notes, its own logins.
   - `address`: the interface to listen on; blank for all.
   - `dataFolder`: relative to `<configDir>`; defaults to `data`.
   - `trustedProxies`: IPs or CIDR ranges of reverse proxies whose `X-Forwarded-For` is believed.
@@ -173,14 +175,15 @@ half written: either stop the server while copying (a few seconds; devices retry
 copy from a filesystem snapshot (ZFS, btrfs, LVM): the server reads it like data left by a power
 cut, which is always consistent.
 
-Copy `<configDir>` and `<dataFolder>`. `<dataFolder>/tomcat` and `<dataFolder>/webapp-ui` are
-recreated on startup, `<dataFolder>/logs` is only logs, `<dataFolder>/imports` only files waiting to
+Copy `<configDir>` and `<dataFolder>`. `<dataFolder>/tomcat`, `<dataFolder>/webapp-ui` and
+`<dataFolder>/webapp-tasks-ui` are recreated on startup, `<dataFolder>/logs` is only logs, `<dataFolder>/imports` only files waiting to
 be imported (emptied on startup).
 
 ```
 systemctl stop nullbird-notes
 tar -czf /backups/notes-$(date +%F).tar.gz -C /var/lib \
-  --exclude=nullbird-notes/data/tomcat --exclude=nullbird-notes/data/webapp-ui --exclude=nullbird-notes/data/logs \
+  --exclude=nullbird-notes/data/tomcat --exclude=nullbird-notes/data/webapp-ui \
+  --exclude=nullbird-notes/data/webapp-tasks-ui --exclude=nullbird-notes/data/logs \
   nullbird-notes
 systemctl start nullbird-notes
 ```

@@ -95,9 +95,14 @@
                   <arg value="run"/>
                   <arg value="build"/>
                 </exec>
+                <!-- Each app's files, where its WebApp#webFolder says. -->
                 <delete dir="${project.build.outputDirectory}/webapp" failonerror="false"/>
                 <copy todir="${project.build.outputDirectory}/webapp">
-                  <fileset dir="${basedir}/../../notes-webapp/dist"/>
+                  <fileset dir="${basedir}/../../notes-webapp/dist/notes"/>
+                </copy>
+                <delete dir="${project.build.outputDirectory}/webapp-tasks" failonerror="false"/>
+                <copy todir="${project.build.outputDirectory}/webapp-tasks">
+                  <fileset dir="${basedir}/../../notes-webapp/dist/tasks"/>
                 </copy>
               </target>
             </configuration>

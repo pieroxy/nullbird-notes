@@ -1,4 +1,5 @@
 import m from "mithril";
+import { icon, IconName } from "./Icons";
 
 export interface DropdownAttrs {
   /** The trigger's tooltip and accessible name. */
@@ -44,4 +45,10 @@ export class Dropdown implements m.ClassComponent<DropdownAttrs> {
     this.open = false;
     m.redraw();
   }
+}
+
+/** An entry of a menu: an icon and what it does. */
+export function menuItem(iconName: IconName, label: string, onclick: () => void, cls = ""): m.Children {
+  return m("button.menuitem.iconitem" + cls, { type: "button", onclick, "aria-disabled": cls === ".unavailable" ? "true" : undefined },
+    [icon(iconName), m("span.label", label)]);
 }

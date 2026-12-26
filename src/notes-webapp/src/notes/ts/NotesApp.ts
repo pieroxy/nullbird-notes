@@ -13,6 +13,7 @@ export const notesApp: HostApp = {
   name: "Notes",
   item: "note",
   items: "notes",
+  emojiButton: true,
   logo,
 
   open(username) {

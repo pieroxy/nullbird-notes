@@ -14,6 +14,7 @@ import net.pieroxy.nullbird.services.IServiceProvider;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.function.Consumer;
 import java.util.logging.Logger;
 
@@ -37,8 +38,7 @@ public class AdminSaveConfigApi extends AbstractAdminEndpoint<AdminSaveConfigApi
     Configuration saved = serviceProvider.getSettingsService().readSavedConfig();
     Configuration wanted = new Configuration();
     wanted.setHttpPort(input.getHttpPort());
-    // Not an admin's to change here yet: only checked against the others.
-    wanted.setTasksPort(saved.getTasksPort());
+    wanted.setTasksPort(input.getTasksPort());
     wanted.setAddress(input.getAddress() == null ? "" : input.getAddress().trim());
     wanted.setDataFolder(saved.getDataFolder());
     List<String> proxies = new ArrayList<>();
@@ -63,6 +63,13 @@ public class AdminSaveConfigApi extends AbstractAdminEndpoint<AdminSaveConfigApi
     if (before.httpPort() != after.httpPort()) {
       changes.add("httpPort " + before.httpPort() + " → " + after.httpPort());
       edits.add(json -> json.addProperty("httpPort", after.httpPort()));
+    }
+    if (!Objects.equals(before.tasksPort(), after.tasksPort())) {
+      changes.add("tasksPort " + (before.tasksPort() == null ? "off" : before.tasksPort()) + " → " + (after.tasksPort() == null ? "off" : after.tasksPort()));
+      edits.add(json -> {
+        if (after.tasksPort() == null) json.remove("tasksPort");
+        else json.addProperty("tasksPort", after.tasksPort());
+      });
     }
     if (!before.address().equals(after.address())) {
       changes.add("address \"" + before.address() + "\" → \"" + after.address() + "\"");
@@ -101,6 +108,8 @@ public class AdminSaveConfigApi extends AbstractAdminEndpoint<AdminSaveConfigApi
 class AdminSaveConfigApiInput extends AuthenticatedApiInput {
   @Required
   private int httpPort;
+  /** Absent: turns the Tasks app off. */
+  private Integer tasksPort;
   /** Blank: all interfaces. */
   private String address;
   @Required
@@ -119,6 +128,14 @@ class AdminSaveConfigApiInput extends AuthenticatedApiInput {
 
   public void setHttpPort(int httpPort) {
     this.httpPort = httpPort;
+  }
+
+  public Integer getTasksPort() {
+    return tasksPort;
+  }
+
+  public void setTasksPort(Integer tasksPort) {
+    this.tasksPort = tasksPort;
   }
 
   public String getAddress() {

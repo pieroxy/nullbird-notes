@@ -43,7 +43,7 @@ export class LoginPage extends AbstractPage<LoginPageAttrs> {
       m("form", { onsubmit: (e: Event) => (this.challenge ? this.submitCode(e) : this.submit(e)) }, [
         m("h1", app.logo()),
         // Keyed: switching steps creates the fields anew, so that the code field doesn't reuse the password's.
-        [this.challenge ? m.fragment({ key: "code" }, this.codeFields(app)) : m.fragment({ key: "password" }, this.passwordFields())],
+        [this.challenge ? m.fragment({ key: "code" }, this.codeFields()) : m.fragment({ key: "password" }, this.passwordFields())],
         this.error ? m(".errormessage", { role: "alert" }, this.error) : null,
         this.challenge ? null : this.others(app),
         this.challenge ? null : this.servers(),
@@ -107,11 +107,11 @@ export class LoginPage extends AbstractPage<LoginPageAttrs> {
     ];
   }
 
-  private codeFields(app: HostApp): m.ChildArray {
+  private codeFields(): m.ChildArray {
     return [
       m("p.loginhint", this.method === "mail"
         ? ["A code was mailed to ", m("strong", this.sentTo), ". Type it to finish logging in."]
-        : "Type the code your authenticator app shows for " + app.name + "."),
+        : "Type the code your authenticator app shows."),
       m("input", {
         type: "text",
         placeholder: "Code",

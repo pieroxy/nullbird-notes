@@ -162,15 +162,26 @@ public class AdminConfigApiTest {
   }
 
   @Test
-  public void theTasksPortIsKeptAndCantBecomeNotes() throws Exception {
-    Files.writeString(configFile().toPath(), "{\"tasksPort\":8081}", StandardCharsets.UTF_8);
+  public void theTasksPortTurnsTheAppOnAndOff() throws Exception {
+    assertFalse("off by default", alice.get("AdminConfig", "{}").result().getAsJsonObject("saved").has("tasksPort"));
+    String on = save(9000, "", "[]", true, 30, 10).replace("{", "{\"tasksPort\":8081,");
 
-    assertFalse(alice.post("AdminSaveConfig", save(8081, "", "[]", true, 30, 10)).result().get("ok").getAsBoolean());
+    assertTrue(alice.post("AdminSaveConfig", on).result().get("ok").getAsBoolean());
+    assertEquals(8081, savedFile().get("tasksPort").getAsInt());
+    assertEquals(8081, alice.get("AdminConfig", "{}").result().getAsJsonObject("saved").get("tasksPort").getAsInt());
+
+    for (String port : new String[] {"0", "65536", "9000"}) {
+      assertFalse(port, alice.post("AdminSaveConfig", on.replace("8081", port)).result().get("ok").getAsBoolean());
+    }
+    assertEquals(8081, savedFile().get("tasksPort").getAsInt());
+
     assertTrue(alice.post("AdminSaveConfig", save(9000, "", "[]", true, 30, 10)).result().get("ok").getAsBoolean());
+    assertFalse(savedFile().has("tasksPort"));
+    assertEquals(9000, savedFile().get("httpPort").getAsInt());
+  }
 
-    JsonObject file = JsonParser.parseString(Files.readString(configFile().toPath(), StandardCharsets.UTF_8)).getAsJsonObject();
-    assertEquals(8081, file.get("tasksPort").getAsInt());
-    assertEquals(9000, file.get("httpPort").getAsInt());
+  private JsonObject savedFile() throws Exception {
+    return JsonParser.parseString(Files.readString(configFile().toPath(), StandardCharsets.UTF_8)).getAsJsonObject();
   }
 
   @Test

@@ -1,6 +1,8 @@
 /** config.json's values the admin can change, as the server gives them and the form holds them. */
 export interface EditableConfig {
   httpPort: number;
+  /** Absent: the Tasks app is off. */
+  tasksPort?: number;
   /** "" for all interfaces. */
   address: string;
   trustedProxies: string[];
@@ -30,6 +32,10 @@ function sameList(a: string[], b: string[]): boolean {
   return a.length === b.length && a.every((value, i) => value === b[i]);
 }
 
+function portsChanged(saved: EditableConfig, wanted: EditableConfig): boolean {
+  return wanted.httpPort !== saved.httpPort || wanted.tasksPort !== saved.tasksPort;
+}
+
 /** 0 (forever) keeps the most. */
 function keepsFewerLogs(before: number, after: number): boolean {
   return after !== 0 && (before === 0 || after < before);
@@ -41,16 +47,17 @@ function keepsFewerLogs(before: number, after: number): boolean {
  */
 export function configWarnings(saved: EditableConfig, wanted: EditableConfig, context: WarningContext): string[] {
   const warnings: string[] = [];
-  const network = wanted.httpPort !== saved.httpPort || wanted.address !== saved.address || wanted.secureCookie !== saved.secureCookie;
+  const network = portsChanged(saved, wanted) || wanted.address !== saved.address || wanted.secureCookie !== saved.secureCookie;
   if (network) {
-    warnings.push("The port, the address and the secure cookie can make the service unreachable once it restarts. "
+    warnings.push("The ports, the address and the secure cookie can make the service unreachable once it restarts. "
       + "To get out of trouble, edit " + context.configFile + " by hand and restart the service.");
   }
   if (wanted.secureCookie && !saved.secureCookie && !context.overHttps) {
     warnings.push("This page is served over plain HTTP: with a secure cookie, nobody, you included, will be able to log in "
       + "unless the service is reached over HTTPS.");
   }
-  if (wanted.httpPort !== saved.httpPort && wanted.httpPort < 1024) {
+  if (wanted.httpPort !== saved.httpPort && wanted.httpPort < 1024
+    || wanted.tasksPort !== undefined && wanted.tasksPort !== saved.tasksPort && wanted.tasksPort < 1024) {
     warnings.push("Ports below 1024 usually need the service to run as root.");
   }
   if (wanted.maxNoteSizeMb < saved.maxNoteSizeMb) {
@@ -75,6 +82,6 @@ export function configWarnings(saved: EditableConfig, wanted: EditableConfig, co
 
 /** Whether {@code wanted} differs from {@code saved} at all. */
 export function configChanged(saved: EditableConfig, wanted: EditableConfig): boolean {
-  return wanted.httpPort !== saved.httpPort || wanted.address !== saved.address || !sameList(wanted.trustedProxies, saved.trustedProxies)
+  return portsChanged(saved, wanted) || wanted.address !== saved.address || !sameList(wanted.trustedProxies, saved.trustedProxies)
     || wanted.secureCookie !== saved.secureCookie || wanted.keepLogFiles !== saved.keepLogFiles || wanted.maxNoteSizeMb !== saved.maxNoteSizeMb;
 }

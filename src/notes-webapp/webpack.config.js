@@ -3,13 +3,16 @@ const HtmlWebpackPlugin = require('html-webpack-plugin');
 const MiniCssExtractPlugin = require('mini-css-extract-plugin');
 const CopyPlugin = require('copy-webpack-plugin');
 
-module.exports = (env, argv) => {
-  const devMode = argv.mode !== 'production';
+/**
+ * One app, from src/{name} into dist/{name}.
+ * @param pages its other pages besides index.html, each with its own bundle: ts/{page}.ts and html/{page}.html.
+ */
+function app(name, pages, devMode) {
   return {
+    name,
     entry: {
-      app: './src/notes/ts/index.ts',
-      // /p/{token}: a published note, without the app (see PublishedPageServlet).
-      published: './src/notes/ts/published.ts',
+      app: `./src/${name}/ts/index.ts`,
+      ...Object.fromEntries(pages.map((page) => [page, `./src/${name}/ts/${page}.ts`])),
     },
     devtool: devMode ? 'inline-source-map' : 'source-map',
     module: {
@@ -37,34 +40,43 @@ module.exports = (env, argv) => {
     },
     output: {
       filename: 'bundle-[contenthash:6].js',
-      path: path.resolve(__dirname, 'dist'),
-      // Absolute: published.html is served at /p/{token}.
+      path: path.resolve(__dirname, 'dist', name),
+      // Absolute: Notes' published.html is served at /p/{token}.
       publicPath: '/',
       clean: true,
     },
     plugins: [
       new HtmlWebpackPlugin({
-        template: './src/notes/html/index.html',
+        template: `./src/${name}/html/index.html`,
         chunks: ['app'],
       }),
-      new HtmlWebpackPlugin({
-        template: './src/notes/html/published.html',
-        filename: 'published.html',
-        chunks: ['published'],
-      }),
+      ...pages.map((page) => new HtmlWebpackPlugin({
+        template: `./src/${name}/html/${page}.html`,
+        filename: `${page}.html`,
+        chunks: [page],
+      })),
       new MiniCssExtractPlugin({
         filename: 'bundle-[contenthash:6].css',
       }),
       // Referenced by absolute URLs from index.html, so webpack wouldn't emit them on its own.
       new CopyPlugin({
         patterns: [
-          { from: 'src/notes/icons', to: 'icons', globOptions: { ignore: ['**/.DS_Store'] } },
+          { from: `src/${name}/icons`, to: 'icons', globOptions: { ignore: ['**/.DS_Store'] } },
           { from: 'src/common/licenses', to: 'licenses' },
-          { from: 'src/notes/pwa/manifest.webmanifest', to: 'manifest.webmanifest' },
-          { from: 'src/notes/pwa/sw.js', to: 'sw.js' },
+          { from: `src/${name}/pwa/manifest.webmanifest`, to: 'manifest.webmanifest' },
+          { from: 'src/common/pwa/sw.js', to: 'sw.js' },
           { from: 'src/common/compat/compat.js', to: 'compat.js' },
         ],
       }),
     ],
   };
+}
+
+module.exports = (env, argv) => {
+  const devMode = argv.mode !== 'production';
+  return [
+    // /p/{token}: a published note, without the app (see PublishedPageServlet).
+    app('notes', ['published'], devMode),
+    app('tasks', [], devMode),
+  ];
 };

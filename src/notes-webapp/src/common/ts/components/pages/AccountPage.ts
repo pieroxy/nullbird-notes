@@ -78,9 +78,11 @@ export class AccountPage extends AbstractPage<AccountPageAttrs> {
       // Three rows, as far apart as rows are at that spacing.
       choices(SPACING, "spacing", "Spacing", (id) => m("span.sample.rows." + id, [m("i"), m("i"), m("i")])),
       m(FontChoices, { app: this.app }),
-      m("h2", "Emoji button"),
-      m("p.muted", "A button by the " + this.app.item + "'s, to insert emojis. Phones and tablets have them on their keyboard already."),
-      choices(EMOJI_HELPER, "emojihelper", "Emoji button", (id) => m("span.sample.words", EMOJI_SAMPLES[id])),
+      this.app.emojiButton ? [
+        m("h2", "Emoji button"),
+        m("p.muted", "A button by the " + this.app.item + "'s, to insert emojis. Phones and tablets have them on their keyboard already."),
+        choices(EMOJI_HELPER, "emojihelper", "Emoji button", (id) => m("span.sample.words", EMOJI_SAMPLES[id])),
+      ] : null,
       m("p.muted.devicenote", "All of these are for this device only: each of yours keeps its own."),
     ];
   }
@@ -89,7 +91,7 @@ export class AccountPage extends AbstractPage<AccountPageAttrs> {
     return [
       m("h2", "Password"),
       m(ChangePasswordForm, { username: Auth.getUsername() ?? "" }),
-      m(SecondFactorSection, { appName: this.app.name, username: Auth.getUsername() ?? "" }),
+      m(SecondFactorSection, { username: Auth.getUsername() ?? "" }),
     ];
   }
 

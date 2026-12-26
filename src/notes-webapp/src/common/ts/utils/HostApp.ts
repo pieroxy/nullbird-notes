@@ -8,6 +8,8 @@ export interface HostApp {
   /** What it keeps, within a sentence: "note" and "notes". */
   readonly item: string;
   readonly items: string;
+  /** Whether it has an emoji button, which Settings then offers to show or hide. */
+  readonly emojiButton: boolean;
   /** Its name, drawn. */
   logo(): m.Children;
   /** Opens {@code username}'s data unless it is already: its sync goes on while these pages show. */

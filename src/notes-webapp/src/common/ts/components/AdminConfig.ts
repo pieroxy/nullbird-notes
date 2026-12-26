@@ -7,6 +7,8 @@ import { Platform } from "../utils/Platform";
 /** The form's fields, as typed. */
 interface Fields {
   httpPort: string;
+  /** Blank: Tasks is off. */
+  tasksPort: string;
   address: string;
   /** One per line. */
   trustedProxies: string;
@@ -18,6 +20,7 @@ interface Fields {
 function fieldsOf(config: AdminConfig): Fields {
   return {
     httpPort: String(config.httpPort),
+    tasksPort: config.tasksPort === undefined ? "" : String(config.tasksPort),
     address: config.address,
     trustedProxies: config.trustedProxies.join("\n"),
     secureCookie: config.secureCookie,
@@ -39,13 +42,16 @@ function editable(config: AdminConfig): EditableConfig {
 function parse(fields: Fields): EditableConfig | string {
   const whole = (value: string) => (/^\s*\d+\s*$/.test(value) ? Number(value) : NaN);
   const httpPort = whole(fields.httpPort);
+  const tasksPort = fields.tasksPort.trim() === "" ? undefined : whole(fields.tasksPort);
   const keepLogFiles = whole(fields.keepLogFiles);
   const maxNoteSizeMb = whole(fields.maxNoteSizeMb);
   if (isNaN(httpPort)) return "The HTTP port must be a number.";
+  if (tasksPort !== undefined && isNaN(tasksPort)) return "The Tasks port must be a number, or blank.";
   if (isNaN(keepLogFiles)) return "The days of logs to keep must be a number.";
   if (isNaN(maxNoteSizeMb)) return "The largest note must be a number of MB.";
   return {
     httpPort,
+    tasksPort,
     address: fields.address.trim(),
     trustedProxies: proxyLines(fields.trustedProxies),
     secureCookie: fields.secureCookie,
@@ -54,7 +60,8 @@ function parse(fields: Fields): EditableConfig | string {
   };
 }
 
-function show(value: string | number | boolean | string[]): string {
+function show(value: string | number | boolean | string[] | undefined): string {
+  if (value === undefined) return "off";
   if (Array.isArray(value)) return value.length ? value.join(", ") : "none";
   if (typeof value === "boolean") return value ? "on" : "off";
   return value === "" ? "all interfaces" : String(value);
@@ -106,7 +113,7 @@ export class ConfigSection implements m.ClassComponent {
       const same = Array.isArray(now) && Array.isArray(next) ? now.join() === next.join() : now === next;
       return same ? null : m("span.ineffect", "In effect until the restart: " + show(now));
     };
-    const text = (key: "httpPort" | "address" | "keepLogFiles" | "maxNoteSizeMb", label: string, hint: string, attrs: Record<string, unknown> = {}) =>
+    const text = (key: "httpPort" | "tasksPort" | "address" | "keepLogFiles" | "maxNoteSizeMb", label: string, hint: string, attrs: Record<string, unknown> = {}) =>
       m("label.field", [
         m("span.fieldlabel", label),
         m("input", {
@@ -126,7 +133,8 @@ export class ConfigSection implements m.ClassComponent {
       pendingRestart ? m("p.notice", { role: "status" }, "Saved changes are waiting for the service to restart.") : null,
       m("form.stackedform.configform", { onsubmit: (e: Event) => this.submit(e, wanted) }, [
         m("h3", "Network"),
-        text("httpPort", "HTTP port", "The port the service listens on.", { type: "text", inputmode: "numeric", autocomplete: "off" }),
+        text("httpPort", "HTTP port", "The port Notes is on.", { type: "text", inputmode: "numeric", autocomplete: "off" }),
+        text("tasksPort", "Tasks port", "The port of the Tasks app, still being built. Blank: Tasks is off.", { type: "text", inputmode: "numeric", autocomplete: "off" }),
         text("address", "Address", "The interface to listen on, e.g. 127.0.0.1 behind a reverse proxy. Blank: all interfaces.", { type: "text", autocomplete: "off", spellcheck: false }),
         m(".field", [
           m("label.checkfield", [

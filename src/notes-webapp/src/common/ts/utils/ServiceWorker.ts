@@ -1,4 +1,4 @@
-/** Its URL must stay the same: the browser keeps it, and checks it for updates (see src/notes/pwa/sw.js). */
+/** Its URL must stay the same: the browser keeps it, and checks it for updates (see src/common/pwa/sw.js). */
 const SW_URL = "/sw.js";
 /** Allowed by the CSP's trusted-types directive (see SecurityHeadersFilter): the only one. */
 const POLICY = "notes-sw";

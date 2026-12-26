@@ -14,8 +14,8 @@ describe("configWarnings", () => {
     expect(configChanged(SAVED, { ...SAVED })).toBe(false);
   });
 
-  it("the port, the address or the secure cookie: how to get out of trouble", () => {
-    for (const change of [{ httpPort: 9000 }, { address: "127.0.0.1" }, { secureCookie: true }]) {
+  it("the ports, the address or the secure cookie: how to get out of trouble", () => {
+    for (const change of [{ httpPort: 9000 }, { tasksPort: 8081 }, { address: "127.0.0.1" }, { secureCookie: true }]) {
       const said = warnings(change);
       expect(said).toHaveLength(1);
       expect(said[0]).toContain("edit /etc/notes/config.json by hand and restart the service");
@@ -30,6 +30,8 @@ describe("configWarnings", () => {
 
   it("a privileged port", () => {
     expect(warnings({ httpPort: 80 }).join()).toContain("below 1024");
+    expect(warnings({ tasksPort: 80 }).join()).toContain("below 1024");
+    expect(warnings({ tasksPort: 8081 }).join()).not.toContain("below 1024");
   });
 
   it("a lower note size: which notes it leaves uneditable", () => {
