@@ -1,4 +1,4 @@
-import { addRecent, drawnVersions, Emoji, emojiGroups, emojiHelperShown, loadRecent, MAX_RECENT, searchEmojis, systemShortcut } from "../../ts/utils/Emoji";
+import { addRecent, drawnVersions, Emoji, emojiGroups, emojiHelperShown, loadRecent, MAX_RECENT, searchEmojis, systemShortcut } from "../../ts/editor/Emoji";
 
 const stored = new Map<string, string>();
 

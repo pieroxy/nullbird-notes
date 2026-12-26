@@ -1,4 +1,4 @@
-import { size } from "./ImportText";
+import { size } from "../utils/Size";
 
 /** The longer side of an image put in a note, in pixels: enough for the text in a photo to stay readable. */
 const MAX_SIDE = 2048;

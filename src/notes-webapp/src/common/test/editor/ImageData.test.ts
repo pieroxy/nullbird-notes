@@ -1,5 +1,4 @@
-import { beforeImageData, blankImageData, imageBytes, imageStart, splitImages } from "../../ts/utils/ImageData";
-import { titleAndExcerpt, titleAndRest } from "../../ts/utils/format";
+import { beforeImageData, blankImageData, imageBytes, imageStart, splitImages } from "../../ts/editor/ImageData";
 import { SearchIndex, findMatches, parseQuery } from "../../ts/utils/Search";
 
 const DATA = "data:image/webp;base64,UklGRabcXYZ+/09==";
@@ -54,17 +53,10 @@ describe("ImageData", () => {
     expect(imageBytes("data:image/png;base64,AA==")).toBe(1);
   });
 
-  test("titles and excerpts stop at an image, its \"![\" left out", () => {
-    expect(titleAndExcerpt(IMAGE + "\nThe meeting")).toEqual({ title: "Whiteboard", excerpt: "The meeting" });
-    expect(titleAndExcerpt("Title\nSee ![a](" + DATA + ") and more")).toEqual({ title: "Title", excerpt: "See a" });
-    expect(titleAndExcerpt("[Docs](https://example.com)")).toEqual({ title: "[Docs](https://example.com)", excerpt: "" });
-    expect(titleAndRest(IMAGE + "\nrest").title).toBe("Whiteboard");
-  });
-
   test("a long line of image marks takes no time", () => {
     const start = Date.now();
     splitImages(CRAFTED);
-    titleAndExcerpt(CRAFTED);
+    beforeImageData(CRAFTED);
     blankImageData(CRAFTED);
     expect(Date.now() - start).toBeLessThan(1000);
   });

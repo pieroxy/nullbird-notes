@@ -1,5 +1,5 @@
 import { ChangeSet, Text } from "@codemirror/state";
-import { pastedImages, synced } from "../../ts/components/NoteEditor";
+import { pastedImages, synced } from "../../ts/editor/ContentEditor";
 
 function clipboard(data: Record<string, string>, files: { type: string }[]): DataTransfer {
   return { getData: (type: string) => data[type] ?? "", files } as unknown as DataTransfer;

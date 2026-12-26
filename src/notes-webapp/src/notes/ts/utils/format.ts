@@ -1,5 +1,5 @@
-import { beforeImageData } from "./ImageData";
-import { isMergeMark } from "./MergeMarks";
+import { beforeImageData } from "../../../common/ts/editor/ImageData";
+import { isMergeMark } from "../../../common/ts/editor/MergeMarks";
 
 /** Today: the time. This year: day and month. Otherwise: the full date. */
 export function shortDate(millis: number, now: number = Date.now()): string {

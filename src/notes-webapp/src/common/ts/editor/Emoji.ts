@@ -1,6 +1,6 @@
 import { EMOJI_DATA } from "./EmojiData";
-import { fold } from "./Search";
-import { AccountStorage } from "../../../common/ts/utils/AccountStorage";
+import { fold } from "../utils/Search";
+import { AccountStorage } from "../utils/AccountStorage";
 
 /**
  * The emoji helper: a button by the note's, opening a picker (see EmojiPicker). Phones and tablets
@@ -22,7 +22,7 @@ export interface EmojiGroup {
   emojis: Emoji[];
 }
 
-/** As style.scss's touch screens. {@code choice}: EMOJI_HELPER's (see Appearance). */
+/** As editor.scss's touch screens. {@code choice}: EMOJI_HELPER's (see Appearance). */
 export const TOUCH = "(pointer: coarse)";
 
 export function emojiHelperShown(choice: string, touch: boolean): boolean {

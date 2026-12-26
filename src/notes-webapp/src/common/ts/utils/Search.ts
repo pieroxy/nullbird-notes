@@ -1,4 +1,4 @@
-import { blankImageData } from "./ImageData";
+import { blankImageData } from "../editor/ImageData";
 
 /**
  * Searching notes, as pure functions. Texts are compared folded: lowercase, accents removed, one

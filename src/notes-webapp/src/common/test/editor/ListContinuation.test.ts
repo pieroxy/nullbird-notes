@@ -1,4 +1,4 @@
-import { continueList } from "../../ts/utils/ListContinuation";
+import { continueList } from "../../ts/editor/ListContinuation";
 
 /** The text after Enter where "|" is, or null for a plain line break. */
 function enter(textWithCaret: string): string | null {

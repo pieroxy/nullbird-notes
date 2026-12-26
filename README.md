@@ -239,7 +239,7 @@ The files are in `<dataFolder>/fonts`, with their list in `fonts.json`.
 
 The emoji button, by the note's, opens a picker with a search. By default it shows on computers
 only: phones and tablets have emojis on their keyboard. Appearance has it shown or hidden instead.
-Its list comes from Unicode, in `src/notes-webapp/src/notes/ts/utils/EmojiData.ts`; to update it for a
+Its list comes from Unicode, in `src/notes-webapp/src/common/ts/editor/EmojiData.ts`; to update it for a
 new Unicode release, see `src/notes-webapp/scripts/emoji-data.mjs`.
 
 ## Images

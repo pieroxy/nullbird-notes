@@ -1,5 +1,5 @@
-import { MERGE_TAG } from "../../../common/ts/auto/Constants";
-import { Block, Inline, parseMarkdown, toggledTask } from "../../ts/components/MarkdownTree";
+import { MERGE_TAG } from "../../ts/auto/Constants";
+import { Block, Inline, parseMarkdown, toggledTask } from "../../ts/editor/MarkdownTree";
 
 /** Inline content as a compact string: *em*, **strong**, ~~strike~~, `code`, [text](href), ![caption], / for a break. */
 function inline(nodes: Inline[]): string {

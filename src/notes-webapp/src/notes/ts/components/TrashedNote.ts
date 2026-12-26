@@ -3,7 +3,7 @@ import { ask } from "../../../common/ts/components/Toasts";
 import { LocalNote } from "../../../common/ts/sync/LocalNote";
 import { shortDate } from "../utils/format";
 import { sortKey } from "../../../common/ts/sync/Outcomes";
-import { MarkdownView } from "./MarkdownView";
+import { MarkdownView } from "../../../common/ts/editor/MarkdownView";
 
 export interface TrashedNoteAttrs {
   note: LocalNote;

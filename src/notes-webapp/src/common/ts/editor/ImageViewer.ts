@@ -1,6 +1,6 @@
 import m from "mithril";
-import { size } from "../utils/ImportText";
-import { imageBytes, TextOrImage } from "../utils/ImageData";
+import { size } from "../utils/Size";
+import { imageBytes, TextOrImage } from "./ImageData";
 
 let shown: { src: string; caption: string } | undefined;
 let host: HTMLElement | undefined;

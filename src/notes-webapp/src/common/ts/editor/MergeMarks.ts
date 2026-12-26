@@ -1,4 +1,4 @@
-import { MERGE_TAG } from "../../../common/ts/auto/Constants";
+import { MERGE_TAG } from "../auto/Constants";
 
 /**
  * The lines the server puts above each clash its merge couldn't settle (see Merge3): recognized by

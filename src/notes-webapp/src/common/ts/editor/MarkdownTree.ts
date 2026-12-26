@@ -1,7 +1,7 @@
 import { SyntaxNode } from "@lezer/common";
 import { MarkdownConfig, Table } from "@lezer/markdown";
-import { isImageData } from "../utils/ImageData";
-import { isMergeMark, mergeMarkText } from "../utils/MergeMarks";
+import { isImageData } from "./ImageData";
+import { isMergeMark, mergeMarkText } from "./MergeMarks";
 import { markdownGrammar } from "./MarkdownGrammar";
 
 /**

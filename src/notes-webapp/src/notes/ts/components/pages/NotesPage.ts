@@ -18,14 +18,16 @@ import { Endpoints } from "../../../../common/ts/utils/navigation/Endpoints";
 import { goToNote } from "../../utils/navigation/NoteRoute";
 import { Routing } from "../../../../common/ts/utils/navigation/Routing";
 import { loadLayout, PaneLayout, resetWidth, saveLayout, SidePane, tagsShown, toggleList, toggleTags, withWidth } from "../../utils/PaneLayout";
-import { findMatches, fold, matches as searchMatches, MAX_MATCHES, parseQuery, Range, SearchIndex, snippet } from "../../utils/Search";
+import { findMatches, fold, matches as searchMatches, MAX_MATCHES, parseQuery, Range, SearchIndex, snippet } from "../../../../common/ts/utils/Search";
 import { loadViewing, saveViewing } from "../../utils/ViewMode";
 import { loadLastNote, saveLastNote } from "../../utils/LastNote";
 import { onSwipe, SwipeDrag } from "../../utils/Swipe";
 import { EMOJI_HELPER, loadChoice } from "../../../../common/ts/utils/Appearance";
-import { emojiHelperShown, TOUCH } from "../../utils/Emoji";
-import { noteHasMergeMark, retainMergeMarks } from "../../utils/MergeMarks";
-import { EmojiPicker } from "../EmojiPicker";
+import { emojiHelperShown, TOUCH } from "../../../../common/ts/editor/Emoji";
+import { noteHasMergeMark, retainMergeMarks } from "../../../../common/ts/editor/MergeMarks";
+import { InsertCommand } from "../../../../common/ts/editor/ContentEditor";
+import { Formatting, formatToggle } from "../../../../common/ts/editor/FormatToggle";
+import { EmojiPicker } from "../../../../common/ts/editor/EmojiPicker";
 import { inOrder, isActive, loadFilter, matches, NO_FILTER, saveFilter, TagCount, TagFilter, tagCounts, toggle, visibleTags } from "../../utils/TagFilter";
 import { Dropdown, menuItem } from "../../../../common/ts/components/Dropdown";
 import { icon, iconButton, IconName } from "../../../../common/ts/components/Icons";
@@ -42,7 +44,6 @@ import { HistoryView } from "../HistoryView";
 import { noteStripes } from "../../utils/TagLook";
 import { TagOptions } from "../../../../common/ts/auto/api-types";
 import { AbstractPage } from "../../../../common/ts/components/pages/AbstractPage";
-import { AccountStorage } from "../../../../common/ts/utils/AccountStorage";
 import { vault } from "../../sync/Vault";
 import { titleLine } from "../../utils/VaultCrypto";
 import { VaultDialog, VaultDialogMode } from "../VaultDialog";
@@ -118,9 +119,8 @@ export class NotesPage extends AbstractPage<NotesPageAttrs> {
   private tagFonts = "";
   /** The engine whose tag events the filter follows, and how to stop. */
   private following?: { engine: SyncEngine; stop: () => void };
-  /** The formatting stripe shown over Markdown notes being edited; kept on this device. */
-  private formatting = loadFormatting();
-  private insertCommand?: { text: string; focus: boolean; seq: number };
+  private readonly formatting = new Formatting();
+  private insertCommand?: InsertCommand;
   /** The notes shown rendered, kept on this device (see ViewMode). */
   private viewing = new Set<string>();
   /** The vault's dialog, and what to do once it's unlocked. */
@@ -186,7 +186,7 @@ export class NotesPage extends AbstractPage<NotesPageAttrs> {
     clearTimeout(this.swipeClear);
     clearTimeout(this.tagsClose);
     this.following?.stop();
-    // Before it's judged empty: typing is reported a moment later (see NoteEditor).
+    // Before it's judged empty: typing is reported a moment later (see ContentEditor).
     reportPendingEdits();
     if (this.selectedId) this.discardIfEmpty(this.selectedId);
   }
@@ -296,10 +296,7 @@ export class NotesPage extends AbstractPage<NotesPageAttrs> {
         : null,
       // Markdown notes being edited only: the stripe's buttons all write Markdown.
       open && this.canView(open) && !this.viewing.has(open.id)
-        ? m("button.icon.formattoggle" + (this.formatting ? ".active" : ""), {
-          type: "button", title: "Formatting", "aria-label": "Formatting", "aria-pressed": String(this.formatting),
-          onclick: () => this.setFormatting(!this.formatting),
-        }, icon("type"))
+        ? formatToggle(this.formatting)
         : null,
       // Next to the star, so that it stays in place when the formatting button comes and goes.
       open && this.canView(open)
@@ -680,7 +677,7 @@ export class NotesPage extends AbstractPage<NotesPageAttrs> {
           tagOptions,
           knownTags: [...rank.keys()],
           find,
-          formatting: this.formatting,
+          formatting: this.formatting.shown(),
           insertCommand: this.insertCommand,
           onImageError: (message: string) => notify(message),
         })
@@ -824,15 +821,6 @@ export class NotesPage extends AbstractPage<NotesPageAttrs> {
     else this.viewing.delete(id);
     const username = Auth.getUsername();
     if (username && this.engine) saveViewing(username, this.viewing, new Set(this.engine.list().map((note) => note.id)));
-  }
-
-  private setFormatting(on: boolean) {
-    this.formatting = on;
-    try {
-      AccountStorage.setItem(FORMATTING_KEY, String(on));
-    } catch {
-      // Unavailable (private browsing, blocked site data): for this page only.
-    }
   }
 
   private setLayout(layout: PaneLayout) {
@@ -999,16 +987,6 @@ export class NotesPage extends AbstractPage<NotesPageAttrs> {
     if (ids === this.tagFonts) return;
     this.tagFonts = ids;
     void useTagFonts(ids ? ids.split(",") : []);
-  }
-}
-
-const FORMATTING_KEY = "notes.formatting";
-
-function loadFormatting(): boolean {
-  try {
-    return AccountStorage.getItem(FORMATTING_KEY) === "true";
-  } catch {
-    return false;
   }
 }
 

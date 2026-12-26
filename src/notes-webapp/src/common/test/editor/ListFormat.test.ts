@@ -1,4 +1,4 @@
-import { formatList, ListKind, taskShorthand } from "../../ts/utils/ListFormat";
+import { formatList, ListKind, taskShorthand } from "../../ts/editor/ListFormat";
 
 /** The text once the lines selected between "{" and "}" (or at "|") are made a list. */
 function format(textWithSelection: string, kind: ListKind): string {

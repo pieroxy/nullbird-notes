@@ -2,9 +2,9 @@ import "../css/published.scss";
 import m from "mithril";
 import { PublishedNoteApiOutput } from "../../common/ts/auto/api-types";
 import { ApiEndpoints } from "../../common/ts/auto/ApiEndpoints";
-import { textWithImages } from "./components/ImageViewer";
-import { MarkdownView } from "./components/MarkdownView";
-import { splitImages } from "./utils/ImageData";
+import { textWithImages } from "../../common/ts/editor/ImageViewer";
+import { MarkdownView } from "../../common/ts/editor/MarkdownView";
+import { splitImages } from "../../common/ts/editor/ImageData";
 import { ApiError } from "../../common/ts/utils/api/Api";
 import { titleAndRest } from "./utils/format";
 

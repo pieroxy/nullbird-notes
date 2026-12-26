@@ -1,4 +1,4 @@
-import { markdownClasses, parsedState } from "../../ts/components/MarkdownStyle";
+import { markdownClasses, parsedState } from "../../ts/editor/MarkdownStyle";
 
 /** "text: class" for each stretch, "line N: class" for each line. */
 function styled(doc: string): string[] {

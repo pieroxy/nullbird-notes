@@ -3,10 +3,13 @@ import { cutAtMatches, MAX_MATCHES, Range } from "../utils/Search";
 import { figure, inlineImage } from "./ImageViewer";
 import { Block, Inline, ListItem, parseMarkdown } from "./MarkdownTree";
 
-/** While a search is active: as the editor gets it (see FindAttrs). */
+/** While a search is active, for the view and the editor. */
 export interface ViewFind {
+  /** In the text; one more than {@link MAX_MATCHES} when there are more. */
   matches: Range[];
+  /** The one selected, -1 before stepping to any. */
   current: number;
+  /** Changed to select the current match. */
   jump: number;
 }
 
@@ -233,7 +236,7 @@ function renderParagraph(nodes: Inline[], pos: number, ctx: Context): m.Children
   });
 }
 
-/** One image alone as a block, several as a row at one height (see style.scss). */
+/** One image alone as a block, several as a row at one height (see editor.scss). */
 function renderImages(images: ImageNode[]): m.Children {
   const pos = { "data-pos": images[0].pos };
   if (images.length === 1) return m(".imageblock", pos, figure(images[0].src, images[0].caption));

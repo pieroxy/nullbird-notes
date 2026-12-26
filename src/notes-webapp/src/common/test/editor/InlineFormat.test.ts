@@ -1,4 +1,4 @@
-import { InlineStyle, toggleInline } from "../../ts/utils/InlineFormat";
+import { InlineStyle, toggleInline } from "../../ts/editor/InlineFormat";
 
 /** The text after, the selection as [ and ] (| for a caret); the input marked the same way. */
 function toggle(marked: string, style: InlineStyle): string {

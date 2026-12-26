@@ -2,7 +2,8 @@ import m from "mithril";
 import { ApiEndpoints } from "../../../common/ts/auto/ApiEndpoints";
 import { ImportSummary } from "../../../common/ts/auto/api-types";
 import { Api } from "../../../common/ts/utils/api/Api";
-import { importLines, size } from "../utils/ImportText";
+import { importLines } from "../utils/ImportText";
+import { size } from "../../../common/ts/utils/Size";
 
 type Step =
   | { kind: "idle" }

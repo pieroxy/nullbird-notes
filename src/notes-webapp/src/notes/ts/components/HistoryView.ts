@@ -3,10 +3,10 @@ import { ApiEndpoints } from "../../../common/ts/auto/ApiEndpoints";
 import { HistoryEntry, HistoryKind } from "../../../common/ts/auto/api-types";
 import { byDay, dayLabel, isThinned, sessionLabel } from "../utils/HistoryDates";
 import { DiffLine, diffLines, Fold, folded, hasChanges } from "../utils/TextDiff";
-import { replaceImageData, splitImages } from "../utils/ImageData";
+import { replaceImageData, splitImages } from "../../../common/ts/editor/ImageData";
 import { icon, iconButton } from "../../../common/ts/components/Icons";
-import { imageChip, textWithImages } from "./ImageViewer";
-import { MarkdownView } from "./MarkdownView";
+import { imageChip, textWithImages } from "../../../common/ts/editor/ImageViewer";
+import { MarkdownView } from "../../../common/ts/editor/MarkdownView";
 import { AccountStorage } from "../../../common/ts/utils/AccountStorage";
 
 /** As in style.scss: one panel at a time. */

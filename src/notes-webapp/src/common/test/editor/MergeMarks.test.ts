@@ -1,6 +1,5 @@
-import { MERGE_TAG } from "../../../common/ts/auto/Constants";
-import { hasMergeMark, isMergeMark, mergeMarkText, noteHasMergeMark, removedMergeMark } from "../../ts/utils/MergeMarks";
-import { titleAndExcerpt } from "../../ts/utils/format";
+import { MERGE_TAG } from "../../ts/auto/Constants";
+import { hasMergeMark, isMergeMark, mergeMarkText, noteHasMergeMark, removedMergeMark } from "../../ts/editor/MergeMarks";
 
 const MARK = MERGE_TAG + " Auto-merged below: watch out";
 
@@ -30,7 +29,4 @@ describe("MergeMarks", () => {
     expect(removedMergeMark(text, 7)).toBeUndefined();
   });
 
-  test("not a note's title nor its excerpt", () => {
-    expect(titleAndExcerpt(MARK + "\nTitle\n" + MARK + "\nBody")).toEqual({ title: "Title", excerpt: "Body" });
-  });
 });

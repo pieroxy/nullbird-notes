@@ -1,7 +1,7 @@
 import { EditorState, Extension, RangeSet, StateField, Text } from "@codemirror/state";
 import { Decoration, DecorationSet, EditorView, WidgetType } from "@codemirror/view";
-import { dataUrlRanges, imageBytes, imageStart } from "../utils/ImageData";
-import { size } from "../utils/ImportText";
+import { dataUrlRanges, imageBytes, imageStart } from "./ImageData";
+import { size } from "../utils/Size";
 import { openImage } from "./ImageViewer";
 
 /** An image's data URL, shown as a thumbnail a line high and its size: "![Whiteboard]([▪] 150 KB)". */

@@ -1,6 +1,9 @@
 import { titleAndExcerpt, titleAndRest } from "../../ts/utils/format";
 import { MERGE_TAG } from "../../../common/ts/auto/Constants";
 
+const DATA = "data:image/webp;base64,UklGRabcXYZ+/09==";
+const IMAGE = "![Whiteboard](" + DATA + ")";
+
 describe("titleAndRest", () => {
   test("the first line, then what follows it, blank lines before aside", () => {
     expect(titleAndRest("  Title  \n\n \nline 1\n  line 2\n")).toEqual({ title: "Title", rest: "line 1\n  line 2\n" });
@@ -28,5 +31,12 @@ describe("titleAndExcerpt", () => {
 
   test("merge marks aren't lines of the note's", () => {
     expect(titleAndExcerpt(MERGE_TAG + " Merged\nTitle\n" + MERGE_TAG + " Merged\nText")).toEqual({ title: "Title", excerpt: "Text" });
+  });
+
+  test("titles and excerpts stop at an image, its \"![\" left out", () => {
+    expect(titleAndExcerpt(IMAGE + "\nThe meeting")).toEqual({ title: "Whiteboard", excerpt: "The meeting" });
+    expect(titleAndExcerpt("Title\nSee ![a](" + DATA + ") and more")).toEqual({ title: "Title", excerpt: "See a" });
+    expect(titleAndExcerpt("[Docs](https://example.com)")).toEqual({ title: "[Docs](https://example.com)", excerpt: "" });
+    expect(titleAndRest(IMAGE + "\nrest").title).toBe("Whiteboard");
   });
 });

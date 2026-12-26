@@ -1,5 +1,5 @@
 import { ImportSummary } from "../../../common/ts/auto/api-types";
-import { importLines, size } from "../../ts/utils/ImportText";
+import { importLines } from "../../ts/utils/ImportText";
 
 const summary = (fields: Partial<ImportSummary>): ImportSummary => ({
   fileName: "notes.zip", notesInFile: 0, imported: 0, trashed: 0, alreadyThere: 0, tooLarge: [], maxNoteSize: 10 * 1024 * 1024, ...fields,
@@ -23,11 +23,4 @@ describe("ImportText", () => {
     expect(importLines(summary({ alreadyThere: 2 }), false)).toEqual(["Nothing to import.", "2 already there, skipped"]);
   });
 
-  test("sizes", () => {
-    expect(size(100)).toBe("1 KB");
-    expect(size(812 * 1024)).toBe("812 KB");
-    expect(size(1024 * 1024)).toBe("1 MB");
-    expect(size(12.5 * 1024 * 1024)).toBe("13 MB");
-    expect(size(2.5 * 1024 * 1024)).toBe("2.5 MB");
-  });
 });

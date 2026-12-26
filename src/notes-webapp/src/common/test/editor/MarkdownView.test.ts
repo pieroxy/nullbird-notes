@@ -1,5 +1,5 @@
 import m from "mithril";
-import { MarkdownView, MarkdownViewAttrs } from "../../ts/components/MarkdownView";
+import { MarkdownView, MarkdownViewAttrs } from "../../ts/editor/MarkdownView";
 
 const IMAGE = "![a](data:image/webp;base64,UklGRabc)";
 

@@ -1,6 +1,6 @@
 import m from "mithril";
-import { addRecent, canvasDraws, drawnVersions, Emoji, EmojiGroup, emojiGroups, loadRecent, searchEmojis, systemShortcut } from "../utils/Emoji";
-import { iconButton } from "../../../common/ts/components/Icons";
+import { addRecent, canvasDraws, drawnVersions, Emoji, EmojiGroup, emojiGroups, loadRecent, searchEmojis, systemShortcut } from "./Emoji";
+import { iconButton } from "../components/Icons";
 
 export interface EmojiPickerAttrs {
   /** Inserts it at the note's caret; {@code done}: the picker closed, the note to take the focus back. */
@@ -9,7 +9,7 @@ export interface EmojiPickerAttrs {
   onClose: () => void;
 }
 
-/** As style.scss lays the grid out: for the arrow keys. */
+/** As editor.scss lays the grid out: for the arrow keys. */
 const COLUMNS = 8;
 const RECENT = "recent";
 

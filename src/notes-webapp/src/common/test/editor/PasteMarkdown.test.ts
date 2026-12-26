@@ -1,4 +1,4 @@
-import { PasteNode, toMarkdown } from "../../ts/utils/PasteMarkdown";
+import { PasteNode, toMarkdown } from "../../ts/editor/PasteMarkdown";
 
 /** An element, as DOMParser would build it: just what the converter reads. */
 function h(name: string, attrs: Record<string, string> = {}, ...children: (PasteNode | string)[]): PasteNode {
