@@ -16,6 +16,7 @@ import { descendants, hasButton, ListButton, listButtons, ROOT, SHOW_CLEAR, SHOW
 import { loadHiddenDone, saveHiddenDone } from "../../utils/HiddenDone";
 import { MoveTarget, moveTargets } from "../../utils/MoveTargets";
 import { goTo, goUp, openedFrom, TaskMode, taskPath } from "../../utils/navigation/TaskRoute";
+import { countListed, parseTaskList } from "../../utils/TaskList";
 import { changed, taskName } from "../../utils/TaskText";
 import { AddField } from "../AddField";
 import { MoveDialog } from "../MoveDialog";
@@ -188,15 +189,26 @@ export class TaskPage extends AbstractPage<TaskPageAttrs> {
 
   /** One per task: what's typed in it doesn't follow to another. It stays, focused, when the first one added makes the page a list. */
   private addField(tasks: Tasks, id: string | undefined, label: string): m.Children {
+    const added = () => {
+      this.added = true;
+      if (id === undefined) return;
+      this.listing = true;
+      const path = taskPath(id);
+      if (m.route.get() !== path) m.route.set(path, null, { replace: true });
+    };
     return [m(AddField, {
       key: id ?? "", label, hint: "Type the task first.", focused: this.added,
       onAdd: (text) => {
         tasks.create(text, id);
-        this.added = true;
-        if (id === undefined) return;
-        this.listing = true;
-        const path = taskPath(id);
-        if (m.route.get() !== path) m.route.set(path, null, { replace: true });
+        added();
+      },
+      onPasteLines: (text) => {
+        const listed = parseTaskList(text);
+        if (listed.length === 0) return false;
+        const ids = tasks.createAll(listed, id);
+        notify("Added " + count(countListed(listed), "task") + ".", () => void tasks.delete(...ids));
+        added();
+        return true;
       },
     })];
   }

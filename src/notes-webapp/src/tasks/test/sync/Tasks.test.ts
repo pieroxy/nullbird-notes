@@ -6,6 +6,7 @@ import { FakeServer } from "../../../common/test/sync/FakeServer";
 import { until, useInstantDigest } from "../../../common/test/sync/FakeTime";
 import { hasButton, ROOT, SHOW_CLEAR, SHOW_HIDE, SHOW_REOPEN, TaskNode } from "../../ts/sync/TaskTree";
 import { Tasks } from "../../ts/sync/Tasks";
+import { parseTaskList } from "../../ts/utils/TaskList";
 
 /** Two devices of a user, and their server. */
 describe("Tasks", () => {
@@ -67,6 +68,30 @@ describe("Tasks", () => {
     phone.tasks.create("Bread", food);
     expect(shown(phone)).toBe("Food(Milk(Oat) Eggs Bread) Bills");
     await until(() => shown(laptop) === "Food(Milk(Oat) Eggs Bread) Bills");
+  });
+
+  test("a pasted list goes last, in its order, on the other device too", async () => {
+    const { laptop, phone, food } = await twoDevices();
+    const listed = parseTaskList("- Bread\n  - [x] White\n  - Brown\n- [x] Tea\n- [x] Jam");
+    const ids = phone.tasks.createAll(listed, food);
+    expect(ids).toHaveLength(3);
+    expect(shown(phone)).toBe("Food(Milk(Oat) Eggs Bread(White+ Brown) Tea+ Jam+) Bills");
+    const [tea, jam] = ids.slice(1).map((id) => phone.tasks.tree().byId.get(id)!.done!);
+    expect(tea > jam).toBe(true);
+    await until(() => shown(laptop) === "Food(Milk(Oat) Eggs Bread(White+ Brown) Tea+ Jam+) Bills");
+
+    phone.tasks.delete(...ids);
+    await until(() => shown(laptop) === "Food(Milk(Oat) Eggs) Bills");
+    phone.tasks.createAll(parseTaskList("One\nTwo"));
+    expect(shown(phone)).toBe("Food(Milk(Oat) Eggs) Bills One Two");
+  });
+
+  test("a long list syncs whole", async () => {
+    const [laptop, phone] = [await device("laptop"), await device("phone")];
+    laptop.tasks.createAll(parseTaskList(Array.from({ length: 450 }, (_, i) => (i % 3 ? "  - " : "- ") + i).join("\n")));
+    const all = shown(laptop);
+    expect(all).toMatch(/^0\(1 2\) 3\(4 5\) .* 447\(448 449\)$/);
+    await until(() => shown(phone) === all);
   });
 
   test("tasks moved on two devices at once are both where they were put", async () => {

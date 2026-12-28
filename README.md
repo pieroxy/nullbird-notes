@@ -74,7 +74,7 @@ java -jar notes-core-<version>.jar <configDir>
   Config, except `dataFolder`; either way, it's read at startup only, so changes apply at the next restart.
   - `httpPort`: the port of Notes; defaults to 8080.
   - `tasksPort`: the port of the Tasks app, still being built; without it, Tasks is off. Same accounts
-    as Notes, its own logins.
+    as Notes, its own logins. A Markdown list pasted into its "Add a task" field makes one task per line.
   - `address`: the interface to listen on; blank for all.
   - `dataFolder`: relative to `<configDir>`; defaults to `data`.
   - `trustedProxies`: IPs or CIDR ranges of reverse proxies whose `X-Forwarded-For` is believed.

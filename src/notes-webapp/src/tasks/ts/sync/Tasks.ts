@@ -4,6 +4,7 @@ import { rankAfter, ranksToPlace } from "../../../common/ts/utils/Rank";
 import {
   compareStarred, descendants, DONE, ListButton, PARENT, RANK, ROOT, STARRED, STARRED_RANK, TaskNode, TaskTree, taskTree, WHEN_DONE, WhenDone,
 } from "./TaskTree";
+import { ListedTask } from "../utils/TaskList";
 
 /** How long a completed task stays, where they expire: as the server has it (TaskService.java). */
 const DONE_KEPT = 24 * 3600 * 1000;
@@ -38,6 +39,31 @@ export class Tasks {
     this.engine.edit(id, text);
     this.move(id, parent, Infinity);
     return id;
+  }
+
+  /** New tasks, with those under them, the last under {@code parent}, or at the top level. @return the IDs of those right there. */
+  createAll(listed: ListedTask[], parent?: string): string[] {
+    const { node, children } = this.list(parent);
+    const now = Date.now();
+    let count = 0;
+    // Each place from the ones before, not from the whole tree again: a pasted list can be long.
+    const addUnder = (under: string | undefined, tasks: ListedTask[], siblings: { id: string; rank?: string }[]): string[] =>
+      tasks.map(({ text, done, children }) => {
+        const id = this.engine.create();
+        this.engine.edit(id, text);
+        siblings.push({ id });
+        for (const { id: ranked, rank } of ranksToPlace(siblings, siblings.length - 1)) {
+          siblings.find((sibling) => sibling.id === ranked)!.rank = rank;
+          if (ranked !== id) this.engine.setOptionValues(ranked, { [RANK]: rank });
+        }
+        // The last done show first, where they're shown apart: in the list's order.
+        const options = { [PARENT]: under, [RANK]: siblings.at(-1)!.rank, ...(done ? { [DONE]: new Date(now - count).toISOString() } : {}) };
+        this.engine.setOptionValues(id, options);
+        count++;
+        addUnder(id, children, []);
+        return id;
+      });
+    return addUnder(node && node.id !== ROOT ? node.id : undefined, listed, children.map(({ id, rank }) => ({ id, rank })));
   }
 
   /**

@@ -9,6 +9,8 @@ export interface AddFieldAttrs {
   hint: string;
   focused?: boolean;
   onAdd: (text: string) => void;
+  /** Several lines were pasted, which the field can't hold. @return whether it added them. */
+  onPasteLines: (text: string) => boolean;
 }
 
 /** Adds what's typed, on Enter or its button, and stays focused for the next one. */
@@ -47,6 +49,12 @@ export class AddField implements m.ClassComponent<AddFieldAttrs> {
       m("input", {
         type: "text", placeholder: attrs.label, "aria-label": attrs.label, enterkeyhint: "enter", autocomplete: "off",
         value: this.text, oninput: (e: InputEvent) => (this.text = (e.target as HTMLInputElement).value),
+        onpaste: (e: ClipboardEvent) => {
+          const pasted = e.clipboardData?.getData("text/plain") ?? "";
+          if (!/[\r\n]/.test(pasted.trim()) || !attrs.onPasteLines(pasted)) return;
+          e.preventDefault();
+          this.added = true;
+        },
       }),
     ]);
   }
