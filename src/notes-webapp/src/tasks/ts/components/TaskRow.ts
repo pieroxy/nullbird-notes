@@ -10,13 +10,17 @@ export interface TaskRowAttrs {
   /** The path of the page it's on. */
   from: string;
   onToggle: (node: TaskNode) => void;
+  /** Its name, with what was searched marked in it. */
+  name?: m.Children;
+  /** More about it, under its name. */
+  details?: m.Children;
   /** For a list in the user's order: moves it that many places, up if negative. */
   onMoveBy?: (by: number) => void;
 }
 
 /** A task, on one line: its checkbox, then its name and how many tasks under it are open, which open it. */
 export const TaskRow: m.Component<TaskRowAttrs> = {
-  view: ({ attrs: { node, from, onToggle, onMoveBy } }) => {
+  view: ({ attrs: { node, from, onToggle, name: shownName, details, onMoveBy } }) => {
     const name = taskName(node);
     const done = node.done !== undefined;
     const open = node.children.filter((child) => child.done === undefined).length;
@@ -39,8 +43,9 @@ export const TaskRow: m.Component<TaskRowAttrs> = {
       })),
       m(m.route.Link, { href: taskPath(node.id), options: openedFrom(from), class: "tasklink", draggable: false }, [
         m("span.taskname", [
-          m("span.text", name),
+          m("span.text", shownName ?? name),
           hasMergeMark(node.task.text) ? m("span.mergehint", "Changed on two devices: check it") : null,
+          details,
         ]),
         open > 0 ? m("span.opencount", { title: open + " to do", "aria-label": open + " to do" }, open) : null,
         icon("chevron-right"),

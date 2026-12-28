@@ -8,7 +8,8 @@ import { Endpoints } from "../../../../common/ts/utils/navigation/Endpoints";
 import { session } from "../../sync/Session";
 import { DeletedTask, Tasks } from "../../sync/Tasks";
 import { tasksApp } from "../../TasksApp";
-import { STARRED_ROUTE } from "../../utils/navigation/TaskRoute";
+import { SEARCH_ROUTE, STARRED_ROUTE } from "../../utils/navigation/TaskRoute";
+import { openSearch } from "../../utils/SearchState";
 import { starredList } from "../StarredList";
 
 /** Opens the user's tasks, for a page that shows some. */
@@ -70,7 +71,7 @@ function sidebar(): m.Children {
   return m("nav.taskssidebar", { "aria-label": "Tasks" }, [
     syncStatus("left"),
     navLink("house", "Home", Endpoints.HOME),
-    soon("search", "Search", "Search is coming soon"),
+    searchLink(),
     m("hr"),
     tasks ? starredList(tasks) : null,
     m(".sidebarbottom", [
@@ -84,20 +85,25 @@ function sidebar(): m.Children {
 function bottomBar(): m.Children {
   return m("nav.tasksbottombar", { "aria-label": "Tasks" }, [
     navLink("house", "Home", Endpoints.HOME),
-    soon("search", "Search", "Search is coming soon"),
+    searchLink(),
     navLink("star", "Starred", STARRED_ROUTE),
     navLink("user-round-cog", "Settings", Endpoints.ACCOUNT),
   ]);
 }
 
-function navLink(name: IconName, label: string, path: string): m.Children {
+function navLink(name: IconName, label: string, path: string, onclick?: (e: MouseEvent) => void): m.Children {
   const current = m.route.get() === path;
-  return m(m.route.Link, { href: path, class: "navitem" + (current ? " current" : ""), title: label, "aria-current": current ? "page" : undefined },
+  return m(m.route.Link, { href: path, onclick, class: "navitem" + (current ? " current" : ""), title: label, "aria-current": current ? "page" : undefined },
     [icon(name), m("span", label)]);
 }
 
-function soon(name: IconName, label: string, message: string): m.Children {
-  return m("button.navitem", { type: "button", title: label, onclick: () => notify(message) }, [icon(name), m("span", label)]);
+/** Also when it's the page already: to its field. */
+function searchLink(): m.Children {
+  return navLink("search", "Search", SEARCH_ROUTE, (e) => {
+    if (e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return;
+    e.preventDefault();
+    openSearch();
+  });
 }
 
 /** Where each page was left: opened again, back from a task on it, it's there. */

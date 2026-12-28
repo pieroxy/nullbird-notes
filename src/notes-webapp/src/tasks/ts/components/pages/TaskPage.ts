@@ -17,11 +17,12 @@ import { loadHiddenDone, saveHiddenDone } from "../../utils/HiddenDone";
 import { MoveTarget, moveTargets } from "../../utils/MoveTargets";
 import { goTo, goUp, openedFrom, TaskMode, taskPath } from "../../utils/navigation/TaskRoute";
 import { countListed, parseTaskList } from "../../utils/TaskList";
-import { changed, taskName } from "../../utils/TaskText";
+import { changed, count, taskName } from "../../utils/TaskText";
 import { AddField } from "../AddField";
 import { MoveDialog } from "../MoveDialog";
 import { OrderedTasks } from "../OrderedTasks";
 import { TaskRow } from "../TaskRow";
+import { toggleTask } from "../toggleTask";
 import { frame, notifyDeleted, openedTasks, openTasks } from "./TasksFrame";
 
 export interface TaskPageAttrs {
@@ -147,7 +148,7 @@ export class TaskPage extends AbstractPage<TaskPageAttrs> {
     const apart = hiding ? [] : nodes.filter((task) => !shown.has(task.id)).sort((a, b) => (a.done! < b.done! ? 1 : -1));
     const buttons = node ? this.doneButtons(tasks, node, hiding) : null;
     const from = taskPath(id);
-    const onToggle = (task: TaskNode) => void toggle(tasks, task);
+    const onToggle = (task: TaskNode) => void toggleTask(tasks, task);
     return [
       m(".above", [
         id === undefined && nodes.length === 0 ? m(".pagemessage", "No tasks yet: add your first one below.") : null,
@@ -330,35 +331,9 @@ function back(path: string, name: string, named = false): m.Children {
   }, [icon("chevron-left"), named ? m("span.backname", name) : null]);
 }
 
-function count(n: number, what: string): string {
-  return n + " " + what + (n === 1 ? "" : "s");
-}
-
-/** Completing a task leaves the open ones under it open: only if that's fine. */
-async function toggle(tasks: Tasks, node: TaskNode) {
-  if (node.done !== undefined) {
-    tasks.reopen(node.id);
-    return;
-  }
-  const open = tasks.openSubtasks(node.id);
-  if (open === 0 || await ask("“" + taskName(node) + "” still has " + count(open, "open task") + " under it. Complete it anyway?",
-    { action: "Complete" })) complete(tasks, node.id);
-}
-
 /** What a task right under {@code id} is called. */
 function itemUnder(id: string): string {
   return id === ROOT ? "task" : "subtask";
-}
-
-/** Then deletes it, if that's what its parent says: not with open tasks under it, which would go too. */
-function complete(tasks: Tasks, id: string) {
-  // As it is by now: a question may have been answered in between.
-  const { root, byId } = tasks.tree();
-  const node = byId.get(id);
-  if (!node) return;
-  if ((node.parent ?? root)?.whenDone !== "delete" || tasks.openSubtasks(id) > 0) tasks.complete(id);
-  // Not completed first: undone, it's open again.
-  else notifyDeleted("Completed and deleted “" + taskName(node) + "”.", tasks, tasks.delete(id));
 }
 
 /** Those completed before go too, if they're to be deleted, or have been done for a day where they expire: only if that's fine. */

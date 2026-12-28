@@ -10,3 +10,8 @@ export function taskName({ task }: TaskNode): string {
 export function changed(text: string, change: { from: number; to: number; insert?: string } | undefined): string {
   return change ? text.slice(0, change.from) + (change.insert ?? "") + text.slice(change.to) : text;
 }
+
+/** "1 task", "2 tasks". */
+export function count(n: number, what: string): string {
+  return n + " " + what + (n === 1 ? "" : "s");
+}
