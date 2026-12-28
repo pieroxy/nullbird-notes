@@ -1,7 +1,9 @@
 import { optionsOf } from "../../../common/ts/sync/Metadata";
 import { SyncEngine } from "../../../common/ts/sync/SyncEngine";
-import { ranksToPlace } from "../../../common/ts/utils/Rank";
-import { descendants, DONE, ListButton, PARENT, RANK, ROOT, STARRED, TaskNode, TaskTree, taskTree, WHEN_DONE, WhenDone } from "./TaskTree";
+import { rankAfter, ranksToPlace } from "../../../common/ts/utils/Rank";
+import {
+  compareStarred, descendants, DONE, ListButton, PARENT, RANK, ROOT, STARRED, STARRED_RANK, TaskNode, TaskTree, taskTree, WHEN_DONE, WhenDone,
+} from "./TaskTree";
 
 /** How long a completed task stays, where they expire: as the server has it (TaskService.java). */
 const DONE_KEPT = 24 * 3600 * 1000;
@@ -83,15 +85,31 @@ export class Tasks {
     return node ? descendants(node).filter((task) => task.done === undefined).length : 0;
   }
 
-  /** The starred tasks, the last starred last. Same times, starred on two devices at once, go by ID: the same everywhere. */
+  /** The starred tasks, in the user's order. */
   starred(): TaskNode[] {
-    return [...this.tree().byId.values()].filter((node) => node.starred !== undefined)
-      .sort((a, b) => a.starred !== b.starred ? (a.starred! < b.starred! ? -1 : 1) : a.id < b.id ? -1 : 1);
+    return [...this.tree().byId.values()].filter((node) => node.starred).sort(compareStarred);
   }
 
+  /** Starred again, a task is back in its place; the first time, it's the last. */
   setStarred(id: string, starred: boolean) {
     const node = this.tree().byId.get(id);
-    if (node && (node.starred !== undefined) !== starred) this.engine.setOptionValue(id, STARRED, starred ? new Date().toISOString() : undefined);
+    if (!node || node.starred === starred) return;
+    if (!starred || node.starredRank !== undefined) {
+      this.engine.setOption(id, STARRED, starred);
+      return;
+    }
+    // After the last ranked: those without a rank are after them anyway.
+    const last = this.starred().filter((each) => each.starredRank !== undefined).at(-1)?.starredRank;
+    this.engine.setOptionValues(id, { [STARRED]: "true", [STARRED_RANK]: rankAfter(last) });
+  }
+
+  /** Moves a starred task to {@code index} among the {@link starred} ones. */
+  moveStarred(id: string, index: number) {
+    const others: { id: string; rank?: string }[] = this.starred().filter((node) => node.id !== id)
+      .map((node) => ({ id: node.id, rank: node.starredRank }));
+    const at = Math.max(0, Math.min(index, others.length));
+    others.splice(at, 0, { id });
+    for (const { id: ranked, rank } of ranksToPlace(others, at)) this.engine.setOptionValue(ranked, STARRED_RANK, rank);
   }
 
   /** Completes the task alone. */

@@ -14,8 +14,10 @@ export const PARENT = "parent";
 export const RANK = "rank";
 /** When it was completed: ISO 8601, in UTC. */
 export const DONE = "done";
-/** When it was starred: ISO 8601, in UTC. None: not starred. */
+/** "true", or none. */
 export const STARRED = "starred";
+/** Its place among the starred tasks (see Rank.ts), kept once unstarred: starred again, it's back there. */
+export const STARRED_RANK = "starredRank";
 /** What becomes of the tasks right under it once completed (see {@link WhenDone}). */
 export const WHEN_DONE = "whenDone";
 
@@ -51,8 +53,8 @@ export interface TaskNode {
   rank?: string;
   /** When it was completed; none while it's open. */
   done?: string;
-  /** When it was starred; none if it isn't. */
-  starred?: string;
+  starred: boolean;
+  starredRank?: string;
   whenDone: WhenDone;
   children: TaskNode[];
 }
@@ -75,9 +77,10 @@ export function taskTree(tasks: Iterable<LocalNote>): TaskTree {
   const byId = new Map<string, TaskNode>();
   const parentIds = new Map<string, string>();
   for (const task of tasks) {
-    const { [PARENT]: parent, [RANK]: rank, [DONE]: done, [STARRED]: starred, [WHEN_DONE]: whenDone } = optionsOf(task);
+    const { [PARENT]: parent, [RANK]: rank, [DONE]: done, [STARRED]: starred, [STARRED_RANK]: starredRank, [WHEN_DONE]: whenDone } = optionsOf(task);
     byId.set(task.id, {
-      id: task.id, task, rank: rank !== undefined && isRank(rank) ? rank : undefined, done, starred,
+      id: task.id, task, rank: rank !== undefined && isRank(rank) ? rank : undefined, done,
+      starred: starred === "true", starredRank: starredRank !== undefined && isRank(starredRank) ? starredRank : undefined,
       whenDone: whenDone === "move" || whenDone === "expire" || whenDone === "delete" ? whenDone : undefined, children: [],
     });
     if (parent !== undefined && parent !== ROOT) parentIds.set(task.id, parent);
@@ -112,10 +115,19 @@ function breaksLoop(id: string, parentIds: Map<string, string>): boolean {
 
 /** By rank, those without one last. Equal ranks, set on two devices at once, go by ID: the same everywhere. */
 function compare(a: TaskNode, b: TaskNode): number {
-  if (a.rank !== b.rank) {
-    if (a.rank === undefined) return 1;
-    if (b.rank === undefined) return -1;
-    return a.rank < b.rank ? -1 : 1;
+  return compareRanks(a, b, a.rank, b.rank);
+}
+
+/** The same, by their places among the starred tasks. */
+export function compareStarred(a: TaskNode, b: TaskNode): number {
+  return compareRanks(a, b, a.starredRank, b.starredRank);
+}
+
+function compareRanks(a: TaskNode, b: TaskNode, rankA: string | undefined, rankB: string | undefined): number {
+  if (rankA !== rankB) {
+    if (rankA === undefined) return 1;
+    if (rankB === undefined) return -1;
+    return rankA < rankB ? -1 : 1;
   }
   return a.id < b.id ? -1 : 1;
 }

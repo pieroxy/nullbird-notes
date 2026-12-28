@@ -15,8 +15,10 @@ public final class TaskOptions {
   public static final String RANK = "rank";
   /** When it was completed, in UTC (ISO 8601); absent while it's open. */
   public static final String DONE = "done";
-  /** When it was starred, in UTC (ISO 8601): the starred tasks go in that order. Absent: not starred. */
+  /** "true", or absent. */
   public static final String STARRED = "starred";
+  /** Its place among the starred tasks (see Rank.ts), kept once unstarred: starred again, it's back there. */
+  public static final String STARRED_RANK = "starredRank";
 
   /** What becomes of the tasks right under it once completed: one of {@link #WHEN_DONE_VALUES}; absent: they stay in their place. */
   public static final String WHEN_DONE = "whenDone";

@@ -164,19 +164,26 @@ describe("Tasks", () => {
     await until(() => shown(laptop) === "Food(Milk(Oat) Eggs) Bills");
   });
 
-  test("starred, the last starred last, on the other device too; gone while deleted", async () => {
-    const { laptop, phone, milk, bills } = await twoDevices();
+  test("starred: the last starred last, in the user's order, back in its place starred again; gone while deleted", async () => {
+    const { laptop, phone, milk, eggs, bills } = await twoDevices();
     const starred = ({ tasks }: { tasks: Tasks }) => tasks.starred().map((n) => n.task.text).join(" ");
     laptop.tasks.setStarred(bills, true);
-    jest.setSystemTime(Date.now() + 1000);
+    await until(() => starred(phone) === "Bills");
     phone.tasks.setStarred(milk, true);
     await until(() => [laptop, phone].every((d) => starred(d) === "Bills Milk"));
 
-    laptop.tasks.setStarred(bills, false);
+    laptop.tasks.moveStarred(milk, 0);
+    await until(() => [laptop, phone].every((d) => starred(d) === "Milk Bills"));
+    laptop.tasks.setStarred(milk, false);
+    laptop.tasks.setStarred(eggs, true);
+    expect(starred(laptop)).toBe("Bills Eggs");
+    laptop.tasks.setStarred(milk, true);
+    await until(() => [laptop, phone].every((d) => starred(d) === "Milk Bills Eggs"));
+
     const deleted = laptop.tasks.delete(milk);
-    await until(() => starred(phone) === "");
+    await until(() => starred(phone) === "Bills Eggs");
     await laptop.tasks.undelete(deleted);
-    await until(() => [laptop, phone].every((d) => starred(d) === "Milk"));
+    await until(() => [laptop, phone].every((d) => starred(d) === "Milk Bills Eggs"));
   });
 
   test("undoing a delete brings back what it deleted, and no more", async () => {

@@ -271,7 +271,7 @@ export class TaskPage extends AbstractPage<TaskPageAttrs> {
 }
 
 function starButton(tasks: Tasks, node: TaskNode): m.Children {
-  const starred = node.starred !== undefined;
+  const starred = node.starred;
   return iconButton("star", starred ? "Unstar" : "Star", () => tasks.setStarred(node.id, !starred), "starbutton" + (starred ? ".starred" : ""));
 }
 
