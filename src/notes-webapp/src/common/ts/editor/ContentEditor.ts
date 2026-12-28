@@ -595,7 +595,13 @@ export class ContentEditor implements m.ClassComponent<ContentEditorAttrs> {
     if (attrs.viewing) {
       const editing = view.hasFocus;
       view.contentDOM.blur();
-      if (editing || !attrs.find) this.dom!.querySelector<HTMLElement>(".mdview")?.focus({ preventScroll: true });
+      const mdview = this.dom!.querySelector<HTMLElement>(".mdview");
+      if (mdview && (editing || !attrs.find)) {
+        mdview.focus({ preventScroll: true });
+        // Safari's keyboard scrolls what holds the selection, not what has the focus: the selection,
+        // left in the hidden editor, is moved to the view, collapsed (nothing shows, nothing scrolls).
+        getSelection()?.collapse(mdview, 0);
+      }
       return;
     }
     view.requestMeasure();
