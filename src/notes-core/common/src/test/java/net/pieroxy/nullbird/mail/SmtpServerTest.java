@@ -255,6 +255,56 @@ public class SmtpServerTest {
   }
 
   @Test
+  public void aClientHasALimitedNumberOfConnections() throws Exception {
+    start();
+    List<Client> clients = new ArrayList<>();
+    try {
+      for (int i = 0; i < SmtpServer.MAX_CONNECTIONS_PER_CLIENT; i++) {
+        Client c = new Client();
+        clients.add(c);
+        c.expect("220");
+      }
+      try (Client c = new Client()) {
+        c.expect("421 4.7.0");
+        assertNull("closed", c.readLine());
+      }
+      clients.remove(0).close();
+      // The server frees the slot once it notices the close: retried until it has.
+      for (int attempt = 0; ; attempt++) {
+        try (Client c = new Client()) {
+          String line = c.readLine();
+          if (line.startsWith("220 ")) break;
+          assertTrue("Got: " + line, line.startsWith("421 ") && attempt < 20);
+        }
+        Thread.sleep(100);
+      }
+    } finally {
+      for (Client c : clients) c.close();
+    }
+  }
+
+  @Test
+  public void aConnectionIsClosedAtTheDeadlineEvenIfActive() throws Exception {
+    server = new SmtpServer(config(false, List.of()), null, handler, 1500);
+    server.start();
+    try (Client c = new Client()) {
+      c.expect("220");
+      long start = System.currentTimeMillis();
+      String line = null;
+      // A NOOP every 300 ms: each read well within the 5 s timeout.
+      while (System.currentTimeMillis() - start < 4000) {
+        c.send("NOOP");
+        line = c.readLine();
+        if (line == null) break;
+        Thread.sleep(300);
+      }
+      assertNull("closed at the deadline", line);
+    } catch (java.net.SocketException e) {
+      // The send after the close may fail instead: closed too.
+    }
+  }
+
+  @Test
   public void stoppingClosesTheConnectionsInProgress() throws Exception {
     start();
     try (Client c = new Client()) {

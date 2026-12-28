@@ -14,7 +14,10 @@ import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.SynchronousQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
@@ -25,7 +28,10 @@ import java.util.stream.Collectors;
 
 /**
  * Accepts SMTP connections, one {@link SmtpSession} thread each, up to {@code maxConnections} at
- * once. {@link #stop()} closes the connections in progress too, and returns once the port is free.
+ * once and {@link #MAX_CONNECTIONS_PER_CLIENT} per client. A connection is closed after
+ * {@link #SESSION_DEADLINE_MS}, however active: the timeout only bounds each read, which a client
+ * sending a byte now and then never hits. {@link #stop()} closes the connections in progress too,
+ * and returns once the port is free.
  * <p>
  * Copied from MOM's smtp-sink-core: a fix here likely applies there.
  */
@@ -33,6 +39,10 @@ public class SmtpServer {
   private final static Logger LOGGER = Logger.getLogger(SmtpServer.class.getName());
   /** Far more than it takes: only so that stopping can't hang. */
   private final static long STOP_TIMEOUT_MS = 5000;
+  /** A robot's or a forward's single small message takes a second or two. */
+  final static long SESSION_DEADLINE_MS = 60_000;
+  /** So that one client can't hold all of maxConnections. */
+  final static int MAX_CONNECTIONS_PER_CLIENT = 5;
 
   private final MailInConfiguration config;
   private final Set<String> acceptedDomains;
@@ -42,6 +52,9 @@ public class SmtpServer {
   private final ServerSocket serverSocket;
   private final ThreadPoolExecutor sessions;
   private final Thread acceptThread;
+  private final ScheduledExecutorService deadlines;
+  private final long sessionDeadlineMs;
+  private final ClientLimit clientLimit = new ClientLimit(MAX_CONNECTIONS_PER_CLIENT);
   private final Set<Socket> open = ConcurrentHashMap.newKeySet();
 
   /**
@@ -51,7 +64,12 @@ public class SmtpServer {
    * @param tls    null: no STARTTLS.
    */
   public SmtpServer(MailInConfiguration config, TlsContextProvider tls, MailHandler handler) throws IOException {
+    this(config, tls, handler, SESSION_DEADLINE_MS);
+  }
+
+  SmtpServer(MailInConfiguration config, TlsContextProvider tls, MailHandler handler, long sessionDeadlineMs) throws IOException {
     this.config = config;
+    this.sessionDeadlineMs = sessionDeadlineMs;
     this.acceptedDomains = config.getAcceptedDomains() == null ? Set.of()
         : config.getAcceptedDomains().stream().map(d -> d.trim().toLowerCase(Locale.ROOT)).collect(Collectors.toUnmodifiableSet());
     this.allowedFrom = TrustedProxies.parse(config.getAllowedFrom(), "Allowed sender");
@@ -74,6 +92,11 @@ public class SmtpServer {
     });
     this.acceptThread = new Thread(this::acceptLoop, "smtp-accept");
     this.acceptThread.setDaemon(true);
+    this.deadlines = Executors.newSingleThreadScheduledExecutor(r -> {
+      Thread thread = new Thread(r, "smtp-deadlines");
+      thread.setDaemon(true);
+      return thread;
+    });
   }
 
   /** The actual port listened on (useful when configured as 0). */
@@ -100,14 +123,9 @@ public class SmtpServer {
       Thread.currentThread().interrupt();
     }
     sessions.shutdownNow();
+    deadlines.shutdownNow();
     // A session blocked reading isn't interrupted by shutdownNow: closing its socket ends it.
-    for (Socket socket : open) {
-      try {
-        socket.close();
-      } catch (IOException ignored) {
-        // Closing anyway.
-      }
-    }
+    for (Socket socket : open) close(socket);
   }
 
   private void acceptLoop() {
@@ -123,11 +141,17 @@ public class SmtpServer {
       }
       try {
         open.add(socket);
-        SmtpSession session = new SmtpSession(socket, config, acceptedDomains, allowedFrom, tls, handler);
+        SmtpSession session = new SmtpSession(socket, config, acceptedDomains, allowedFrom, tls, handler, clientLimit);
         sessions.execute(() -> {
+          // Closing the plain socket ends a blocked read, after STARTTLS too.
+          ScheduledFuture<?> deadline = deadlines.schedule(() -> {
+            LOGGER.info("[" + socket.getInetAddress().getHostAddress() + "] Closed: connection open for " + sessionDeadlineMs / 1000 + " s");
+            close(socket);
+          }, sessionDeadlineMs, TimeUnit.MILLISECONDS);
           try {
             session.run();
           } finally {
+            deadline.cancel(false);
             open.remove(socket);
           }
         });
@@ -135,6 +159,14 @@ public class SmtpServer {
         open.remove(socket);
         refuse(socket);
       }
+    }
+  }
+
+  private static void close(Socket socket) {
+    try {
+      socket.close();
+    } catch (IOException ignored) {
+      // Closing anyway.
     }
   }
 

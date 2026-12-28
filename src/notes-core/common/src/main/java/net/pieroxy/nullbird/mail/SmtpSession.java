@@ -37,6 +37,7 @@ class SmtpSession implements Runnable {
   private final TrustedProxies allowedFrom;
   private final TlsContextProvider tls;
   private final MailHandler handler;
+  private final ClientLimit clientLimit;
   private Socket socket;
   private LineReader in;
   private OutputStream out;
@@ -51,19 +52,22 @@ class SmtpSession implements Runnable {
    * @param acceptedDomains lowercase; empty: any domain.
    * @param allowedFrom     empty: anyone.
    * @param tls             null: no STARTTLS.
+   * @param clientLimit     checked once the client is known, after the PROXY header.
    */
   SmtpSession(Socket socket, MailInConfiguration config, Set<String> acceptedDomains, TrustedProxies allowedFrom, TlsContextProvider tls,
-              MailHandler handler) {
+              MailHandler handler, ClientLimit clientLimit) {
     this.socket = socket;
     this.config = config;
     this.acceptedDomains = acceptedDomains;
     this.allowedFrom = allowedFrom;
     this.tls = tls;
     this.handler = handler;
+    this.clientLimit = clientLimit;
   }
 
   @Override
   public void run() {
+    boolean counted = false;
     try {
       socket.setSoTimeout(config.getSmtpTimeoutSeconds() * 1000);
       in = new LineReader(socket.getInputStream());
@@ -76,6 +80,12 @@ class SmtpSession implements Runnable {
         return;
       }
       if (config.isSmtpProxyProtocol() && !readProxyHeader()) return;
+      if (!clientLimit.acquire(clientIp)) {
+        LOGGER.info("[" + clientIp + "] Refused: too many connections from this address");
+        reply("421 4.7.0 " + config.getHostname() + " Too many connections from your address, try again later");
+        return;
+      }
+      counted = true;
       LOGGER.fine("[" + clientIp + "] Connected");
 
       reply("220 " + config.getHostname() + " ESMTP nullbird notes");
@@ -93,6 +103,7 @@ class SmtpSession implements Runnable {
     } catch (RuntimeException e) {
       LOGGER.log(Level.WARNING, "Unexpected error in the SMTP session with " + clientIp, e);
     } finally {
+      if (counted) clientLimit.release(clientIp);
       try {
         socket.close(); // The TLS socket once STARTTLS happened, which closes the plain one with it.
       } catch (IOException ignored) {
