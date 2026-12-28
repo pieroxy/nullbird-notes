@@ -79,7 +79,7 @@ public class TasksAppTest {
     assertEquals(404, tasks.rawBytes("/export?user=alice").statusCode());
     assertEquals("shared", 200, tasks.get("Version", "{}").status());
     String csp = tasks.raw("/").headers().firstValue("Content-Security-Policy").orElseThrow();
-    assertTrue(csp, csp.endsWith("; trusted-types notes-sw"));
+    assertTrue(csp, csp.endsWith("; trusted-types notes-sw notes-paste"));
   }
 
   private static final String ID = "11111111-1111-4111-8111-111111111111";
