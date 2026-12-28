@@ -1,12 +1,10 @@
 import m from "mithril";
-import { Dropdown, menuItem } from "../../../../common/ts/components/Dropdown";
-import { icon } from "../../../../common/ts/components/Icons";
-import { phaseStatus } from "../../../../common/ts/components/SyncStatusIndicator";
+import { icon, IconName } from "../../../../common/ts/components/Icons";
+import { phaseStatus, SyncStatusIndicator } from "../../../../common/ts/components/SyncStatusIndicator";
 import { notify } from "../../../../common/ts/components/Toasts";
 import { Auth } from "../../../../common/ts/utils/Auth";
 import { refreshFontsOnce } from "../../../../common/ts/utils/Fonts";
 import { Endpoints } from "../../../../common/ts/utils/navigation/Endpoints";
-import { Routing } from "../../../../common/ts/utils/navigation/Routing";
 import { session } from "../../sync/Session";
 import { DeletedTask, Tasks } from "../../sync/Tasks";
 import { tasksApp } from "../../TasksApp";
@@ -28,31 +26,73 @@ export interface FrameAttrs {
   title: m.Children;
   /** Left of the title. */
   back?: m.Children;
-  /** The page's own buttons, before the menu. */
+  /** The page's own buttons, on the right. */
   buttons?: m.Children;
-  /** Unlike the other pages: the content isn't a column to scroll, and there's no menu. */
+  /** Unlike the other pages: the content isn't a column to scroll, and there's no bottom bar. */
   fullScreen?: boolean;
   /** What the content is of: another one starts at its own place (see Scrolled). */
   scrollKey?: string;
 }
 
-/** What every page of tasks has: the top bar, and why the tasks aren't there when they aren't. */
+/**
+ * What every page of tasks has: the top bar, the app's navigation (a sidebar on wide screens, a bar
+ * at the bottom on narrow ones), and why the tasks aren't there when they aren't.
+ */
 export function frame({ title, back, buttons, fullScreen, scrollKey = "" }: FrameAttrs, content: (tasks: Tasks) => m.Children): m.Children {
   const tasks = openedTasks();
-  return m("main.taskspage", [
-    m("header.topbar", [
-      back,
-      m("h1", title),
-      session.engine ? tasksApp.syncStatus() : phaseStatus(session.phase),
-      buttons,
-      fullScreen ? null : m(Dropdown, { label: "Menu", triggerClass: "icon", align: "right", trigger: icon("ellipsis") }, [
-        menuItem("user-round-cog", "Settings", () => Routing.goToScreen(Endpoints.ACCOUNT)),
-        Auth.isAdmin() ? menuItem("monitor-cog", "Administration", () => Routing.goToScreen(Endpoints.ADMIN)) : null,
+  return m(".tasksapp", [
+    sidebar(),
+    m("main.taskspage", [
+      m("header.topbar", [
+        back,
+        m("h1", title),
+        // Narrow screens only: the sidebar has it otherwise.
+        syncStatus("right"),
+        buttons,
       ]),
+      fullScreen && tasks ? content(tasks)
+        : [m(Scrolled, { key: scrollKey }, m(".taskscolumn", tasks ? content(tasks) : notOpened()))],
     ]),
-    fullScreen && tasks ? content(tasks)
-      : [m(Scrolled, { key: scrollKey }, m(".taskscolumn", tasks ? content(tasks) : notOpened()))],
+    fullScreen ? null : bottomBar(),
   ]);
+}
+
+function syncStatus(align: "left" | "right"): m.Children {
+  const engine = session.engine;
+  return engine ? m(SyncStatusIndicator, { app: tasksApp, status: engine.status(), onRetry: () => engine.retryNow(), align })
+    : phaseStatus(session.phase);
+}
+
+function sidebar(): m.Children {
+  return m("nav.taskssidebar", { "aria-label": "Tasks" }, [
+    syncStatus("left"),
+    navLink("house", "Home", Endpoints.HOME),
+    soon("search", "Search", "Search is coming soon"),
+    m(".sidebarbottom", [
+      navLink("user-round-cog", "Settings", Endpoints.ACCOUNT),
+      Auth.isAdmin() ? navLink("monitor-cog", "Administration", Endpoints.ADMIN) : null,
+    ]),
+  ]);
+}
+
+/** Settings has Administration. */
+function bottomBar(): m.Children {
+  return m("nav.tasksbottombar", { "aria-label": "Tasks" }, [
+    navLink("house", "Home", Endpoints.HOME),
+    soon("search", "Search", "Search is coming soon"),
+    soon("star", "Starred", "Starred tasks are coming soon"),
+    navLink("user-round-cog", "Settings", Endpoints.ACCOUNT),
+  ]);
+}
+
+function navLink(name: IconName, label: string, path: string): m.Children {
+  const current = m.route.get() === path;
+  return m(m.route.Link, { href: path, class: "navitem" + (current ? " current" : ""), title: label, "aria-current": current ? "page" : undefined },
+    [icon(name), m("span", label)]);
+}
+
+function soon(name: IconName, label: string, message: string): m.Children {
+  return m("button.navitem", { type: "button", title: label, onclick: () => notify(message) }, [icon(name), m("span", label)]);
 }
 
 /** Where each page was left: opened again, back from a task on it, it's there. */

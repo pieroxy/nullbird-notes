@@ -3,10 +3,145 @@
 @use "../../common/css/editor";
 @use "../../common/css/tools" as *;
 
+// The page, and the app's navigation: a sidebar on its left on wide screens, a bar under it on narrow ones.
+.tasksapp {
+  display: flex;
+  height: 100%;
+}
+
+.navitem {
+  display: flex;
+  align-items: center;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+
+  @include hover-or-pressed {
+    background: var(--bg-selected);
+  }
+
+  svg.icon {
+    flex: none;
+  }
+}
+
+.taskssidebar {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: 220px;
+  padding: var(--safe-top) 8px calc(8px + var(--safe-bottom)) calc(8px + var(--safe-left));
+  border-right: 1px solid var(--border);
+  background: var(--bg-pane);
+  font-size: scaled(14px);
+  overflow-y: auto;
+
+  // As high as the page's top bar, which it's beside. Not growing as it does in a bar.
+  > .syncindicator {
+    flex: none;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 8px;
+    min-height: var(--bar-height);
+    padding: 0 8px;
+  }
+
+  hr {
+    width: 100%;
+    margin: 8px 0;
+    border: none;
+    border-top: 1px solid var(--border);
+  }
+
+  // Stays at the bottom: what's above scrolls on its own, when there's too much of it.
+  .sidebarbottom {
+    position: sticky;
+    bottom: calc(-8px - var(--safe-bottom));
+    margin: auto -8px calc(-8px - var(--safe-bottom));
+    padding: 8px 8px calc(8px + var(--safe-bottom));
+    border-top: 1px solid var(--border);
+    background: var(--bg-pane);
+  }
+
+  .navitem {
+    gap: 10px;
+    width: 100%;
+    min-height: 36px;
+    padding: spaced(6px) 8px;
+    text-align: left;
+
+    &.current {
+      background: var(--bg-selected);
+      font-weight: 500;
+    }
+  }
+}
+
+.tasksbottombar {
+  display: flex;
+  flex: none;
+  padding: 0 var(--safe-right) var(--safe-bottom) var(--safe-left);
+  border-top: 1px solid var(--border);
+  background: var(--bg-pane);
+
+  .navitem {
+    flex: 1;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    min-width: 0;
+    min-height: 56px;
+    padding: 6px 0;
+    border-radius: 0;
+    color: var(--text-muted);
+    font-size: scaled(11px);
+
+    &.current {
+      color: var(--accent);
+    }
+  }
+}
+
+@media (min-width: 701px) {
+  .tasksbottombar {
+    display: none;
+  }
+
+  .taskspage {
+    padding-left: 0;
+
+    // The sidebar has it: what came after it takes its place on the right.
+    .topbar > .syncindicator {
+      display: none;
+
+      + * {
+        margin-left: auto;
+      }
+    }
+  }
+}
+
+@media (max-width: 700px) {
+  .tasksapp {
+    flex-direction: column;
+  }
+
+  .taskssidebar {
+    display: none;
+  }
+}
+
 .taskspage {
   display: flex;
+  flex: 1;
   flex-direction: column;
-  height: 100%;
+  min-width: 0;
+  min-height: 0;
   padding: 0 var(--safe-right) 0 var(--safe-left);
 
   a {
