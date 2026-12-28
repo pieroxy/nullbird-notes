@@ -8,6 +8,8 @@ import { Endpoints } from "../../../../common/ts/utils/navigation/Endpoints";
 import { session } from "../../sync/Session";
 import { DeletedTask, Tasks } from "../../sync/Tasks";
 import { tasksApp } from "../../TasksApp";
+import { STARRED_ROUTE } from "../../utils/navigation/TaskRoute";
+import { starredList } from "../StarredList";
 
 /** Opens the user's tasks, for a page that shows some. */
 export function openTasks() {
@@ -64,10 +66,13 @@ function syncStatus(align: "left" | "right"): m.Children {
 }
 
 function sidebar(): m.Children {
+  const tasks = openedTasks();
   return m("nav.taskssidebar", { "aria-label": "Tasks" }, [
     syncStatus("left"),
     navLink("house", "Home", Endpoints.HOME),
     soon("search", "Search", "Search is coming soon"),
+    m("hr"),
+    tasks ? starredList(tasks) : null,
     m(".sidebarbottom", [
       navLink("user-round-cog", "Settings", Endpoints.ACCOUNT),
       Auth.isAdmin() ? navLink("monitor-cog", "Administration", Endpoints.ADMIN) : null,
@@ -80,7 +85,7 @@ function bottomBar(): m.Children {
   return m("nav.tasksbottombar", { "aria-label": "Tasks" }, [
     navLink("house", "Home", Endpoints.HOME),
     soon("search", "Search", "Search is coming soon"),
-    soon("star", "Starred", "Starred tasks are coming soon"),
+    navLink("star", "Starred", STARRED_ROUTE),
     navLink("user-round-cog", "Settings", Endpoints.ACCOUNT),
   ]);
 }

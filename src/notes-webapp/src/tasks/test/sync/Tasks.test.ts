@@ -164,6 +164,21 @@ describe("Tasks", () => {
     await until(() => shown(laptop) === "Food(Milk(Oat) Eggs) Bills");
   });
 
+  test("starred, the last starred last, on the other device too; gone while deleted", async () => {
+    const { laptop, phone, milk, bills } = await twoDevices();
+    const starred = ({ tasks }: { tasks: Tasks }) => tasks.starred().map((n) => n.task.text).join(" ");
+    laptop.tasks.setStarred(bills, true);
+    jest.setSystemTime(Date.now() + 1000);
+    phone.tasks.setStarred(milk, true);
+    await until(() => [laptop, phone].every((d) => starred(d) === "Bills Milk"));
+
+    laptop.tasks.setStarred(bills, false);
+    const deleted = laptop.tasks.delete(milk);
+    await until(() => starred(phone) === "");
+    await laptop.tasks.undelete(deleted);
+    await until(() => [laptop, phone].every((d) => starred(d) === "Milk"));
+  });
+
   test("undoing a delete brings back what it deleted, and no more", async () => {
     const { laptop, phone, food, eggs, bills } = await twoDevices();
     laptop.tasks.delete(eggs);

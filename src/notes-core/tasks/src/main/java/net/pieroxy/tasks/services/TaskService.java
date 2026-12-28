@@ -169,7 +169,7 @@ public class TaskService extends SyncService {
     boolean valid = switch (key) {
       case TaskOptions.PARENT -> !value.equals(TaskOptions.ROOT) && UserNoteStore.NOTE_ID_PATTERN.matcher(value).matches();
       case TaskOptions.RANK -> RANK_PATTERN.matcher(value).matches();
-      case TaskOptions.DONE -> isInstant(value);
+      case TaskOptions.DONE, TaskOptions.STARRED -> isInstant(value);
       case TaskOptions.WHEN_DONE -> TaskOptions.WHEN_DONE_VALUES.contains(value);
       default -> !TaskOptions.BUTTONS.contains(key) || value.equals("true");
     };

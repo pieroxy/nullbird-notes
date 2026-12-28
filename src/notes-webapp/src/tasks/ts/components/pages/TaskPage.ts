@@ -128,12 +128,12 @@ export class TaskPage extends AbstractPage<TaskPageAttrs> {
       const fromList = this.listing && attrs.mode === "edit";
       return frame({
         back: fromList ? back(taskPath(node.id), taskName(node), true) : back(abovePath, above, true),
-        title: "", scrollKey: node.id + (fromList ? "/edit" : ""),
+        title: "", scrollKey: node.id + (fromList ? "/edit" : ""), buttons: starButton(tasks, node),
       }, () => this.edit(tasks, node, attrs.mode));
     }
     return frame({
       back: back(abovePath, above), title: taskName(node), scrollKey: node.id,
-      buttons: settingsLink(node.id, "Edit the task"),
+      buttons: [starButton(tasks, node), settingsLink(node.id, "Edit the task")],
     }, () => this.list(tasks, node.id));
   }
 
@@ -268,6 +268,11 @@ export class TaskPage extends AbstractPage<TaskPageAttrs> {
       onClose: () => (this.moving = false),
     });
   }
+}
+
+function starButton(tasks: Tasks, node: TaskNode): m.Children {
+  const starred = node.starred !== undefined;
+  return iconButton("star", starred ? "Unstar" : "Star", () => tasks.setStarred(node.id, !starred), "starbutton" + (starred ? ".starred" : ""));
 }
 
 /** To what can be edited, from the page listing the tasks under {@code id}. */

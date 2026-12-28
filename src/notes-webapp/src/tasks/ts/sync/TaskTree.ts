@@ -14,6 +14,8 @@ export const PARENT = "parent";
 export const RANK = "rank";
 /** When it was completed: ISO 8601, in UTC. */
 export const DONE = "done";
+/** When it was starred: ISO 8601, in UTC. None: not starred. */
+export const STARRED = "starred";
 /** What becomes of the tasks right under it once completed (see {@link WhenDone}). */
 export const WHEN_DONE = "whenDone";
 
@@ -49,6 +51,8 @@ export interface TaskNode {
   rank?: string;
   /** When it was completed; none while it's open. */
   done?: string;
+  /** When it was starred; none if it isn't. */
+  starred?: string;
   whenDone: WhenDone;
   children: TaskNode[];
 }
@@ -71,9 +75,9 @@ export function taskTree(tasks: Iterable<LocalNote>): TaskTree {
   const byId = new Map<string, TaskNode>();
   const parentIds = new Map<string, string>();
   for (const task of tasks) {
-    const { [PARENT]: parent, [RANK]: rank, [DONE]: done, [WHEN_DONE]: whenDone } = optionsOf(task);
+    const { [PARENT]: parent, [RANK]: rank, [DONE]: done, [STARRED]: starred, [WHEN_DONE]: whenDone } = optionsOf(task);
     byId.set(task.id, {
-      id: task.id, task, rank: rank !== undefined && isRank(rank) ? rank : undefined, done,
+      id: task.id, task, rank: rank !== undefined && isRank(rank) ? rank : undefined, done, starred,
       whenDone: whenDone === "move" || whenDone === "expire" || whenDone === "delete" ? whenDone : undefined, children: [],
     });
     if (parent !== undefined && parent !== ROOT) parentIds.set(task.id, parent);

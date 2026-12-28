@@ -107,6 +107,84 @@
   }
 }
 
+// The starred tasks: in the sidebar, and on their own page on narrow screens.
+.starredlist {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.starreditem {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: spaced(6px) 8px;
+  border-radius: 6px;
+  color: var(--text);
+  text-decoration: none;
+
+  @include hover-or-pressed {
+    background: var(--bg-selected);
+  }
+
+  &.current {
+    background: var(--bg-selected);
+  }
+}
+
+.starredline {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.starredname, .starredpath {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.starredname {
+  flex: 1;
+}
+
+.starredcount, .starredpath {
+  color: var(--text-muted);
+  font-size: scaled(12px);
+}
+
+.starredcount {
+  flex: none;
+}
+
+.starredhint {
+  margin: 0;
+  padding: spaced(6px) 8px;
+  color: var(--text-muted);
+  font-size: scaled(13px);
+}
+
+.starbutton.starred svg.icon {
+  fill: currentColor;
+}
+
+// On their page: a finger's size, one line each, as the tasks are.
+.taskspage {
+  .starreditem {
+    justify-content: center;
+    min-height: 44px;
+    padding: 8px;
+    border-bottom: 1px solid var(--border);
+    border-radius: 0;
+    color: var(--text);
+  }
+
+  .starredhint {
+    padding: 12px 8px;
+  }
+}
+
 @media (min-width: 701px) {
   .tasksbottombar {
     display: none;

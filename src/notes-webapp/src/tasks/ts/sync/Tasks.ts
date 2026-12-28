@@ -1,7 +1,7 @@
 import { optionsOf } from "../../../common/ts/sync/Metadata";
 import { SyncEngine } from "../../../common/ts/sync/SyncEngine";
 import { ranksToPlace } from "../../../common/ts/utils/Rank";
-import { descendants, DONE, ListButton, PARENT, RANK, ROOT, TaskNode, TaskTree, taskTree, WHEN_DONE, WhenDone } from "./TaskTree";
+import { descendants, DONE, ListButton, PARENT, RANK, ROOT, STARRED, TaskNode, TaskTree, taskTree, WHEN_DONE, WhenDone } from "./TaskTree";
 
 /** How long a completed task stays, where they expire: as the server has it (TaskService.java). */
 const DONE_KEPT = 24 * 3600 * 1000;
@@ -81,6 +81,17 @@ export class Tasks {
   openSubtasks(id: string): number {
     const node = this.tree().byId.get(id);
     return node ? descendants(node).filter((task) => task.done === undefined).length : 0;
+  }
+
+  /** The starred tasks, the last starred last. Same times, starred on two devices at once, go by ID: the same everywhere. */
+  starred(): TaskNode[] {
+    return [...this.tree().byId.values()].filter((node) => node.starred !== undefined)
+      .sort((a, b) => a.starred !== b.starred ? (a.starred! < b.starred! ? -1 : 1) : a.id < b.id ? -1 : 1);
+  }
+
+  setStarred(id: string, starred: boolean) {
+    const node = this.tree().byId.get(id);
+    if (node && (node.starred !== undefined) !== starred) this.engine.setOptionValue(id, STARRED, starred ? new Date().toISOString() : undefined);
   }
 
   /** Completes the task alone. */

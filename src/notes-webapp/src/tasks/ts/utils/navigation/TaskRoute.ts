@@ -4,6 +4,8 @@ import { Endpoints } from "../../../../common/ts/utils/navigation/Endpoints";
 /** A task: the tasks under it, or with none, what can be edited. */
 export const TASK_ROUTE = "/task/:id";
 export const TASK_MODE_ROUTE = "/task/:id/:mode";
+/** The starred tasks, on narrow screens: wide ones have them in the sidebar. */
+export const STARRED_ROUTE = "/starred";
 
 /** "edit": what can be edited, whatever is under it. "text": its text, in the editor. */
 export type TaskMode = "edit" | "text";
