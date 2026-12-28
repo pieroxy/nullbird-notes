@@ -70,9 +70,8 @@ public class NotesWebApp implements WebApp {
     return Set.of("published.html");
   }
 
-  /** The one that gives pasted HTML to DOMParser, which builds an inert document (see PasteMarkdown.ts). */
   @Override
   public List<String> trustedTypes() {
-    return List.of("notes-paste");
+    return List.of();
   }
 }

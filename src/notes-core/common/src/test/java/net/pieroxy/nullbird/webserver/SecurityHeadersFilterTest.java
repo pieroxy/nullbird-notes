@@ -30,7 +30,7 @@ public class SecurityHeadersFilterTest {
   }
 
   @Test
-  public void onlyTheSharedPolicyAndTheAppsOwnMakeTrustedTypes() {
-    assertTrue(SecurityHeadersFilter.headers(new FakeWebApp()).get("Content-Security-Policy").endsWith("; trusted-types notes-sw fake-policy"));
+  public void onlyTheSharedPoliciesAndTheAppsOwnMakeTrustedTypes() {
+    assertTrue(SecurityHeadersFilter.headers(new FakeWebApp()).get("Content-Security-Policy").endsWith("; trusted-types notes-sw notes-paste fake-policy"));
   }
 }

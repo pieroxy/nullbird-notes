@@ -39,10 +39,11 @@ public class SecurityHeadersFilter extends HttpFilter {
       "form-action 'none'",
       "frame-ancestors 'none'",
       "require-trusted-types-for 'script'",
-      // Only the policy that registers the service worker, and only for /sw.js (see ServiceWorker.ts);
+      // The policy that registers the service worker, and only for /sw.js (see ServiceWorker.ts); the
+      // one that gives pasted HTML to DOMParser, which builds an inert document (see PasteMarkdown.ts);
       // and the app's own, added here (see WebApp#trustedTypes).
       // Each can be created once: by the code that needs it, first.
-      "trusted-types notes-sw");
+      "trusted-types notes-sw notes-paste");
 
   private final transient WebApp app;
   private final Map<String, String> headers;
