@@ -17,6 +17,8 @@ export enum AuthStatus {
 }
 
 const RETRY_DELAY_MS = 5000;
+/** In sessionStorage: this tab already reloaded for a new build, so a second 409 shows the banner instead of looping. */
+const RELOADED_KEY = "notes.reloadedForBuild";
 /** Past it, the server counts as unreachable: a server that doesn't answer mustn't keep the notes away. */
 const CHECK_TIMEOUT_MS = 5000;
 /**
@@ -136,12 +138,38 @@ export class Auth {
     return Auth.accounts;
   }
 
+  /**
+   * The server runs another build, and nothing was shown yet: reloads at once, rather than offering
+   * to. The reload gets the server's build from the native app or the service worker; if they can't
+   * (offline, a download failed), the old page comes back and shows the banner.
+   */
+  private static reloadOnce() {
+    try {
+      if (sessionStorage.getItem(RELOADED_KEY) !== null) return;
+      sessionStorage.setItem(RELOADED_KEY, "1");
+    } catch {
+      // Not remembered across the reload: it could loop.
+      return;
+    }
+    location.reload();
+  }
+
+  /** The server took this build: a later upgrade may reload again. */
+  private static forgetReload() {
+    try {
+      sessionStorage.removeItem(RELOADED_KEY);
+    } catch {
+      // Nothing was stored.
+    }
+  }
+
   private static check() {
     Auth.checkInProgress = true;
     const timeout = new AbortController();
     const timer = setTimeout(() => timeout.abort(), CHECK_TIMEOUT_MS);
     ApiEndpoints.Session.call({}, { signal: timeout.signal })
       .then((output) => {
+        Auth.forgetReload();
         Auth.unreachable = false;
         Auth.setAccounts(output.accounts);
         const tab = TabAccount.get();
@@ -159,7 +187,10 @@ export class Auth {
         }
       })
       .catch((err: unknown) => {
-        if (Api.outdated) return;
+        if (Api.outdated) {
+          if (Auth.username === undefined) Auth.reloadOnce();
+          return;
+        }
         const lastUser = TabAccount.get();
         const cantReach = err instanceof ApiError && (err.kind === ApiErrorKind.UNREACHABLE || err.kind === ApiErrorKind.BAD_RESPONSE);
         if (cantReach && lastUser && Auth.username === undefined) {

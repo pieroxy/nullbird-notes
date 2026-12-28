@@ -142,9 +142,11 @@ The steps are the same on both platforms. Only the loading mechanism differs (se
 1. Open the installed copy right away, without waiting for the network, so the app starts offline.
 2. In the background, fetch the manifest. If `build` changed, download the new copy as in steps 3–4,
    and keep it ready next to the current one.
-3. **The switch.** After a server upgrade, the old copy's API calls get a 409. The web app shows its
-   "out of date" banner, and "Reload" reloads the page. On that reload the app serves the new copy. If
-   it isn't fully downloaded yet, the app finishes downloading it first. No bridge is needed.
+3. **The switch.** After a server upgrade, the old copy's API calls get a 409. If that's the first
+   call, before anything is shown (the app opened after the upgrade), the web app reloads at once,
+   once per tab; otherwise it shows its "out of date" banner, and "Reload" reloads the page. On that
+   reload the app serves the new copy. If it isn't fully downloaded yet, the app finishes downloading
+   it first; if that fails, the old copy loads again and shows the banner. No bridge is needed.
 4. Delete the previous copy once the new one has loaded.
 
 The app also switches when it's opened and a newer copy is ready.
