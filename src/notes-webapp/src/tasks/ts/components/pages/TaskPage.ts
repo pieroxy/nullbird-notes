@@ -13,6 +13,7 @@ import { Endpoints } from "../../../../common/ts/utils/navigation/Endpoints";
 import { session } from "../../sync/Session";
 import { Tasks } from "../../sync/Tasks";
 import { descendants, hasButton, ListButton, listButtons, ROOT, SHOW_CLEAR, SHOW_HIDE, SHOW_REOPEN, TaskNode, WhenDone } from "../../sync/TaskTree";
+import { dueParts, isDue } from "../../utils/Due";
 import { loadHiddenDone, saveHiddenDone } from "../../utils/HiddenDone";
 import { MoveTarget, moveTargets } from "../../utils/MoveTargets";
 import { goTo, goUp, openedFrom, TaskMode, taskPath } from "../../utils/navigation/TaskRoute";
@@ -231,6 +232,7 @@ export class TaskPage extends AbstractPage<TaskPageAttrs> {
             m.redraw.sync();
           },
         })),
+        dueSection(tasks, node),
         this.listing || node.children.length > 0 || node.whenDone ? listSettings(tasks, node) : null,
         m(".taskactions", [
           m("button.secondary", { type: "button", onclick: () => (this.moving = true) }, "Move to…"),
@@ -287,6 +289,25 @@ export class TaskPage extends AbstractPage<TaskPageAttrs> {
 function starButton(tasks: Tasks, node: TaskNode): m.Children {
   const starred = node.starred;
   return iconButton("star", starred ? "Unstar" : "Star", () => tasks.setStarred(node.id, !starred), "starbutton" + (starred ? ".starred" : ""));
+}
+
+/** Its due date, and time if it has one, with the browser's own pickers. */
+function dueSection(tasks: Tasks, node: TaskNode): m.Children {
+  const { date, time } = node.due ? dueParts(node.due) : { date: "", time: undefined };
+  const set = (day: string, at: string | undefined) => {
+    const due = day + (at ? "T" + at.slice(0, 5) : "");
+    if (day === "") tasks.setDue(node.id, undefined);
+    else if (isDue(due)) tasks.setDue(node.id, due);
+  };
+  const value = (e: Event) => (e.target as HTMLInputElement).value;
+  return m(".taskdates", m(".taskproperty", [
+    m("label", { for: "taskdue" }, "Due"),
+    m(".dueinputs", [
+      m("input#taskdue", { type: "date", value: date, onchange: (e: Event) => set(value(e), time) }),
+      date ? m("input", { type: "time", value: time ?? "", "aria-label": "Due time (optional)", onchange: (e: Event) => set(date, value(e)) }) : null,
+      date ? iconButton("x", "Remove the due date", () => set("", undefined)) : null,
+    ]),
+  ]));
 }
 
 /** To what can be edited, from the page listing the tasks under {@code id}. */

@@ -1,6 +1,7 @@
 import { LocalNote } from "../../../common/ts/sync/LocalNote";
 import { isOn, optionsOf } from "../../../common/ts/sync/Metadata";
 import { isRank } from "../../../common/ts/utils/Rank";
+import { isDue } from "../utils/Due";
 
 /** What a task adds to a note, kept as options, as the server names them (TaskOptions.java). */
 /**
@@ -14,6 +15,8 @@ export const PARENT = "parent";
 export const RANK = "rank";
 /** When it was completed: ISO 8601, in UTC. */
 export const DONE = "done";
+/** When it's due, in local time, wherever the user is: {@code 2026-12-30}, or {@code 2026-12-30T09:00}. */
+export const DUE = "due";
 /** "true", or none. */
 export const STARRED = "starred";
 /** Its place among the starred tasks (see Rank.ts), kept once unstarred: starred again, it's back there. */
@@ -55,6 +58,7 @@ export interface TaskNode {
   rank?: string;
   /** When it was completed; none while it's open. */
   done?: string;
+  due?: string;
   starred: boolean;
   starredRank?: string;
   /** Its mail-to-task address's ID, if it has one. */
@@ -81,9 +85,10 @@ export function taskTree(tasks: Iterable<LocalNote>): TaskTree {
   const byId = new Map<string, TaskNode>();
   const parentIds = new Map<string, string>();
   for (const task of tasks) {
-    const { [PARENT]: parent, [RANK]: rank, [DONE]: done, [STARRED]: starred, [STARRED_RANK]: starredRank, [MAIL]: mail, [WHEN_DONE]: whenDone } = optionsOf(task);
+    const { [PARENT]: parent, [RANK]: rank, [DONE]: done, [DUE]: due, [STARRED]: starred, [STARRED_RANK]: starredRank, [MAIL]: mail, [WHEN_DONE]: whenDone } = optionsOf(task);
     byId.set(task.id, {
       id: task.id, task, rank: rank !== undefined && isRank(rank) ? rank : undefined, done, mail,
+      due: due !== undefined && isDue(due) ? due : undefined,
       starred: starred === "true", starredRank: starredRank !== undefined && isRank(starredRank) ? starredRank : undefined,
       whenDone: whenDone === "move" || whenDone === "expire" || whenDone === "delete" ? whenDone : undefined, children: [],
     });

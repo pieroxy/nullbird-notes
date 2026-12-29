@@ -7,6 +7,8 @@ export const TASK_MODE_ROUTE = "/task/:id/:mode";
 /** The starred tasks, on narrow screens: wide ones have them in the sidebar. */
 export const STARRED_ROUTE = "/starred";
 export const SEARCH_ROUTE = "/search";
+/** The open tasks due today or before. */
+export const TODAY_ROUTE = "/today";
 
 /** "edit": what can be edited, whatever is under it. "text": its text, in the editor. */
 export type TaskMode = "edit" | "text";

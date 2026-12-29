@@ -189,6 +189,24 @@ describe("Tasks", () => {
     await until(() => shown(laptop) === "Food(Milk(Oat) Eggs) Bills");
   });
 
+  test("due by a day: open ones by date and time, at any level, not under a task done; those asked for even done", async () => {
+    const { laptop, phone, food, milk, oat, eggs, bills } = await twoDevices();
+    const now = new Date(2026, 11, 30, 12, 0);
+    const due = (also?: Set<string>) => phone.tasks.dueBy(now, also).map((n) => n.task.text).join(" ");
+    laptop.tasks.setDue(bills, "2026-12-30");
+    laptop.tasks.setDue(eggs, "2026-12-30T18:00");
+    laptop.tasks.setDue(oat, "2026-12-29");
+    laptop.tasks.setDue(food, "2026-12-31");
+    await until(() => due() === "Oat Eggs Bills");
+    laptop.tasks.complete(milk);
+    await until(() => due() === "Eggs Bills");
+    laptop.tasks.complete(bills);
+    await until(() => due() === "Eggs");
+    expect(due(new Set([bills]))).toBe("Eggs Bills");
+    laptop.tasks.setDue(eggs, undefined);
+    await until(() => due() === "");
+  });
+
   test("starred: the last starred last, in the user's order, back in its place starred again; gone while deleted", async () => {
     const { laptop, phone, milk, eggs, bills } = await twoDevices();
     const starred = ({ tasks }: { tasks: Tasks }) => tasks.starred().map((n) => n.task.text).join(" ");

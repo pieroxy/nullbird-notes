@@ -68,6 +68,12 @@
     background: var(--bg-pane);
   }
 
+  .navcount {
+    margin-left: auto;
+    color: var(--text-muted);
+    font-size: scaled(13px);
+  }
+
   .navitem {
     gap: 10px;
     width: 100%;
@@ -535,6 +541,26 @@
     color: var(--text);
   }
 
+  .taskdue {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    color: var(--text-muted);
+    font-size: scaled(13px);
+
+    // Over .tasklink's.
+    svg.icon {
+      width: 1em;
+      height: 1em;
+      color: inherit;
+      font-size: inherit;
+    }
+
+    &.overdue {
+      color: var(--error);
+    }
+  }
+
   // Stays at the top, over what was found.
   .searchhead {
     position: sticky;
@@ -680,6 +706,29 @@
 
     select {
       max-width: 100%;
+      min-height: 44px;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--bg);
+      color: var(--text);
+      font: inherit;
+    }
+  }
+
+  .taskdates {
+    margin-top: 8px;
+    padding: 12px 8px;
+    border-top: 1px solid var(--border);
+  }
+
+  .dueinputs {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+
+    input {
       min-height: 44px;
       padding: 8px 10px;
       border: 1px solid var(--border);

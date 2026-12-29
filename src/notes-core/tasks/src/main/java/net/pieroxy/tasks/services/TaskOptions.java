@@ -15,6 +15,8 @@ public final class TaskOptions {
   public static final String RANK = "rank";
   /** When it was completed, in UTC (ISO 8601); absent while it's open. */
   public static final String DONE = "done";
+  /** When it's due, in the user's local time, wherever they are: {@code 2026-12-30}, or {@code 2026-12-30T09:00}. */
+  public static final String DUE = "due";
   /** "true", or absent. */
   public static final String STARRED = "starred";
   /**

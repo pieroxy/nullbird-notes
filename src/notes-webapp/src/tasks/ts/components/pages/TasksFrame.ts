@@ -8,7 +8,8 @@ import { Endpoints } from "../../../../common/ts/utils/navigation/Endpoints";
 import { session } from "../../sync/Session";
 import { DeletedTask, Tasks } from "../../sync/Tasks";
 import { tasksApp } from "../../TasksApp";
-import { SEARCH_ROUTE, STARRED_ROUTE } from "../../utils/navigation/TaskRoute";
+import { startDueClock } from "../../utils/Due";
+import { SEARCH_ROUTE, STARRED_ROUTE, TODAY_ROUTE } from "../../utils/navigation/TaskRoute";
 import { openSearch } from "../../utils/SearchState";
 import { starredList } from "../StarredList";
 
@@ -18,6 +19,7 @@ export function openTasks() {
   if (!username) return;
   tasksApp.open(username);
   refreshFontsOnce();
+  startDueClock();
 }
 
 /** The tasks, once they're open. */
@@ -71,6 +73,7 @@ function sidebar(): m.Children {
   return m("nav.taskssidebar", { "aria-label": "Tasks" }, [
     syncStatus("left"),
     navLink("house", "Home", Endpoints.HOME),
+    navLink("calendar-check", "Today", TODAY_ROUTE, undefined, tasks ? tasks.dueBy(new Date()).length : 0),
     searchLink(),
     m("hr"),
     tasks ? starredList(tasks) : null,
@@ -85,16 +88,18 @@ function sidebar(): m.Children {
 function bottomBar(): m.Children {
   return m("nav.tasksbottombar", { "aria-label": "Tasks" }, [
     navLink("house", "Home", Endpoints.HOME),
+    navLink("calendar-check", "Today", TODAY_ROUTE),
     searchLink(),
     navLink("star", "Starred", STARRED_ROUTE),
     navLink("user-round-cog", "Settings", Endpoints.ACCOUNT),
   ]);
 }
 
-function navLink(name: IconName, label: string, path: string, onclick?: (e: MouseEvent) => void): m.Children {
+/** @param count shown after the label, if any. */
+function navLink(name: IconName, label: string, path: string, onclick?: (e: MouseEvent) => void, count = 0): m.Children {
   const current = m.route.get() === path;
   return m(m.route.Link, { href: path, onclick, class: "navitem" + (current ? " current" : ""), title: label, "aria-current": current ? "page" : undefined },
-    [icon(name), m("span", label)]);
+    [icon(name), m("span", label), count > 0 ? m("span.navcount", { "aria-label": count + " due" }, count) : null]);
 }
 
 /** Also when it's the page already: to its field. */

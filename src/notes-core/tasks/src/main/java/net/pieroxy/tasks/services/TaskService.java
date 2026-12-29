@@ -16,6 +16,8 @@ import net.pieroxy.nullbird.sync.RejectReason;
 import java.io.IOException;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -277,11 +279,23 @@ public class TaskService extends SyncService {
       case TaskOptions.PARENT -> !value.equals(TaskOptions.ROOT) && UserNoteStore.NOTE_ID_PATTERN.matcher(value).matches();
       case TaskOptions.RANK, TaskOptions.STARRED_RANK -> RANK_PATTERN.matcher(value).matches();
       case TaskOptions.DONE -> isInstant(value);
+      case TaskOptions.DUE -> isDue(value);
       case TaskOptions.STARRED -> value.equals("true");
       case TaskOptions.WHEN_DONE -> TaskOptions.WHEN_DONE_VALUES.contains(value);
       default -> !TaskOptions.BUTTONS.contains(key) || value.equals("true");
     };
     return valid ? null : "Invalid value for option " + key + ".";
+  }
+
+  private static boolean isDue(String value) {
+    try {
+      if (value.length() == 10) LocalDate.parse(value);
+      else if (value.length() == 16) LocalDateTime.parse(value);
+      else return false;
+      return true;
+    } catch (DateTimeParseException e) {
+      return false;
+    }
   }
 
   private static boolean isInstant(String value) {

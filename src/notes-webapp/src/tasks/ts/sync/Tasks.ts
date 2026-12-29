@@ -2,8 +2,9 @@ import { optionsOf } from "../../../common/ts/sync/Metadata";
 import { SyncEngine } from "../../../common/ts/sync/SyncEngine";
 import { rankAfter, ranksToPlace } from "../../../common/ts/utils/Rank";
 import {
-  compareStarred, descendants, DONE, ListButton, MAIL, PARENT, RANK, ROOT, STARRED, STARRED_RANK, TaskNode, TaskTree, taskTree, WHEN_DONE, WhenDone,
+  compareStarred, descendants, DONE, DUE, ListButton, MAIL, PARENT, RANK, ROOT, STARRED, STARRED_RANK, TaskNode, TaskTree, taskTree, WHEN_DONE, WhenDone,
 } from "./TaskTree";
+import { compareDue, isDueBy } from "../utils/Due";
 import { ListedTask } from "../utils/TaskList";
 
 /** How long a completed task stays, where they expire: as the server has it (TaskService.java). */
@@ -214,6 +215,31 @@ export class Tasks {
       if (id === ROOT && optionsOf(task.task)[PARENT] !== undefined) return false;
       return [task, ...descendants(task)].every(({ done }) => Date.parse(done!) <= before);
     });
+  }
+
+  /** None: it has no due date any more. */
+  setDue(id: string, due: string | undefined) {
+    this.engine.setOptionValue(id, DUE, due);
+  }
+
+  /**
+   * The open tasks due today or before, at any level, by date and time, but not those under a task
+   * done: they're out of sight.
+   *
+   * @param also those of them to show even done: those done just now, say.
+   */
+  dueBy(now: Date, also: Set<string> = new Set()): TaskNode[] {
+    const found: TaskNode[] = [];
+    const visit = (nodes: TaskNode[]) => {
+      for (const node of nodes) {
+        if (node.done !== undefined && !also.has(node.id)) continue;
+        if (node.due !== undefined && isDueBy(node.due, now)) found.push(node);
+        if (node.done === undefined) visit(node.children);
+      }
+    };
+    visit(this.tree().roots);
+    // Stable: the same day and time, in the lists' order.
+    return found.sort((a, b) => compareDue(a.due!, b.due!));
   }
 
   setWhenDone(id: string, whenDone: WhenDone) {
