@@ -45,7 +45,7 @@ public class TasksWebApp implements WebApp {
 
   @Override
   public List<Class<? extends Service>> services() {
-    return List.of(TaskService.class);
+    return List.of(TaskService.class, MailToTaskService.class);
   }
 
   @Override

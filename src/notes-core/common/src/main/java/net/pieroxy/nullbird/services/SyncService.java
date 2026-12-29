@@ -84,7 +84,6 @@ public class SyncService implements Service {
   public static final int MAX_OPTIONS = 32;
   static final int MAX_OPTION_VALUE_LENGTH = 256;
   private static final Pattern OPTION_KEY_PATTERN = Pattern.compile("[A-Za-z0-9-]{1,64}");
-  private static final String PUBLISHED_BY_SERVER = "The " + NoteOptions.PUBLISHED + " option changes by publishing the note.";
 
   private final String folder;
   private final int changesPageSize;
@@ -180,6 +179,15 @@ public class SyncService implements Service {
       if (tags.equals(head.tags()) && options.equals(head.options())) return applied(change.changeId(), head);
       return applied(change.changeId(), store.commitMeta(head.id(), write));
     }
+  }
+
+  /** Options only the server changes, by an API of their own: refused from clients, left out of a conflict's copy. */
+  protected Set<String> serverOptions() {
+    return Set.of(NoteOptions.PUBLISHED);
+  }
+
+  private static String byServer(String key) {
+    return "The " + key + " option is changed by the server only.";
   }
 
   /**
@@ -503,7 +511,7 @@ public class SyncService implements Service {
       if (change.setOptions().size() > MAX_OPTIONS) return "At most " + MAX_OPTIONS + " options.";
       for (Map.Entry<String, String> option : change.setOptions().entrySet()) {
         if (!isValidOptionKey(option.getKey())) return "Invalid option name.";
-        if (NoteOptions.PUBLISHED.equals(option.getKey())) return PUBLISHED_BY_SERVER;
+        if (serverOptions().contains(option.getKey())) return byServer(option.getKey());
         if (option.getValue() == null || option.getValue().length() > MAX_OPTION_VALUE_LENGTH) return "Invalid value for option " + option.getKey() + ".";
         String invalid = invalidOption(option.getKey(), option.getValue());
         if (invalid != null) return invalid;
@@ -513,7 +521,7 @@ public class SyncService implements Service {
       if (change.unsetOptions().size() > MAX_OPTIONS) return "At most " + MAX_OPTIONS + " options.";
       for (String key : change.unsetOptions()) {
         if (!isValidOptionKey(key)) return "Invalid option name.";
-        if (NoteOptions.PUBLISHED.equals(key)) return PUBLISHED_BY_SERVER;
+        if (serverOptions().contains(key)) return byServer(key);
       }
     }
     return null;
@@ -666,15 +674,15 @@ public class SyncService implements Service {
   }
 
   /**
-   * A new note with {@code text}, the tags and options of {@code head}, unpublished, and its dates:
+   * A new note with {@code text}, the tags and options of {@code head} but the {@link #serverOptions}, and its dates:
    * where {@code head} was in a list sorted by date.
    *
    * @return its ID.
    */
-  private static String copy(UserNoteStore store, NoteMeta head, String text) throws IOException {
+  private String copy(UserNoteStore store, NoteMeta head, String text) throws IOException {
     String id = UUID.randomUUID().toString();
     Map<String, String> options = new HashMap<>(head.options());
-    options.remove(NoteOptions.PUBLISHED);
+    options.keySet().removeAll(serverOptions());
     Revision made = store.readRevision(head.id(), head.revision());
     try {
       store.importNote(id, new NoteWrite(text, false, null, made == null ? null : made.deviceId(), null, head.tags(), options),

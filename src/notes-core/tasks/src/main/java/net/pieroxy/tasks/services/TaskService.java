@@ -2,6 +2,7 @@ package net.pieroxy.tasks.services;
 
 import net.pieroxy.nullbird.services.IServiceProvider;
 import net.pieroxy.nullbird.services.SyncService;
+import net.pieroxy.nullbird.storage.MetaWrite;
 import net.pieroxy.nullbird.storage.NoteMeta;
 import net.pieroxy.nullbird.storage.NoteWrite;
 import net.pieroxy.nullbird.storage.StaleRevisionException;
@@ -46,6 +47,16 @@ public class TaskService extends SyncService {
 
   private ScheduledExecutorService cleaner;
 
+  /**
+   * Where each mail-to-task address goes, by ID; built on the first lookup (see {@link #findMail}).
+   * Its own lock, never held while taking a store's: building it takes them.
+   */
+  private final Object mailLock = new Object();
+  private Map<String, MailTarget> mails;
+
+  /** @param taskId {@link TaskOptions#ROOT} for the top level. */
+  public record MailTarget(String username, String taskId) {}
+
   public TaskService() {
     super(FOLDER);
   }
@@ -72,6 +83,102 @@ public class TaskService extends SyncService {
     } catch (IOException | StaleRevisionException | RuntimeException e) {
       LOGGER.log(Level.SEVERE, "Could not make the root task of " + username + ": no settings for their home page", e);
     }
+  }
+
+  @Override
+  protected Set<String> serverOptions() {
+    return Set.of(TaskOptions.MAIL);
+  }
+
+  /**
+   * Gives the task a mail-to-task address, or keeps the one it has.
+   *
+   * @return its ID; null if there's no such task, or it's deleted.
+   */
+  public String enableMail(String username, String taskId) throws IOException {
+    UserNoteStore store = noteStores.getStore(username);
+    String id;
+    synchronized (store) {
+      NoteMeta head = store.get(taskId);
+      if (head == null || head.deleted()) return null;
+      String old = head.options().get(TaskOptions.MAIL);
+      if (old != null) return old;
+      id = UUID.randomUUID().toString();
+      store.commitMeta(taskId, new MetaWrite(null, null, null, null, Map.of(TaskOptions.MAIL, id), null));
+    }
+    synchronized (mailLock) {
+      if (mails != null) mails.put(id, new MailTarget(username, taskId));
+    }
+    return id;
+  }
+
+  /** Its address stops working: one enabled again is another. @return false if there's no such task. */
+  public boolean disableMail(String username, String taskId) throws IOException {
+    UserNoteStore store = noteStores.getStore(username);
+    String old;
+    synchronized (store) {
+      NoteMeta head = store.get(taskId);
+      if (head == null) return false;
+      old = head.options().get(TaskOptions.MAIL);
+      if (old == null) return true;
+      store.commitMeta(taskId, new MetaWrite(null, null, null, null, null, List.of(TaskOptions.MAIL)));
+    }
+    synchronized (mailLock) {
+      if (mails != null) mails.remove(old);
+    }
+    return true;
+  }
+
+  /**
+   * The task mail to {@code id} goes under, checked against the task as it is now: the index may
+   * still have a deleted one, or one whose address changed. Whether its user still exists is the
+   * caller's to check.
+   *
+   * @return null if there's none.
+   */
+  public MailTarget findMail(String id) throws IOException {
+    MailTarget target;
+    synchronized (mailLock) {
+      if (mails == null) mails = indexMails();
+      target = mails.get(id);
+    }
+    if (target == null) return null;
+    UserNoteStore store = noteStores.getStore(target.username());
+    synchronized (store) {
+      NoteMeta meta = store.get(target.taskId());
+      return meta == null || meta.deleted() || !id.equals(meta.options().get(TaskOptions.MAIL)) ? null : target;
+    }
+  }
+
+  private Map<String, MailTarget> indexMails() throws IOException {
+    Map<String, MailTarget> index = new HashMap<>();
+    for (String username : noteStores.usernamesWithData()) {
+      UserNoteStore store = noteStores.getStore(username);
+      synchronized (store) {
+        for (NoteMeta task : store.list()) {
+          String id = task.options().get(TaskOptions.MAIL);
+          if (id != null) index.put(id, new MailTarget(username, task.id()));
+        }
+      }
+    }
+    return index;
+  }
+
+  /**
+   * A new task, open, with {@code text}, under {@code parentId}: with no rank, after those that have
+   * one (see TaskTree.ts).
+   *
+   * @return its ID.
+   */
+  public String addMailed(String username, String parentId, String text) throws IOException {
+    String id = UUID.randomUUID().toString();
+    Map<String, String> options = TaskOptions.ROOT.equals(parentId) ? Map.of() : Map.of(TaskOptions.PARENT, parentId);
+    try {
+      noteStores.getStore(username).commit(id, 0, new NoteWrite(text, false, null, "mail", null, null, options));
+    } catch (StaleRevisionException e) {
+      throw new IllegalStateException("A new task's ID was taken", e);
+    }
+    return id;
   }
 
   /** The root task has options only: no text, and it can't be deleted. */

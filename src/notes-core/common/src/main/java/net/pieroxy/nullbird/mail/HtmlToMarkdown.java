@@ -1,4 +1,4 @@
-package net.pieroxy.notes.mail;
+package net.pieroxy.nullbird.mail;
 
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Element;

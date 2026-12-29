@@ -1,8 +1,8 @@
 import { LocalNote } from "../../../common/ts/sync/LocalNote";
 import { ROOT, TaskNode, taskTree } from "../../ts/sync/TaskTree";
 
-function task(id: string, options: { [key: string]: string } = {}): LocalNote {
-  return { id, text: id, info: { options } } as unknown as LocalNote;
+function task(id: string, options: { [key: string]: string } = {}, createdAt = 0): LocalNote {
+  return { id, text: id, info: { options, createdAt } } as unknown as LocalNote;
 }
 
 /** "a(b c)": b and c under a. */
@@ -15,6 +15,10 @@ const tree = (...tasks: LocalNote[]) => shown(taskTree(tasks).roots);
 describe("TaskTree", () => {
   test("in the user's order: by rank, then those without one, or a bad one", () => {
     expect(tree(task("a"), task("b", { rank: "k" }), task("c", { rank: "V" }), task("d", { rank: "a0" }), task("e", { rank: "V" }))).toBe("c e b a d");
+  });
+
+  test("those without a rank in the order they were created, then by ID", () => {
+    expect(tree(task("a", {}, 3), task("b", {}, 1), task("c", { rank: "V" }, 9), task("d", {}, 3))).toBe("c b a d");
   });
 
   test("subtasks at any level", () => {

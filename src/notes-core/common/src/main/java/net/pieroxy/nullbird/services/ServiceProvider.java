@@ -40,6 +40,7 @@ public class ServiceProvider implements IServiceProvider {
       service.start();
       startedInOrder.add(service);
     }
+    for (Service service : startedInOrder) service.allStarted();
   }
 
   public void destroy() {

@@ -65,7 +65,7 @@ public class TaskServiceTest {
     NoteStoreService users = new NoteStoreService();
     service = new TaskService();
     ServiceProvider provider = new ServiceProvider(settings, new SessionService(), new ClientGuardService(), users, service,
-        new FontService(), new WebServerService(new TasksWebApp()), new SecondFactorService(), new BackupService(), new MailInService());
+        new FontService(), new WebServerService(new TasksWebApp()), new SecondFactorService(), new BackupService(), new MailInService(), new MailToTaskService());
     users.init(provider);
     service.init(provider);
     stores = users.forApp(TaskService.FOLDER);

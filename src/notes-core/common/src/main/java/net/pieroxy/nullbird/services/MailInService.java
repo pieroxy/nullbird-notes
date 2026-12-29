@@ -10,8 +10,12 @@ import java.io.IOException;
 import java.net.BindException;
 import java.security.GeneralSecurityException;
 import java.security.cert.X509Certificate;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.logging.Logger;
 
 /**
@@ -19,8 +23,8 @@ import java.util.logging.Logger;
  * restarted when an admin changes it. A listener that can't start (port in use, unreadable
  * certificate) doesn't stop the rest of the server: the admin sees why.
  * <p>
- * Who the mail is for, and what becomes of it, is up to the {@link MailHandler} another service
- * sets: until then, senders are told to try again later.
+ * Who the mail is for, and what becomes of it, is up to the {@link MailHandler}s the apps add:
+ * until every service is started, senders are told to try again later.
  */
 public class MailInService implements Service {
   private final static Logger LOGGER = Logger.getLogger(MailInService.class.getName());
@@ -36,40 +40,62 @@ public class MailInService implements Service {
    */
   public record Status(MailInConfiguration config, int port, String error, String certSubject, Long certNotAfter) {}
 
-  private static final MailHandler NOT_READY = new MailHandler() {
+  /** One per app: each recipient is one app's, its address unique to it. */
+  private final List<MailHandler> handlers = new CopyOnWriteArrayList<>();
+  /** Every app's handler is there: before, a recipient unknown may be the next one's. */
+  private volatile boolean ready;
+  /** To the handlers there by then: the server may be listening already when they are. */
+  private final MailHandler toHandlers = new MailHandler() {
     @Override
     public boolean knowsRecipient(String address) throws TryLaterException {
-      throw new TryLaterException("This server is starting, try again later");
+      if (!ready) throw new TryLaterException("This server is starting, try again later");
+      return handlerOf(address) != null;
     }
 
-    @Override
-    public void deliver(ReceivedMail mail) throws IOException {
-      throw new IOException("The server is starting");
-    }
-  };
-
-  private volatile MailHandler handler = NOT_READY;
-  /** To the handler set by then: the server may be listening already when it is. */
-  private final MailHandler toHandler = new MailHandler() {
-    @Override
-    public boolean knowsRecipient(String address) throws TryLaterException {
-      return handler.knowsRecipient(address);
-    }
-
+    /** To each handler, its recipients: one deleted since RCPT TO is none's. */
     @Override
     public void deliver(ReceivedMail mail) throws RefusedException, IOException {
-      handler.deliver(mail);
+      if (!ready) throw new IOException("The server is starting");
+      Map<MailHandler, List<String>> recipients = new LinkedHashMap<>();
+      for (String recipient : mail.recipients()) {
+        handlers.stream().filter(h -> knows(h, recipient)).findFirst()
+            .ifPresent(handler -> recipients.computeIfAbsent(handler, h -> new ArrayList<>()).add(recipient));
+      }
+      for (Map.Entry<MailHandler, List<String>> each : recipients.entrySet()) {
+        each.getKey().deliver(new ReceivedMail(mail.clientIp(), mail.helo(), mail.mailFrom(), each.getValue(), mail.content()));
+      }
     }
   };
+
+  /** @throws TryLaterException from the handler knowing it. */
+  private MailHandler handlerOf(String address) throws MailHandler.TryLaterException {
+    for (MailHandler handler : handlers) if (handler.knowsRecipient(address)) return handler;
+    return null;
+  }
+
+  /** Over its limit since RCPT TO, it still knows it: accepted then, delivered now. */
+  private static boolean knows(MailHandler handler, String address) {
+    try {
+      return handler.knowsRecipient(address);
+    } catch (MailHandler.TryLaterException e) {
+      return true;
+    }
+  }
+
   private SettingsService settings;
   private MailInConfiguration config;
   private SmtpServer server;
   private TlsContextProvider tls;
   private String error;
 
-  /** To call from {@link Service#init}: what mail received from now on goes to. */
-  public void setHandler(MailHandler handler) {
-    this.handler = handler;
+  /** To call from {@link Service#init}: one of the apps that mail received goes to. */
+  public void addHandler(MailHandler handler) {
+    handlers.add(handler);
+  }
+
+  @Override
+  public void allStarted() {
+    ready = true;
   }
 
   @Override
@@ -148,7 +174,7 @@ public class MailInService implements Service {
       }
     }
     try {
-      server = new SmtpServer(wanted, wantedTls, toHandler);
+      server = new SmtpServer(wanted, wantedTls, toHandlers);
     } catch (BindException e) {
       boolean privileged = wanted.getSmtpPort() < 1024 && String.valueOf(e.getMessage()).contains("Permission denied");
       return "Can't listen on " + where + ": " + e.getMessage()

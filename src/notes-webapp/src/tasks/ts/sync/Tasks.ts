@@ -2,7 +2,7 @@ import { optionsOf } from "../../../common/ts/sync/Metadata";
 import { SyncEngine } from "../../../common/ts/sync/SyncEngine";
 import { rankAfter, ranksToPlace } from "../../../common/ts/utils/Rank";
 import {
-  compareStarred, descendants, DONE, ListButton, PARENT, RANK, ROOT, STARRED, STARRED_RANK, TaskNode, TaskTree, taskTree, WHEN_DONE, WhenDone,
+  compareStarred, descendants, DONE, ListButton, MAIL, PARENT, RANK, ROOT, STARRED, STARRED_RANK, TaskNode, TaskTree, taskTree, WHEN_DONE, WhenDone,
 } from "./TaskTree";
 import { ListedTask } from "../utils/TaskList";
 
@@ -168,7 +168,11 @@ export class Tasks {
   delete(...ids: string[]): DeletedTask[] {
     const { byId } = this.tree();
     const nodes = new Set(ids.map((id) => byId.get(id)).filter((node) => node !== undefined).flatMap((node) => [node, ...descendants(node)]));
-    const deleted = [...nodes].map(({ id, task }) => ({ id, text: task.text, options: optionsOf(task) }));
+    // Not its address: the server's to set, and kept with the task it restores.
+    const deleted = [...nodes].map(({ id, task }) => {
+      const { [MAIL]: _mail, ...options } = optionsOf(task);
+      return { id, text: task.text, options };
+    });
     for (const { id } of deleted) this.engine.delete(id);
     return deleted;
   }

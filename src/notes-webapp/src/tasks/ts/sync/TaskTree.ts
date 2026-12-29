@@ -18,6 +18,8 @@ export const DONE = "done";
 export const STARRED = "starred";
 /** Its place among the starred tasks (see Rank.ts), kept once unstarred: starred again, it's back there. */
 export const STARRED_RANK = "starredRank";
+/** Its mail-to-task address's ID: mail to it adds a task under it. The server's only to change (SetTaskMail). */
+export const MAIL = "mail";
 /** What becomes of the tasks right under it once completed (see {@link WhenDone}). */
 export const WHEN_DONE = "whenDone";
 
@@ -55,6 +57,8 @@ export interface TaskNode {
   done?: string;
   starred: boolean;
   starredRank?: string;
+  /** Its mail-to-task address's ID, if it has one. */
+  mail?: string;
   whenDone: WhenDone;
   children: TaskNode[];
 }
@@ -77,9 +81,9 @@ export function taskTree(tasks: Iterable<LocalNote>): TaskTree {
   const byId = new Map<string, TaskNode>();
   const parentIds = new Map<string, string>();
   for (const task of tasks) {
-    const { [PARENT]: parent, [RANK]: rank, [DONE]: done, [STARRED]: starred, [STARRED_RANK]: starredRank, [WHEN_DONE]: whenDone } = optionsOf(task);
+    const { [PARENT]: parent, [RANK]: rank, [DONE]: done, [STARRED]: starred, [STARRED_RANK]: starredRank, [MAIL]: mail, [WHEN_DONE]: whenDone } = optionsOf(task);
     byId.set(task.id, {
-      id: task.id, task, rank: rank !== undefined && isRank(rank) ? rank : undefined, done,
+      id: task.id, task, rank: rank !== undefined && isRank(rank) ? rank : undefined, done, mail,
       starred: starred === "true", starredRank: starredRank !== undefined && isRank(starredRank) ? starredRank : undefined,
       whenDone: whenDone === "move" || whenDone === "expire" || whenDone === "delete" ? whenDone : undefined, children: [],
     });
@@ -113,7 +117,10 @@ function breaksLoop(id: string, parentIds: Map<string, string>): boolean {
   return false;
 }
 
-/** By rank, those without one last. Equal ranks, set on two devices at once, go by ID: the same everywhere. */
+/**
+ * By rank, those without one last, in the order they were created (by mail, say). Equal ranks, set on
+ * two devices at once, go by ID: the same everywhere.
+ */
 function compare(a: TaskNode, b: TaskNode): number {
   return compareRanks(a, b, a.rank, b.rank);
 }
@@ -129,6 +136,10 @@ function compareRanks(a: TaskNode, b: TaskNode, rankA: string | undefined, rankB
     if (rankB === undefined) return -1;
     return rankA < rankB ? -1 : 1;
   }
+  // Those not on the server yet have no date, and a rank.
+  const createdA = a.task.info?.createdAt ?? 0;
+  const createdB = b.task.info?.createdAt ?? 0;
+  if (rankA === undefined && createdA !== createdB) return createdA - createdB;
   return a.id < b.id ? -1 : 1;
 }
 

@@ -26,6 +26,7 @@ import net.pieroxy.nullbird.services.SettingsService;
 import net.pieroxy.nullbird.services.WebServerService;
 import net.pieroxy.nullbird.utils.BuildInfo;
 import net.pieroxy.nullbird.services.WebApp;
+import net.pieroxy.tasks.services.MailToTaskService;
 import net.pieroxy.tasks.services.TaskService;
 import net.pieroxy.tasks.services.TasksWebApp;
 
@@ -121,7 +122,7 @@ class TestServer implements AutoCloseable {
       config.setSecureCookie(false);
       ServiceProvider services = new ServiceProvider(new SettingsService(config, credentialsPath, new File(dir, "data")), new SessionService(),
           new ClientGuardService(), new NoteStoreService(), new NoteService(), new TaskService(), new ImportService(), new FontService(), new WebServerService(new NotesWebApp(), new TasksWebApp()),
-          new SecondFactorService(), new BackupService(), new MailInService(), new MailToNoteService(), GuideService.none());
+          new SecondFactorService(), new BackupService(), new MailInService(), new MailToNoteService(), new MailToTaskService(), GuideService.none());
       try {
         services.init();
         return services;

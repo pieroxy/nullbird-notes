@@ -17,6 +17,11 @@ public final class TaskOptions {
   public static final String DONE = "done";
   /** "true", or absent. */
   public static final String STARRED = "starred";
+  /**
+   * Its mail-to-task address's ID, a random UUID: mail to {@code <id>@<domain>} adds a task under it
+   * (see MailToTaskService). Changed by the server only (see TaskService#enableMail).
+   */
+  public static final String MAIL = "mail";
   /** Its place among the starred tasks (see Rank.ts), kept once unstarred: starred again, it's back there. */
   public static final String STARRED_RANK = "starredRank";
 

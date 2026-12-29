@@ -15,6 +15,7 @@ import java.io.IOException;
 import java.io.InputStreamReader;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.Assert.assertEquals;
@@ -60,25 +61,54 @@ public class MailInServiceTest {
     }
   }
 
-  /** Not refused for good: the mail would bounce if it came while the server starts. */
+  /** Not refused for good: the mail would bounce if it came while the server starts, for an app not there yet. */
   @Test
-  public void withoutAHandlerYetSendersAreToldToTryAgainLater() throws IOException {
+  public void untilEveryServiceIsStartedSendersAreToldToTryAgainLater() throws IOException {
+    mailIn.addHandler(handler("someone@example.com", new ArrayList<>()));
     String reply = reply();
     assertTrue(reply, reply.startsWith("450 "));
   }
 
   @Test
-  public void aHandlerSetWhileListeningGetsTheMail() throws IOException {
-    mailIn.setHandler(new MailHandler() {
+  public void aHandlerAddedWhileListeningGetsTheMail() throws IOException {
+    mailIn.addHandler(handler("someone@example.com", new ArrayList<>()));
+    mailIn.allStarted();
+    assertEquals("250 2.1.5 OK", reply());
+  }
+
+  @Test
+  public void eachHandlerGetsItsOwnRecipients() throws Exception {
+    List<List<String>> notes = new ArrayList<>();
+    List<List<String>> tasks = new ArrayList<>();
+    mailIn.addHandler(handler("note@example.com", notes));
+    mailIn.addHandler(handler("task@example.com", tasks));
+    mailIn.allStarted();
+    try (Socket socket = new Socket("127.0.0.1", mailIn.status().port())) {
+      socket.setSoTimeout(5000);
+      BufferedReader in = new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.US_ASCII));
+      in.readLine();
+      for (String command : List.of("HELO test", "MAIL FROM:<a@example.org>", "RCPT TO:<note@example.com>", "RCPT TO:<task@example.com>",
+          "RCPT TO:<nobody@example.com>", "DATA", "Subject: x\r\n\r\nhello\r\n.")) {
+        socket.getOutputStream().write((command + "\r\n").getBytes(StandardCharsets.US_ASCII));
+        in.readLine();
+      }
+    }
+    assertEquals(List.of(List.of("note@example.com")), notes);
+    assertEquals(List.of(List.of("task@example.com")), tasks);
+  }
+
+  /** Knows {@code address} alone, and records the recipients of each mail. */
+  private static MailHandler handler(String address, List<List<String>> received) {
+    return new MailHandler() {
       @Override
-      public boolean knowsRecipient(String address) {
-        return address.equals("someone@example.com");
+      public boolean knowsRecipient(String recipient) {
+        return recipient.equals(address);
       }
 
       @Override
-      public void deliver(ReceivedMail mail) {}
-    });
-
-    assertEquals("250 2.1.5 OK", reply());
+      public void deliver(ReceivedMail mail) {
+        received.add(mail.recipients());
+      }
+    };
   }
 }

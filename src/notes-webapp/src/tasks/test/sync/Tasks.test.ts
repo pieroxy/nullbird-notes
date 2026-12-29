@@ -211,6 +211,13 @@ describe("Tasks", () => {
     await until(() => [laptop, phone].every((d) => starred(d) === "Milk Bills Eggs"));
   });
 
+  test("what undoes a delete leaves the address out: the server's to set, kept with the task", async () => {
+    const { laptop, food } = await twoDevices();
+    laptop.engine.setOptionValue(food, "mail", "6f0c1e7a-1b2c-4d3e-8f90-a1b2c3d4e5f6");
+    const deleted = laptop.tasks.delete(food);
+    expect(deleted.find((task) => task.id === food)!.options).not.toHaveProperty("mail");
+  });
+
   test("undoing a delete brings back what it deleted, and no more", async () => {
     const { laptop, phone, food, eggs, bills } = await twoDevices();
     laptop.tasks.delete(eggs);

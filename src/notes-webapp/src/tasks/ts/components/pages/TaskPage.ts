@@ -21,6 +21,7 @@ import { changed, count, taskName } from "../../utils/TaskText";
 import { AddField } from "../AddField";
 import { MoveDialog } from "../MoveDialog";
 import { OrderedTasks } from "../OrderedTasks";
+import { TaskMailSection } from "../TaskMailSection";
 import { TaskRow } from "../TaskRow";
 import { toggleTask } from "../toggleTask";
 import { frame, notifyDeleted, openedTasks, openTasks } from "./TasksFrame";
@@ -316,6 +317,7 @@ function listSettings(tasks: Tasks, node: TaskNode): m.Children {
       }),
       "Show “" + BUTTON_NAMES[button] + "”",
     ])),
+    m(TaskMailSection, { node }),
   ]);
 }
 

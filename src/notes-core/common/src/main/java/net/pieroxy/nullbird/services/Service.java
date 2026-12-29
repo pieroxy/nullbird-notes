@@ -11,9 +11,10 @@ import java.util.List;
  *   <li>{@link #init(IServiceProvider)} — the argument only exposes the services declared via
  *       {@link #getDependencies()}; anything else throws.
  *   <li>{@link #start()} — every declared dependency is fully started by now.
+ *   <li>{@link #allStarted()} — once every service is started.
  *   <li>{@link #destroy()} — stop cleanly, in reverse start order.
  * </ol>
- * All four are no-ops by default.
+ * All five are no-ops by default.
  */
 public interface Service {
   default List<Class<? extends Service>> getDependencies() {
@@ -23,6 +24,8 @@ public interface Service {
   default void init(IServiceProvider serviceProvider) {}
 
   default void start() {}
+
+  default void allStarted() {}
 
   default void destroy() {}
 }

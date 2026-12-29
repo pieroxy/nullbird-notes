@@ -1,6 +1,5 @@
-package net.pieroxy.notes.mail;
+package net.pieroxy.nullbird.mail;
 
-import net.pieroxy.nullbird.mail.MailHandler;
 
 import org.junit.Test;
 

@@ -1,6 +1,7 @@
 package net.pieroxy.notes.services;
 
-import net.pieroxy.notes.mail.MailNote;
+import net.pieroxy.nullbird.mail.MailNote;
+import net.pieroxy.nullbird.mail.MailsPerDay;
 import net.pieroxy.nullbird.config.MailToNoteAddress;
 import net.pieroxy.nullbird.mail.MailHandler;
 import net.pieroxy.nullbird.services.IServiceProvider;
@@ -18,10 +19,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
-import java.time.LocalDate;
-import java.time.ZoneOffset;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -31,21 +29,18 @@ import java.util.UUID;
 import java.util.logging.Logger;
 
 /**
- * The users' mail-to-note addresses (see {@link MailToNoteAddress}): the only recipients
- * {@link MailInService} accepts mail for. Mail to one becomes a note of its owner (see
- * {@link MailNote}), with its tags.
+ * The users' mail-to-note addresses (see {@link MailToNoteAddress}), Notes' recipients for
+ * {@link MailInService}. Mail to one becomes a note of its owner (see {@link MailNote}), with its tags.
  */
 public class MailToNoteService implements Service, MailHandler {
   private final static Logger LOGGER = Logger.getLogger(MailToNoteService.class.getName());
   public static final int MAX_ADDRESSES = 50;
-  /** Per address and UTC day; counted in memory, so from zero again after a restart. */
+  /** Per address and UTC day (see {@link MailsPerDay}). */
   public static final int MAX_MAILS_PER_DAY = 100;
   private static final String DEVICE_ID = "mail";
 
   private final Clock clock = Clock.systemUTC();
-  /** Today's mails per address ID, the day they're counted for: both guarded by themselves. */
-  private final Map<String, Integer> mailsToday = new HashMap<>();
-  private LocalDate countedDay;
+  private final MailsPerDay mailsPerDay = new MailsPerDay(MAX_MAILS_PER_DAY, clock);
   private SettingsService settings;
   private AppStores noteStores;
   private MailInService mailIn;
@@ -60,7 +55,7 @@ public class MailToNoteService implements Service, MailHandler {
     settings = serviceProvider.getSettingsService();
     noteStores = serviceProvider.getNoteStoreService().forApp(NoteService.FOLDER);
     mailIn = serviceProvider.getMailInService();
-    mailIn.setHandler(this);
+    mailIn.addHandler(this);
   }
 
   /**
@@ -103,28 +98,11 @@ public class MailToNoteService implements Service, MailHandler {
     return at <= 0 ? null : address.substring(0, at).toLowerCase(Locale.ROOT);
   }
 
-  private int mailsToday(String id) {
-    synchronized (mailsToday) {
-      LocalDate today = LocalDate.now(clock.withZone(ZoneOffset.UTC));
-      if (!today.equals(countedDay)) {
-        mailsToday.clear();
-        countedDay = today;
-      }
-      return mailsToday.getOrDefault(id, 0);
-    }
-  }
-
-  private void countMail(String id) {
-    synchronized (mailsToday) {
-      mailsToday.put(id, mailsToday(id) + 1);
-    }
-  }
-
   @Override
   public boolean knowsRecipient(String address) throws TryLaterException {
     String id = idOf(address);
     if (settings.mailToNoteOwner(id) == null) return false;
-    if (mailsToday(id) >= MAX_MAILS_PER_DAY) throw new TryLaterException("This address takes no more mail today, try again later");
+    mailsPerDay.check(id);
     return true;
   }
 
@@ -158,7 +136,7 @@ public class MailToNoteService implements Service, MailHandler {
       } catch (StaleRevisionException e) {
         throw new IllegalStateException("A new note's ID was taken", e);
       }
-      countMail(id);
+      mailsPerDay.add(id);
       LOGGER.info(owner + " received note " + noteId + " by mail to " + shortId + "…, " + size + " bytes");
     }
   }
