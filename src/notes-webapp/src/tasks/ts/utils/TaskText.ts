@@ -2,9 +2,9 @@ import { isMergeMark } from "../../../common/ts/editor/MergeMarks";
 import { titleAndExcerpt } from "../../../common/ts/utils/Title";
 import { TaskNode } from "../sync/TaskTree";
 
-/** A task's name: its text's first line. */
+/** A task's name: its text's first line, a heading's marks aside, as mail's subjects have. */
 export function taskName({ task }: TaskNode): string {
-  return titleAndExcerpt(task.text).title || "Untitled";
+  return titleAndExcerpt(task.text).title.replace(/^#{1,6}\s+/, "") || "Untitled";
 }
 
 /** Whether there's more to a task's text than its name: anything after its first line. Merge marks don't count. */
