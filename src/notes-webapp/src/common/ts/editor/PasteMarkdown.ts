@@ -80,6 +80,7 @@ function styled(node: PasteNode, ctx: Ctx): Ctx {
  * is known (see {@link resolveEscapes}). A private-use character, taken out of the pasted HTML first.
  */
 const MAYBE = "\uE000";
+const MAYBES = /\uE000|&#(?:x0*e000(?![0-9a-f])|0*57344(?!\d));?/gi;
 
 /** Plain text, its characters that could make Markdown marked (see {@link MAYBE}). */
 function escape(text: string): string {
@@ -95,82 +96,94 @@ function escape(text: string): string {
  */
 function resolveEscapes(marked: string): string {
   const text = marked.replaceAll(MAYBE, "");
+  const risky = riskyInContext(text);
   const [first, ...pieces] = marked.split(MAYBE);
   let out = first;
   let at = first.length;
   // Each piece starts with the character marked.
   for (const piece of pieces) {
-    out += (needsEscape(text, at) ? "\\" : "") + piece;
+    out += (needsEscape(text, at, risky) ? "\\" : "") + piece;
     at += piece.length;
   }
   return out;
 }
 
-/** How many brackets opened in {@code text} are still open at its end. Escaped ones don't count. */
-function bracketDepth(text: string): number {
-  let depth = 0;
-  for (let i = 0; i < text.length; i++) {
-    if (text[i - 1] === "\\") continue;
-    if (text[i] === "[") depth++;
-    else if (text[i] === "]") depth = Math.max(0, depth - 1);
-  }
-  return depth;
-}
-
-/** Where the bracket closed at {@code at} opens, from {@code from} on: -1 for none. */
-function openingBracket(text: string, from: number, at: number): number {
-  let depth = 0;
-  for (let i = at - 1; i >= from; i--) {
-    if (text[i - 1] === "\\") continue;
-    if (text[i] === "]") depth++;
-    else if (text[i] === "[" && depth-- === 0) return i;
-  }
-  return -1;
-}
-
 /** Whether the character at {@code at} could make Markdown there, unescaped. */
-function needsEscape(text: string, at: number): boolean {
-  const char = text[at];
+function needsEscape(text: string, at: number, risky: Set<number>): boolean {
   const before = text[at - 1] ?? "\n";
   const after = text[at + 1] ?? "\n";
-  const lineStart = text.lastIndexOf("\n", at - 1) + 1;
-  const lineEnd = text.indexOf("\n", at) < 0 ? text.length : text.indexOf("\n", at);
-  const rest = text.slice(at + 1, lineEnd);
-  switch (char) {
+  switch (text[at]) {
     // Only "~~" strikes through.
     case "~":
       return before === "~" || after === "~";
     // An escape only before punctuation, a hard break at a line's end.
     case "\\":
       return /[!-/:-@[-`{-~\n]/.test(after);
-    // Inside other brackets, a link's text say; opening a link, a reference, or a task.
-    case "[": {
-      if (bracketDepth(text.slice(lineStart, at)) > 0 || /^[ xX]\]/.test(rest)) return true;
-      let depth = 0;
-      for (let i = 0; i < rest.length; i++) {
-        if ((rest[i - 1] ?? char) === "\\") continue;
-        if (rest[i] === "[") depth++;
-        else if (rest[i] === "]" && depth-- === 0) return /[([:]/.test(rest[i + 1] ?? "");
-      }
-      return false;
-    }
-    // With the bracket it closes, if any.
-    case "]": {
-      const opening = openingBracket(text, lineStart, at);
-      return opening >= 0 && needsEscape(text, opening);
-    }
-    // Code, with another one in the same paragraph.
-    case "`": {
-      const start = text.lastIndexOf("\n\n", at) + 1;
-      const end = text.indexOf("\n\n", at) < 0 ? text.length : text.indexOf("\n\n", at);
-      return text.slice(start, end).split("`").length > 2;
-    }
     // Emphasis, but not between spaces; a list item at a line's start.
     case "*":
-      return !/\s/.test(before) || !/\s/.test(after) || /^\s*$/.test(text.slice(lineStart, at));
+      return !/\s/.test(before) || !/\s/.test(after) || risky.has(at);
+    case "[":
+    case "]":
+    case "`":
+      return risky.has(at);
     default:
       return true;
   }
+}
+
+/**
+ * Where the characters are that could make Markdown for what's further in their line or paragraph:
+ * brackets, backticks, and a "*" that starts a line. Found for the whole text at once, going through
+ * it a fixed number of times: looked for from each character, a long line would take forever.
+ */
+function riskyInContext(text: string): Set<number> {
+  const risky = new Set<number>();
+  for (let from = 0; from <= text.length;) {
+    const nl = text.indexOf("\n", from);
+    const to = nl < 0 ? text.length : nl;
+    let start = from;
+    while (start < to && /\s/.test(text[start])) start++;
+    if (text[start] === "*") risky.add(start);
+    addRiskyBrackets(text, from, to, risky);
+    from = to + 1;
+  }
+  // Code, with another one in the same paragraph.
+  let paragraph: number[] = [];
+  for (let at = 0; at <= text.length; at++) {
+    if (text[at] === "`") paragraph.push(at);
+    if (at < text.length && !(text[at] === "\n" && text[at + 1] === "\n")) continue;
+    if (paragraph.length > 1) for (const backtick of paragraph) risky.add(backtick);
+    paragraph = [];
+  }
+  return risky;
+}
+
+/**
+ * In a line: a "[" inside other brackets, a link's text say, or opening a link, a reference or a
+ * task; and the "]" that closes it. Escaped ones don't pair.
+ */
+function addRiskyBrackets(text: string, from: number, to: number, risky: Set<number>) {
+  const opened: number[] = [];
+  const pairs: { opening: number; closing: number }[] = [];
+  for (let at = from; at < to; at++) {
+    if (text[at] === "[") {
+      if (opened.length > 0 || /^[ xX]\]/.test(text.slice(at + 1, at + 3))) risky.add(at);
+      if (text[at - 1] !== "\\") opened.push(at);
+    } else if (text[at] === "]" && opened.length > 0) {
+      pairs.push({ opening: opened[opened.length - 1], closing: at });
+      if (text[at - 1] !== "\\") opened.pop();
+    }
+  }
+  const closed: number[] = [];
+  for (let at = to - 1; at >= from; at--) {
+    if (text[at] === "]") {
+      if (text[at - 1] !== "\\") closed.push(at);
+    } else if (text[at] === "[" && closed.length > 0) {
+      if (/[([:]/.test(text[closed[closed.length - 1] + 1] ?? "")) risky.add(at);
+      if (text[at - 1] !== "\\") closed.pop();
+    }
+  }
+  for (const { opening, closing } of pairs) if (risky.has(opening)) risky.add(closing);
 }
 
 /** At a line's start, what would make it a heading, list item, quote or rule. */
@@ -455,7 +468,7 @@ function trusted(html: string): string {
  * the parsed document has the page's CSP, which would report each one as an inline style refused.
  */
 export function htmlToMarkdown(html: string): string | undefined {
-  const renamed = html.replaceAll(MAYBE, "").replace(/<[a-z][^<>]*>/gi, (tag) => tag.replace(/(\s)style\s*=/gi, "$1" + RENAMED_STYLE + "="));
+  const renamed = html.replace(MAYBES, "").replace(/<[a-z][^<>]*>/gi, (tag) => tag.replace(/(\s)style\s*=/gi, "$1" + RENAMED_STYLE + "="));
   const doc = new DOMParser().parseFromString(trusted(renamed), "text/html");
   const cocoa = doc.querySelector('meta[name="Generator"]')?.getAttribute("content") === "Cocoa HTML Writer";
   return toMarkdown(doc.body as unknown as PasteNode, cocoa);

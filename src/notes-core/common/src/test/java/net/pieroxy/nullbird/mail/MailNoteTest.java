@@ -40,6 +40,11 @@ public class MailNoteTest {
   }
 
   @Test
+  public void aSubjectIsEscapedOnlyWhereItCouldMakeMarkdown() throws Exception {
+    assertEquals("# [URGENT] Invoice \\[1\\](x)", note("Subject: [URGENT] Invoice [1](x)", "Content-Type: text/html", "", "").text());
+  }
+
+  @Test
   public void attachmentsAndImagesAreCounted() throws Exception {
     MailNote note = note("Subject: Report", "MIME-Version: 1.0", "Content-Type: multipart/mixed; boundary=\"m\"", "",
         "--m", "Content-Type: multipart/related; boundary=\"r\"", "",

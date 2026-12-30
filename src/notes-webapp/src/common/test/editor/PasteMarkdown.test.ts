@@ -51,6 +51,15 @@ describe("PasteMarkdown", () => {
     expect(md("a * b, ls *.txt *.md")).toBe("**x** a * b, ls \\*.txt \\*.md");
     expect(toMarkdown(body(h("p", {}, "* a"), h("p", {}, h("b", {}, "b"))))).toBe("\\* a\n\n**b**");
     expect(md("C:\\dir, a\\*")).toBe("**x** C:\\dir, a\\\\\\*");
+    expect(md("if [[ -f x ]], [a [b](c)")).toBe("**x** if [\\[ -f x \\]], [a \\[b\\](c)");
+  });
+
+  test("a long line full of brackets, backticks or stars takes no time", () => {
+    for (const text of ["[a] ", "[", "]", "`a ", "* "]) {
+      const start = Date.now();
+      toMarkdown(body(h("b", {}, "x"), text.repeat(100_000 / text.length)));
+      expect(Date.now() - start).toBeLessThan(2000);
+    }
   });
 
   test("macOS's converter: a <p> is a line, an empty one a blank line", () => {

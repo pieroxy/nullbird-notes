@@ -372,12 +372,13 @@ class Builder {
       case "Image": {
         const url = node.getChild("URL");
         const src = url ? this.text.slice(url.from, url.to) : "";
-        out.push(isImageData(src) ? { t: "image", src, caption: plainText(this.link(node)), pos: node.from } : this.link(node));
+        if (isImageData(src)) out.push({ t: "image", src, caption: this.link(node).map(plainText).join(""), pos: node.from });
+        else out.push(...this.link(node));
         this.lineStart = false;
         break;
       }
       case "Link":
-        out.push(this.link(node));
+        out.push(...this.link(node));
         this.lineStart = false;
         break;
       case "URL":
@@ -406,13 +407,17 @@ class Builder {
   }
 
   /** Its text between the brackets; its URL inline, from a reference, or the text as a reference. */
-  private link(node: SyntaxNode): Inline {
+  private link(node: SyntaxNode): Inline[] {
     const marks = node.getChildren("LinkMark");
     const open = marks[0];
     const close = marks.find((mark) => this.text.slice(mark.from, mark.to) === "]");
-    const children: Inline[] = [];
-    if (open && close) this.children(node, open.to, close.from, children);
-    const url = node.getChild("URL");
+    const inside = () => {
+      const children: Inline[] = [];
+      if (open && close) this.children(node, open.to, close.from, children);
+      return children;
+    };
+    // Not a bare one between the brackets.
+    const url = node.getChildren("URL").find((each) => !close || each.from > close.from);
     const label = node.getChild("LinkLabel");
     let target: string | undefined;
     if (url) {
@@ -420,10 +425,15 @@ class Builder {
     } else if (open && close) {
       const labelText = label && label.to - label.from > 2 ? this.text.slice(label.from + 1, label.to - 1) : this.text.slice(open.to, close.from);
       target = this.refs.get(normalizeLabel(labelText));
-      // "[text]" with no such reference is no link: as typed.
-      if (target === undefined && !label) return { t: "text", text: this.text.slice(node.from, node.to), pos: node.from };
+      // "[text]" with no such reference is no link: just text in brackets.
+      if (target === undefined && !label) {
+        // The bracket starts the line, if any does: "[ OK ]" keeps its spaces.
+        this.lineStart = false;
+        const bracket = ({ from, to }: SyntaxNode): Inline => ({ t: "text", text: this.text.slice(from, to), pos: from });
+        return [bracket(open), ...inside(), bracket(close)];
+      }
     }
-    return { t: "link", href: target === undefined ? undefined : safeHref(target), children };
+    return [{ t: "link", href: target === undefined ? undefined : safeHref(target), children: inside() }];
   }
 }
 

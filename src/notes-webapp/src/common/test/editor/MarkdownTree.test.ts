@@ -100,6 +100,12 @@ describe("MarkdownTree", () => {
       .toBe("[a](https://x.org) [b](http://r.org) [r](http://r.org) <x> [www.y.com](http://www.y.com) [c](-) [d](mailto:m@n.o) [nope]");
   });
 
+  test("brackets that aren't a link: what's in them is formatted, escapes included", () => {
+    expect(paragraph("[**INFO**] [src/\\*.ts] if [\\[ -f x \\]] ![*a*] [see https://x.org]"))
+      .toBe("[**INFO**] [src/*.ts] if [[ -f x ]] ![*a*] [see [https://x.org](https://x.org)]");
+    expect(paragraph("[ OK ] Started")).toBe("[ OK ] Started");
+  });
+
   test("an image is a link to it, its alt text the text", () => {
     expect(paragraph("![a cat](https://x.org/cat.png)")).toBe("[a cat](https://x.org/cat.png)");
   });

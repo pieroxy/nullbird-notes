@@ -57,7 +57,7 @@ public record MailNote(String text, boolean markdown) {
     List<String> parts = new ArrayList<>();
     if (!subject.isEmpty()) parts.add(markdown ? "# " + HtmlToMarkdown.escape(subject) : subject);
     for (Section section : walk.sections) {
-      String body = section.html() ? HtmlToMarkdown.convert(section.text()) : markdown ? escapedText(section.text()) : plain(section.text());
+      String body = section.html() ? HtmlToMarkdown.convert(section.text()) : markdown ? HtmlToMarkdown.escapeLines(plain(section.text())) : plain(section.text());
       if (!body.isEmpty()) parts.add(body);
     }
     if (walk.leftOut > 0) {
@@ -128,12 +128,5 @@ public record MailNote(String text, boolean markdown) {
 
   private static String plain(String text) {
     return text.replace("\r\n", "\n").replace('\r', '\n').strip();
-  }
-
-  /** Plain text in a Markdown note: its lines as they are, nothing in them read as formatting. */
-  private static String escapedText(String text) {
-    List<String> lines = new ArrayList<>();
-    for (String line : plain(text).split("\n", -1)) lines.add(HtmlToMarkdown.escapeLineStart(HtmlToMarkdown.escape(line)));
-    return String.join("\n", lines);
   }
 }

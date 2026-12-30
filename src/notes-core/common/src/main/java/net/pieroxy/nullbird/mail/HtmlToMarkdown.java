@@ -5,7 +5,10 @@ import org.jsoup.nodes.Element;
 import org.jsoup.nodes.Node;
 import org.jsoup.nodes.TextNode;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.BitSet;
+import java.util.Deque;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -38,24 +41,150 @@ public final class HtmlToMarkdown {
   private static final Pattern LINE_START = Pattern.compile("^(\\s*)(#{1,6}\\s|[-+]\\s|>|\\d{1,9}[.)]\\s)");
   private static final Pattern LANGUAGE = Pattern.compile("(?:^|\\s)(?:language|lang)-([\\w+-]+)");
 
+  /**
+   * Before a character of plain text that could make Markdown: an escape, or none, once the whole
+   * text is known (see {@link #resolveEscapes}). A private-use character, taken out of the HTML first.
+   */
+  private static final String MAYBE = "\uE000";
+  private static final Pattern MAYBES = Pattern.compile("\uE000|&#(?:x0*e000(?![0-9a-f])|0*57344(?!\\d));?", Pattern.CASE_INSENSITIVE);
+  /** In a link's text, any bracket could end it. */
+  private static final Pattern MAYBE_BRACKET = Pattern.compile(MAYBE + "([\\[\\]])");
+
   private record Style(boolean bold, boolean italic, boolean strike) {}
 
   private HtmlToMarkdown() {}
 
   /** Parsed inert: jsoup runs nothing and loads nothing. */
   public static String convert(String html) {
-    Element body = Jsoup.parse(html).body();
-    return String.join("\n\n", blocks(body.childNodes(), new Style(false, false, false))).replaceAll("\n{3,}", "\n\n").strip();
+    Element body = Jsoup.parse(MAYBES.matcher(html).replaceAll("")).body();
+    return resolveEscapes(String.join("\n\n", blocks(body.childNodes(), new Style(false, false, false))).replaceAll("\n{3,}", "\n\n").strip());
   }
 
-  /** Plain text, its characters that would make Markdown escaped. */
-  public static String escape(String text) {
-    String escaped = ESCAPED.matcher(text).replaceAll("\\\\$1");
-    return EDGE_UNDERSCORE.matcher(escaped).replaceAll("\\\\_");
+  /** A line's plain text, its characters that could make Markdown escaped, but at its start: it comes after something. */
+  public static String escape(String line) {
+    return resolveEscapes(markEscapes(line.replace(MAYBE, "")));
+  }
+
+  /** Plain text, its lines as they are, nothing in them read as formatting. */
+  public static String escapeLines(String text) {
+    List<String> lines = new ArrayList<>();
+    for (String line : text.replace(MAYBE, "").split("\n", -1)) lines.add(escapeLineStart(markEscapes(line)));
+    return resolveEscapes(String.join("\n", lines));
+  }
+
+  /** Plain text, its characters that could make Markdown marked (see {@link #MAYBE}). */
+  private static String markEscapes(String text) {
+    String marked = ESCAPED.matcher(text).replaceAll(MAYBE + "$1");
+    return EDGE_UNDERSCORE.matcher(marked).replaceAll("\\\\_");
+  }
+
+  /**
+   * Each {@link #MAYBE} as an escape where its character could make Markdown there, nothing where it
+   * surely can't: next to what's around it in the end, the markers added included. In doubt, escaped.
+   */
+  private static String resolveEscapes(String marked) {
+    String text = marked.replace(MAYBE, "");
+    BitSet risky = riskyInContext(text);
+    StringBuilder out = new StringBuilder(marked.length());
+    int at = 0;
+    for (int i = 0; i < marked.length(); i++) {
+      if (marked.charAt(i) != MAYBE.charAt(0)) {
+        out.append(marked.charAt(i));
+        at++;
+      } else if (needsEscape(text, at, risky)) {
+        out.append('\\');
+      }
+    }
+    return out.toString();
+  }
+
+  /** The character there; a line break before and after the text. */
+  private static char charAt(String text, int at) {
+    return at < 0 || at >= text.length() ? '\n' : text.charAt(at);
+  }
+
+  private static boolean isSpace(char c) {
+    return Character.isWhitespace(c) || Character.isSpaceChar(c);
+  }
+
+  /** Whether the character at {@code at} could make Markdown there, unescaped. */
+  private static boolean needsEscape(String text, int at, BitSet risky) {
+    char before = charAt(text, at - 1);
+    char after = charAt(text, at + 1);
+    return switch (charAt(text, at)) {
+      // Only "~~" strikes through.
+      case '~' -> before == '~' || after == '~';
+      // An escape only before punctuation, a hard break at a line's end.
+      case '\\' -> after == '\n' || (after > ' ' && after < 127 && !Character.isLetterOrDigit(after));
+      // Emphasis, but not between spaces; a list item at a line's start.
+      case '*' -> !isSpace(before) || !isSpace(after) || risky.get(at);
+      case '[', ']', '`' -> risky.get(at);
+      default -> true;
+    };
+  }
+
+  /**
+   * Where the characters are that could make Markdown for what's further in their line or paragraph:
+   * brackets, backticks, and a "*" that starts a line. Found for the whole text at once, going
+   * through it a fixed number of times: looked for from each character, a mail made for it would
+   * keep the server busy for minutes.
+   */
+  private static BitSet riskyInContext(String text) {
+    BitSet risky = new BitSet();
+    for (int from = 0; from <= text.length();) {
+      int nl = text.indexOf('\n', from);
+      int to = nl < 0 ? text.length() : nl;
+      int start = from;
+      while (start < to && isSpace(text.charAt(start))) start++;
+      if (charAt(text, start) == '*') risky.set(start);
+      addRiskyBrackets(text, from, to, risky);
+      from = to + 1;
+    }
+    // Code, with another one in the same paragraph.
+    List<Integer> paragraph = new ArrayList<>();
+    for (int at = 0; at <= text.length(); at++) {
+      if (charAt(text, at) == '`') paragraph.add(at);
+      if (at < text.length() && !(text.charAt(at) == '\n' && charAt(text, at + 1) == '\n')) continue;
+      if (paragraph.size() > 1) paragraph.forEach(risky::set);
+      paragraph.clear();
+    }
+    return risky;
+  }
+
+  /**
+   * In a line: a "[" inside other brackets, a link's text say, or opening a link, a reference or a
+   * task; and the "]" that closes it. Escaped ones don't pair.
+   */
+  private static void addRiskyBrackets(String text, int from, int to, BitSet risky) {
+    record Pair(int opening, int closing) {}
+    Deque<Integer> opened = new ArrayDeque<>();
+    List<Pair> pairs = new ArrayList<>();
+    for (int at = from; at < to; at++) {
+      boolean escaped = charAt(text, at - 1) == '\\';
+      if (text.charAt(at) == '[') {
+        boolean task = " xX".indexOf(charAt(text, at + 1)) >= 0 && charAt(text, at + 2) == ']';
+        if (!opened.isEmpty() || task) risky.set(at);
+        if (!escaped) opened.push(at);
+      } else if (text.charAt(at) == ']' && !opened.isEmpty()) {
+        pairs.add(new Pair(opened.peek(), at));
+        if (!escaped) opened.pop();
+      }
+    }
+    Deque<Integer> closed = new ArrayDeque<>();
+    for (int at = to - 1; at >= from; at--) {
+      boolean escaped = charAt(text, at - 1) == '\\';
+      if (text.charAt(at) == ']') {
+        if (!escaped) closed.push(at);
+      } else if (text.charAt(at) == '[' && !closed.isEmpty()) {
+        if ("([:".indexOf(charAt(text, closed.peek() + 1)) >= 0) risky.set(at);
+        if (!escaped) closed.pop();
+      }
+    }
+    for (Pair pair : pairs) if (risky.get(pair.opening())) risky.set(pair.closing());
   }
 
   /** At a line's start, what would make it a heading, list item, quote or rule. */
-  public static String escapeLineStart(String line) {
+  private static String escapeLineStart(String line) {
     Matcher m = LINE_START.matcher(line);
     return m.find() ? m.group(1) + "\\" + m.group(2) + line.substring(m.end()) : line;
   }
@@ -132,7 +261,7 @@ public final class HtmlToMarkdown {
   private static String inlineNode(Node node, Style ctx) {
     if (node instanceof TextNode text) {
       String collapsed = SPACES.matcher(text.getWholeText()).replaceAll(" ");
-      return escape(collapsed);
+      return markEscapes(collapsed);
     }
     if (!(node instanceof Element) || isSkipped(node)) return "";
     String name = name(node);
@@ -159,8 +288,8 @@ public final class HtmlToMarkdown {
         String text = inline(node.childNodes(), ctx).replaceAll("\n+", " ");
         if (!SAFE_LINK.matcher(href).find()) return text;
         String url = href.replace("(", "%28").replace(")", "%29").replace(" ", "%20");
-        String label = text.isBlank() ? escape(href) : text.strip();
-        return label.equals(escape(href)) ? href : "[" + label + "](" + url + ")";
+        String label = text.isBlank() ? markEscapes(href) : text.strip();
+        return label.equals(markEscapes(href)) ? href : "[" + MAYBE_BRACKET.matcher(label).replaceAll("\\\\$1") + "](" + url + ")";
       }
       default: {
         Style inner = styled(node, ctx);

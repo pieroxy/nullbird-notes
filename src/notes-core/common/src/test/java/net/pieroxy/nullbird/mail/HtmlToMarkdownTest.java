@@ -54,8 +54,34 @@ public class HtmlToMarkdownTest {
 
   @Test
   public void textThatWouldMakeMarkdownIsEscaped() {
-    assertEquals("**Note**: 2\\*3 = 6, see \\[1\\], snake_case, \\_under\\_", md("<p><b>Note</b>: 2*3 = 6, see [1], snake_case, _under_</p>"));
+    assertEquals("**Note**: 2\\*3 = 6, see [1], snake_case, \\_under\\_", md("<p><b>Note</b>: 2*3 = 6, see [1], snake_case, _under_</p>"));
     assertEquals("\\# not a heading\n\n*x*", md("<p># not a heading</p><p><i>x</i></p>"));
+  }
+
+  @Test
+  public void escapedOnlyWhereItCouldMakeMarkdown() {
+    assertEquals("**x** ~/Downloads, \\~\\~gone\\~\\~", md("<b>x</b> ~/Downloads, ~~gone~~"));
+    assertEquals("**x** ~~\\~a\\~~~", md("<b>x</b> <s>~a~</s>"));
+    assertEquals("**x** [INFO] [1/3], \\[a\\](b), \\[c\\][d], \\[ \\] e", md("<b>x</b> [INFO] [1/3], [a](b), [c][d], [ ] e"));
+    assertEquals("**x** [a \\[b\\] c](https://example.com)", md("<b>x</b> <a href=\"https://example.com\">a [b] c</a>"));
+    assertEquals("**x** a ` b", md("<b>x</b> a ` b"));
+    assertEquals("**x** a \\`b\\` c", md("<b>x</b> a `b` c"));
+    assertEquals("**x** a * b, ls \\*.txt \\*.md", md("<b>x</b> a * b, ls *.txt *.md"));
+    assertEquals("\\* a\n\n**b**", md("<p>* a</p><p><b>b</b></p>"));
+    assertEquals("**x** C:\\dir, a\\\\\\*", md("<b>x</b> C:\\dir, a\\*"));
+    assertEquals("**x** if [\\[ -f x \\]], [a \\[b\\](c)", md("<b>x</b> if [[ -f x ]], [a [b](c)"));
+  }
+
+  @Test
+  public void theCharacterUsedInsideIsNoTrouble() {
+    assertEquals("ab c, &#xE0001;".replace("&#xE0001;", new String(Character.toChars(0xE0001))), md("a&#xE000;b\uE000 c&#57344;, &#xE0001;"));
+    assertEquals("ab", HtmlToMarkdown.escape("a\uE000b"));
+  }
+
+  /** Anyone can send a mail: none may keep the server busy. */
+  @Test(timeout = 20_000)
+  public void aLongLineOfWhatIsEscapedTakesNoTime() {
+    for (String text : new String[] {"[a] ", "[", "]", "`a ", "* "}) md("<b>x</b> " + text.repeat(1_000_000 / text.length()));
   }
 
   @Test
