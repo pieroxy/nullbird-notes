@@ -34,6 +34,8 @@ interface Style {
 interface Ctx extends Style {
   /** Something kept beyond plain text: otherwise the plain text is pasted as is. */
   kept: { any: boolean };
+  /** From macOS's converter (Cocoa HTML Writer), which makes each line a paragraph: a <p> is a line. */
+  cocoa: boolean;
 }
 
 function attr(node: PasteNode, name: string): string | null {
@@ -151,6 +153,13 @@ function paragraph(text: string): string {
 function blocks(nodes: ArrayLike<PasteNode>, ctx: Ctx): string[] {
   const out: string[] = [];
   let pending: PasteNode[] = [];
+  // Cocoa's <p>s in a row: one block, an empty one a blank line.
+  let lines: string[] = [];
+  const flushLines = () => {
+    const text = lines.join("\n").trim();
+    if (text) out.push(text);
+    lines = [];
+  };
   const flush = () => {
     if (!pending.length) return;
     const text = paragraph(inline(pending, ctx));
@@ -158,6 +167,17 @@ function blocks(nodes: ArrayLike<PasteNode>, ctx: Ctx): string[] {
     pending = [];
   };
   for (const node of Array.from(nodes)) {
+    if (ctx.cocoa && node.nodeName === "P" && !holdsBlocks(node)) {
+      flush();
+      lines.push(paragraph(inline(node.childNodes, styled(node, ctx))));
+      continue;
+    }
+    // Not the line breaks between them.
+    if (node.nodeType === TEXT && !node.textContent?.trim()) {
+      if (!lines.length) pending.push(node);
+      continue;
+    }
+    flushLines();
     if (node.nodeType === ELEMENT && !isBlock(node) && !SKIPPED.has(node.nodeName) && holdsBlocks(node)) {
       // An inline element around blocks (Google Docs wraps everything in a <b>): a container.
       flush();
@@ -172,6 +192,7 @@ function blocks(nodes: ArrayLike<PasteNode>, ctx: Ctx): string[] {
     out.push(...block(node, ctx));
   }
   flush();
+  flushLines();
   return out;
 }
 
@@ -306,10 +327,12 @@ function isEditorCode(root: PasteNode): boolean {
 /**
  * {@code root} (the parsed HTML's body) as Markdown; undefined when nothing of its formatting
  * would be kept, or it's code from an editor: the plain text is pasted as is, then.
+ *
+ * @param cocoa from macOS's converter (Cocoa HTML Writer): from Terminal, TextEdit, Notes or Mail.
  */
-export function toMarkdown(root: PasteNode): string | undefined {
+export function toMarkdown(root: PasteNode, cocoa = false): string | undefined {
   if (isEditorCode(root)) return undefined;
-  const ctx: Ctx = { bold: false, italic: false, strike: false, kept: { any: false } };
+  const ctx: Ctx = { bold: false, italic: false, strike: false, kept: { any: false }, cocoa };
   const text = blocks(root.childNodes, ctx).join("\n\n").replace(/\n{3,}/g, "\n\n").trim();
   return ctx.kept.any && text ? text : undefined;
 }
@@ -343,5 +366,6 @@ function trusted(html: string): string {
 export function htmlToMarkdown(html: string): string | undefined {
   const renamed = html.replace(/<[a-z][^<>]*>/gi, (tag) => tag.replace(/(\s)style\s*=/gi, "$1" + RENAMED_STYLE + "="));
   const doc = new DOMParser().parseFromString(trusted(renamed), "text/html");
-  return toMarkdown(doc.body as unknown as PasteNode);
+  const cocoa = doc.querySelector('meta[name="Generator"]')?.getAttribute("content") === "Cocoa HTML Writer";
+  return toMarkdown(doc.body as unknown as PasteNode, cocoa);
 }

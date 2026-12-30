@@ -40,6 +40,19 @@ describe("PasteMarkdown", () => {
       h("ul", {}, h("li", {}, h("p", {}, "x")), h("li", {}, h("p", {}, "y"))))))).toBe("**A**\n\n- x\n- y");
   });
 
+  test("macOS's converter: a <p> is a line, an empty one a blank line", () => {
+    const pasted = body(
+      h("p", { class: "p1" }, h("span", {}, h("b", {}, "me@mac")), h("span", {}, ":$ ls")), "\n",
+      h("p", { class: "p1" }, h("span", {}, "a.txt b.txt")), "\n",
+      h("p", { class: "p2" }, h("br")), "\n",
+      h("p", { class: "p1" }, "- not a list"), "\n",
+      h("ul", {}, h("li", {}, "item")),
+      h("p", { class: "p1" }, "after"),
+    );
+    expect(toMarkdown(pasted, true)).toBe("**me@mac**:$ ls\na.txt b.txt\n\n\\- not a list\n\n- item\n\nafter");
+    expect(toMarkdown(pasted)).toBe("**me@mac**:$ ls\n\na.txt b.txt\n\n\\- not a list\n\n- item\n\nafter");
+  });
+
   test("lists: bullets, numbers from their start, nested, tasks", () => {
     const html = body(
       h("ul", {}, h("li", {}, "One"), h("li", {}, "Two", h("ul", {}, h("li", {}, "Two and a half")))),
