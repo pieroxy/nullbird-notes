@@ -40,6 +40,19 @@ describe("PasteMarkdown", () => {
       h("ul", {}, h("li", {}, h("p", {}, "x")), h("li", {}, h("p", {}, "y"))))))).toBe("**A**\n\n- x\n- y");
   });
 
+  test("escaped only where it could make Markdown: in doubt, escaped", () => {
+    const md = (...children: (PasteNode | string)[]) => toMarkdown(body(h("b", {}, "x"), " ", ...children));
+    expect(md("~/Downloads, ~~gone~~")).toBe("**x** ~/Downloads, \\~\\~gone\\~\\~");
+    expect(md(h("s", {}, "~a~"))).toBe("**x** ~~\\~a\\~~~");
+    expect(md("[INFO] [1/3], [a](b), [c][d], [ ] e")).toBe("**x** [INFO] [1/3], \\[a\\](b), \\[c\\][d], \\[ \\] e");
+    expect(md(h("a", { href: "https://example.com" }, "a [b] c"))).toBe("**x** [a \\[b\\] c](https://example.com)");
+    expect(md("a ` b")).toBe("**x** a ` b");
+    expect(md("a `b` c")).toBe("**x** a \\`b\\` c");
+    expect(md("a * b, ls *.txt *.md")).toBe("**x** a * b, ls \\*.txt \\*.md");
+    expect(toMarkdown(body(h("p", {}, "* a"), h("p", {}, h("b", {}, "b"))))).toBe("\\* a\n\n**b**");
+    expect(md("C:\\dir, a\\*")).toBe("**x** C:\\dir, a\\\\\\*");
+  });
+
   test("macOS's converter: a <p> is a line, an empty one a blank line", () => {
     const pasted = body(
       h("p", { class: "p1" }, h("span", {}, h("b", {}, "me@mac")), h("span", {}, ":$ ls")), "\n",
@@ -83,7 +96,7 @@ describe("PasteMarkdown", () => {
   });
 
   test("text that would make Markdown is escaped", () => {
-    expect(toMarkdown(body(h("p", {}, h("b", {}, "Note"), ": 2*3 = 6, see [1], snake_case, _under_")))).toBe("**Note**: 2\\*3 = 6, see \\[1\\], snake_case, \\_under\\_");
+    expect(toMarkdown(body(h("p", {}, h("b", {}, "Note"), ": 2*3 = 6, see [1], snake_case, _under_")))).toBe("**Note**: 2\\*3 = 6, see [1], snake_case, \\_under\\_");
     expect(toMarkdown(body(h("p", {}, "# not a heading"), h("p", {}, h("i", {}, "x"))))).toBe("\\# not a heading\n\n*x*");
   });
 
