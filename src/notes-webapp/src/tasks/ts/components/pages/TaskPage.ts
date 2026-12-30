@@ -121,9 +121,9 @@ export class TaskPage extends AbstractPage<TaskPageAttrs> {
     this.closeText = undefined;
     if (attrs.id === undefined || attrs.id === ROOT) {
       if (attrs.mode === undefined) return frame({ title: "Tasks", buttons: settingsLink(ROOT, "Settings of this list") }, (opened) => this.list(opened));
-      return frame({ back: back(Endpoints.HOME, "Tasks", true), title: "", scrollKey: ROOT }, homeSettings);
+      return frame({ back: back(Endpoints.HOME, "Tasks"), scrollKey: ROOT }, homeSettings);
     }
-    if (!tasks || !node) return frame({ back: back(Endpoints.HOME, "Tasks"), title: "" }, missing);
+    if (!tasks || !node) return frame({ back: back(Endpoints.HOME, "Tasks") }, missing);
     this.listing ??= node.children.length > 0;
     if (attrs.mode === "text" || this.openingText) return this.textEditor(tasks, node);
     const above = node.parent ? taskName(node.parent) : "Tasks";
@@ -131,8 +131,8 @@ export class TaskPage extends AbstractPage<TaskPageAttrs> {
     if (!this.listing || attrs.mode === "edit") {
       const fromList = this.listing && attrs.mode === "edit";
       return frame({
-        back: fromList ? back(taskPath(node.id), taskName(node), true) : back(abovePath, above, true),
-        title: "", scrollKey: node.id + (fromList ? "/edit" : ""), buttons: starButton(tasks, node),
+        back: fromList ? back(taskPath(node.id), taskName(node)) : back(abovePath, above),
+        scrollKey: node.id + (fromList ? "/edit" : ""), buttons: starButton(tasks, node),
       }, () => this.edit(tasks, node, attrs.mode));
     }
     return frame({
@@ -251,7 +251,7 @@ export class TaskPage extends AbstractPage<TaskPageAttrs> {
       this.insertCommand = { text: inserted, focus, seq: (this.insertCommand?.seq ?? 0) + 1 };
     };
     return frame({
-      back: iconButton("x", "Close (Escape)", close, "back"), title: "", fullScreen: true,
+      back: iconButton("x", "Close (Escape)", close, "back"), fullScreen: true,
       buttons: [
         emojiHelperShown("auto", matchMedia(TOUCH).matches) ? m(EmojiPicker, { onPick: insert, onClose: () => insert("", true) }) : null,
         formatToggle(this.formatting),
@@ -342,8 +342,8 @@ function listSettings(tasks: Tasks, node: TaskNode): m.Children {
   ]);
 }
 
-/** To the page above: its name with it, where the page itself shows none at the top. */
-function back(path: string, name: string, named = false): m.Children {
+/** To the page above, {@code name}. */
+function back(path: string, name: string): m.Children {
   return m("a.back", {
     href: "#!" + path, title: "Back to " + name, "aria-label": "Back to " + name,
     onclick: (e: MouseEvent) => {
@@ -351,7 +351,7 @@ function back(path: string, name: string, named = false): m.Children {
       e.preventDefault();
       goUp(path);
     },
-  }, [icon("chevron-left"), named ? m("span.backname", name) : null]);
+  }, [icon("chevron-left"), m("span.backname", name)]);
 }
 
 /** What a task right under {@code id} is called. */

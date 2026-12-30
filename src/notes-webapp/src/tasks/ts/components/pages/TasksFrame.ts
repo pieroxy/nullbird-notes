@@ -28,8 +28,9 @@ export function openedTasks(): Tasks | undefined {
 }
 
 export interface FrameAttrs {
-  title: m.Children;
-  /** Left of the title. */
+  /** Centered at the top; with a {@code back}, narrow screens have it above the content instead, scrolling with it. */
+  title?: string;
+  /** On the left. */
   back?: m.Children;
   /** The page's own buttons, on the right. */
   buttons?: m.Children;
@@ -45,18 +46,24 @@ export interface FrameAttrs {
  */
 export function frame({ title, back, buttons, fullScreen, scrollKey = "" }: FrameAttrs, content: (tasks: Tasks) => m.Children): m.Children {
   const tasks = openedTasks();
+  const titleBelow = !!title && !!back;
   return m(".tasksapp", [
     sidebar(),
     m("main.taskspage", [
-      m("header.topbar", [
+      m("header.topbar", { class: titleBelow ? "titlebelow" : title ? "" : "untitled" }, [
         back,
-        m("h1", title),
-        // Narrow screens only: the sidebar has it otherwise.
-        syncStatus("right"),
-        buttons,
+        title ? m("h1", title) : null,
+        m(".topbarright", [
+          // Narrow screens only: the sidebar has it otherwise.
+          syncStatus("right"),
+          buttons,
+        ]),
       ]),
       fullScreen && tasks ? content(tasks)
-        : [m(Scrolled, { key: scrollKey }, m(".taskscolumn", tasks ? content(tasks) : notOpened()))],
+        : [m(Scrolled, { key: scrollKey }, [
+          titleBelow ? m("h1.titlebelow", title) : null,
+          m(".taskscolumn", tasks ? content(tasks) : notOpened()),
+        ])],
     ]),
     fullScreen ? null : bottomBar(),
   ]);
