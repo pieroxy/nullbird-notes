@@ -534,10 +534,19 @@
       font-size: scaled(13px);
     }
 
-    .opencount, svg.icon {
+    .opencount, .taskicon, svg.icon {
       flex: none;
       color: var(--text-muted);
       font-size: scaled(13px);
+    }
+
+    .taskicon {
+      display: flex;
+
+      svg.icon {
+        width: scaled(16px);
+        height: scaled(16px);
+      }
     }
   }
 

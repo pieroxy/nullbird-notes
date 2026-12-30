@@ -4,7 +4,7 @@ import { hasMergeMark } from "../../../common/ts/editor/MergeMarks";
 import { TaskNode } from "../sync/TaskTree";
 import { isOverdue, shortDue } from "../utils/Due";
 import { openedFrom, taskPath } from "../utils/navigation/TaskRoute";
-import { taskName } from "../utils/TaskText";
+import { hasDescription, taskName } from "../utils/TaskText";
 
 export interface TaskRowAttrs {
   node: TaskNode;
@@ -19,7 +19,7 @@ export interface TaskRowAttrs {
   onMoveBy?: (by: number) => void;
 }
 
-/** A task, on one line: its checkbox, then its name, its due date and how many tasks under it are open, which open it. */
+/** A task: its checkbox, then its name, its due date, whether it has a description and how many tasks under it are open, which open it. */
 export const TaskRow: m.Component<TaskRowAttrs> = {
   view: ({ attrs: { node, from, onToggle, name: shownName, details, onMoveBy } }) => {
     const name = taskName(node);
@@ -49,6 +49,7 @@ export const TaskRow: m.Component<TaskRowAttrs> = {
           node.due !== undefined ? dueLine(node.due, done) : null,
           details,
         ]),
+        hasDescription(node.task.text) ? m("span.taskicon", { role: "img", title: "Has a description", "aria-label": "Has a description" }, icon("square-text-align-middle-left")) : null,
         open > 0 ? m("span.opencount", { title: open + " to do", "aria-label": open + " to do" }, open) : null,
         icon("chevron-right"),
       ]),
