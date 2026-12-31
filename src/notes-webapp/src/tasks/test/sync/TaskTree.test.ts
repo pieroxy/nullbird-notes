@@ -1,5 +1,5 @@
 import { LocalNote } from "../../../common/ts/sync/LocalNote";
-import { counts, isList, ROOT, TaskNode, taskTree } from "../../ts/sync/TaskTree";
+import { counts, isList, left, ROOT, TaskNode, taskTree } from "../../ts/sync/TaskTree";
 
 function task(id: string, options: { [key: string]: string } = {}, createdAt = 0): LocalNote {
   return { id, text: id, info: { options, createdAt } } as unknown as LocalNote;
@@ -35,6 +35,19 @@ describe("TaskTree", () => {
     expect(isList(byId.get("soon")!)).toBe(true);
     expect(isList(byId.get("bread")!)).toBe(false);
     expect(counts(byId.get("bread")!, true)).toEqual({ open: 0, done: 1, total: 1 });
+  });
+
+  test("what's left: open tasks' own, through the lists that have it; those without one counted apart", () => {
+    const done = "2026-12-30T12:00:00Z";
+    // Garden[durations](Mow:60 Weed Prune:30+ Shed[durations](Paint:120) Docs(Manual:500))
+    const { byId } = taskTree([
+      task("garden", { durations: "true" }), task("mow", { parent: "garden", duration: "60" }), task("weed", { parent: "garden" }),
+      task("prune", { parent: "garden", duration: "30", done }), task("shed", { parent: "garden", durations: "true" }),
+      task("paint", { parent: "shed", duration: "120" }), task("docs", { parent: "garden" }), task("manual", { parent: "docs", duration: "500" }),
+    ]);
+    expect(left(byId.get("garden")!, "duration")).toEqual({ sum: 180, missing: 1 });
+    expect(left(byId.get("garden")!, "effort")).toEqual({ sum: 0, missing: 2 });
+    expect(byId.get("mow")!.duration).toBe(60);
   });
 
   test("count options: the default, and those that make no sense, as none", () => {

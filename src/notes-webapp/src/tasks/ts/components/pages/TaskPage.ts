@@ -14,10 +14,11 @@ import { Endpoints } from "../../../../common/ts/utils/navigation/Endpoints";
 import { session } from "../../sync/Session";
 import { Tasks } from "../../sync/Tasks";
 import {
-  COUNT, COUNT_DEEP, COUNT_STYLES, CountStyle, descendants, hasButton, isList, ListButton, listButtons, ROOT, SHOW_CLEAR, SHOW_HIDE, SHOW_REOPEN, TaskNode,
+  COUNT, COUNT_DEEP, COUNT_STYLES, DURATION, DURATIONS, EFFORT, EFFORTS, governingTemplate, isEffort, measures, CountStyle, descendants, hasButton, isList, ListButton, listButtons, ROOT, SHOW_CLEAR, SHOW_HIDE, SHOW_REOPEN, TaskNode,
   templateOf, TemplateValues, WHEN_DONE, WhenDone,
 } from "../../sync/TaskTree";
 import { dueParts, isDue } from "../../utils/Due";
+import { formatDuration, formatEffort, parseDuration } from "../../utils/Measures";
 import { loadHiddenDone, saveHiddenDone } from "../../utils/HiddenDone";
 import { MoveTarget, moveTargets } from "../../utils/MoveTargets";
 import { goTo, goUp, openedFrom, TaskMode, taskPath } from "../../utils/navigation/TaskRoute";
@@ -27,6 +28,7 @@ import { AddField } from "../AddField";
 import { MoveDialog } from "../MoveDialog";
 import { OrderedTasks } from "../OrderedTasks";
 import { ApplyTemplateDialog } from "../ApplyTemplateDialog";
+import { DraftInput } from "../DraftInput";
 import { COUNT_LABELS } from "../TaskCount";
 import { TaskMailSection } from "../TaskMailSection";
 import { TaskRow } from "../TaskRow";
@@ -321,6 +323,8 @@ function taskSettings(tasks: Tasks, node: TaskNode): m.Children {
   return settingSection("Task", [
     dueRow(tasks, node),
     iconRow(tasks, node),
+    measures(node.parent, "duration") ? durationRow(tasks, node) : null,
+    measures(node.parent, "effort") ? effortRow(tasks, node) : null,
     m("label.taskflag", [
       m("input", { type: "checkbox", checked: node.list, onchange: (e: Event) => tasks.setList(node.id, (e.target as HTMLInputElement).checked) }),
       "This task is meant to have subtasks",
@@ -344,6 +348,39 @@ function dueRow(tasks: Tasks, node: TaskNode): m.Children {
       date ? m("input", { type: "time", value: time ?? "", "aria-label": "Due time (optional)", onchange: (e: Event) => set(date, value(e)) }) : null,
       date ? iconButton("x", "Remove the due date", () => set("", undefined)) : null,
     ]),
+  ]);
+}
+
+/** How long it takes, as typed: "1h30", "45m"; cleared, none. */
+function durationRow(tasks: Tasks, node: TaskNode): m.Children {
+  return m(".taskproperty", [
+    m("label", { for: "taskduration" }, "Duration"),
+    m(".propertyinputs", m(DraftInput, {
+      id: "taskduration", inputmode: "text", placeholder: "1h30, 45m",
+      value: node.duration !== undefined ? formatDuration(node.duration) : "",
+      onCommit: (typed) => {
+        const minutes = parseDuration(typed);
+        if (typed !== "" && minutes === undefined) return "Type a duration as 1h30, 45m or 2h.";
+        tasks.setSetting(node.id, DURATION, minutes === undefined ? undefined : String(minutes));
+        return undefined;
+      },
+    })),
+  ]);
+}
+
+function effortRow(tasks: Tasks, node: TaskNode): m.Children {
+  return m(".taskproperty", [
+    m("label", { for: "taskeffort" }, "Effort"),
+    m(".propertyinputs", m(DraftInput, {
+      id: "taskeffort", inputmode: "decimal", placeholder: "3, 0.5",
+      value: node.effort !== undefined ? formatEffort(node.effort) : "",
+      onCommit: (typed) => {
+        const effort = typed.replace(",", ".");
+        if (effort !== "" && !isEffort(effort)) return "Type an effort as a number above 0, with up to two decimals.";
+        tasks.setSetting(node.id, EFFORT, effort === "" ? undefined : effort);
+        return undefined;
+      },
+    })),
   ]);
 }
 
@@ -383,6 +420,7 @@ function listSettings(tasks: Tasks, node: TaskNode): m.Children {
   return m(".listsettings", [
     // The home page's has no line.
     node.id === ROOT ? null : displaySection(own),
+    node.id === ROOT ? null : estimatesSection(own, differsFromTemplate(tasks, node)),
     completedSection(own),
     settingSection("Template", [
       m("p.muted", node.template ? "New " + itemUnder(node.id) + "s take its settings." : "New " + itemUnder(node.id) + "s take those of the template above."),
@@ -425,6 +463,22 @@ function displaySection({ values, set }: ListSettings): m.Children {
   ]);
 }
 
+/** Whether new sublists of {@code node} would get other estimates than its own, from the template they take. */
+function differsFromTemplate(tasks: Tasks, node: TaskNode): boolean {
+  const template = governingTemplate(tasks.tree(), node)?.values ?? {};
+  const own = optionsOf(node.task);
+  return [DURATIONS, EFFORTS].some((key) => own[key] !== template[key]);
+}
+
+/** @param warn whether to say the template should have them too: not when it does already. */
+function estimatesSection({ values, set }: ListSettings, warn: boolean): m.Children {
+  return settingSection("Estimates", [
+    warn ? m("p.settingwarning", "⚠ Turn these on in the template too: sublists made without them have no estimates, and count for nothing in the sums here.") : null,
+    flag("Durations", values[DURATIONS] === "true", (on) => set(DURATIONS, on ? "true" : undefined)),
+    flag("Efforts", values[EFFORTS] === "true", (on) => set(EFFORTS, on ? "true" : undefined)),
+  ]);
+}
+
 function completedSection({ id, values, set, setWhenDone }: ListSettings): m.Children {
   const whenDone = WHEN_DONE_CHOICES.find((choice) => choice.value === values[WHEN_DONE])?.value;
   return settingSection("Completed tasks", [
@@ -457,6 +511,7 @@ function templateSettings(tasks: Tasks, id: string, onApply: () => void): m.Chil
     m("p.templatehint", "Each new " + itemUnder(id) + " takes these settings, at any level, and so does each task moved here; but under a list with its own template. "
       + "Tasks already there keep theirs."),
     displaySection(settings),
+    estimatesSection(settings, false),
     completedSection(settings),
     m(".taskactions", [
       m("button.secondary", { type: "button", onclick: onApply }, "Forcefully apply to all children"),

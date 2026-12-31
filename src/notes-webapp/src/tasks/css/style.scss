@@ -229,6 +229,12 @@
   flex: none;
 }
 
+.settingwarning {
+  margin: 0 0 4px;
+  color: var(--status-offline);
+  font-size: scaled(13px);
+}
+
 .dialogactions {
   display: flex;
   flex-wrap: wrap;
@@ -925,5 +931,54 @@
 
   .path {
     color: var(--text-muted);
+  }
+}
+
+// After the rows' own icon rules, which it overrides.
+// A task's duration and effort, or what's left of them under a list.
+.taskmeasures {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 4px;
+
+  &.below {
+    margin-top: 2px;
+  }
+
+  .measure {
+    --measure: #1e6fd9;
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 1px 5px;
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--measure) 14%, transparent);
+    color: var(--measure);
+    font-size: scaled(12px);
+    white-space: nowrap;
+
+    &.effort {
+      --measure: #d4730c;
+    }
+
+    svg.icon {
+      width: 1em;
+      height: 1em;
+      color: inherit;
+      font-size: inherit;
+    }
+  }
+}
+
+@media (min-width: 701px) {
+  .taskmeasures.below {
+    display: none;
+  }
+}
+
+@media (max-width: 700px) {
+  .taskmeasures.right {
+    display: none;
   }
 }

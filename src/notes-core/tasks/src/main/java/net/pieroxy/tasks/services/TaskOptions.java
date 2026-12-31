@@ -44,6 +44,14 @@ public final class TaskOptions {
   public static final String COUNT_DEEP = "countDeep";
   /** An emoji, shown before its name. */
   public static final String ICON = "icon";
+  /** "true", or absent: the tasks right under it can have a {@link #DURATION}. */
+  public static final String DURATIONS = "durations";
+  /** The same, for {@link #EFFORT}. */
+  public static final String EFFORTS = "efforts";
+  /** How long it takes, in minutes. */
+  public static final String DURATION = "duration";
+  /** How much effort it takes, unitless: up to two decimals. */
+  public static final String EFFORT = "effort";
 
   /**
    * "true", or absent: it has a template for the tasks under it, its options prefixed with
@@ -53,7 +61,7 @@ public final class TaskOptions {
   public static final String TEMPLATE = "template";
   public static final String TEMPLATE_PREFIX = "template-";
   /** What a template holds: a list's settings. Absent there, as absent from the task. */
-  public static final Set<String> TEMPLATED = Set.of(COUNT, COUNT_DEEP, WHEN_DONE, "showClear", "showReopen", "showHide");
+  public static final Set<String> TEMPLATED = Set.of(COUNT, COUNT_DEEP, WHEN_DONE, "showClear", "showReopen", "showHide", DURATIONS, EFFORTS);
   /** The root task's template, until changed: Move it to Done, the rest absent. */
   public static final Map<String, String> ROOT_TEMPLATE = Map.of(TEMPLATE, "true", TEMPLATE_PREFIX + WHEN_DONE, "move");
 

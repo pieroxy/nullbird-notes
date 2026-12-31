@@ -41,6 +41,8 @@ public class TaskService extends SyncService {
   public static final String FOLDER = "tasks";
   /** As Rank.ts: with a "0" at the end, there could be no rank before it. */
   private static final Pattern RANK_PATTERN = Pattern.compile("[0-9A-Za-z]*[1-9A-Za-z]");
+  private static final Pattern DURATION_PATTERN = Pattern.compile("[1-9][0-9]{0,5}");
+  private static final Pattern EFFORT_PATTERN = Pattern.compile("[0-9]{1,6}(\\.[0-9]{1,2})?");
 
   /** How long a completed task stays, where they expire. The web app has the same (Tasks.ts). */
   static final Duration DONE_KEPT = Duration.ofDays(1);
@@ -317,7 +319,9 @@ public class TaskService extends SyncService {
       case TaskOptions.RANK, TaskOptions.STARRED_RANK -> RANK_PATTERN.matcher(value).matches();
       case TaskOptions.DONE -> isInstant(value);
       case TaskOptions.DUE -> isDue(value);
-      case TaskOptions.STARRED, TaskOptions.LIST, TaskOptions.COUNT_DEEP, TaskOptions.TEMPLATE -> value.equals("true");
+      case TaskOptions.STARRED, TaskOptions.LIST, TaskOptions.COUNT_DEEP, TaskOptions.TEMPLATE, TaskOptions.DURATIONS, TaskOptions.EFFORTS -> value.equals("true");
+      case TaskOptions.DURATION -> DURATION_PATTERN.matcher(value).matches();
+      case TaskOptions.EFFORT -> EFFORT_PATTERN.matcher(value).matches() && Double.parseDouble(value) > 0;
       case TaskOptions.COUNT -> TaskOptions.COUNT_VALUES.contains(value);
       case TaskOptions.ICON -> isIcon(value);
       case TaskOptions.WHEN_DONE -> TaskOptions.WHEN_DONE_VALUES.contains(value);
