@@ -3,7 +3,7 @@ import { SyncEngine } from "../../../common/ts/sync/SyncEngine";
 import { rankAfter, ranksToPlace } from "../../../common/ts/utils/Rank";
 import {
   compareStarred, descendants, DONE, DUE, governed, governingTemplate, ICON, isFolder, Kind, LIST, ListButton,
-  TEMPLATE, TEMPLATE_PREFIX, TEMPLATED, templateOf, TemplateValues, MAIL, PARENT, RANK, ROOT, STARRED, STARRED_RANK, TaskNode, TaskTree, taskTree, WHEN_DONE, WhenDone,
+  TEMPLATE, TEMPLATE_FOLDERS, TEMPLATE_PREFIX, TEMPLATED, templateOf, TemplateValues, MAIL, PARENT, RANK, ROOT, STARRED, STARRED_RANK, TaskNode, TaskTree, taskTree, WHEN_DONE, WhenDone,
 } from "./TaskTree";
 import { compareDue, isDueBy } from "../utils/Due";
 import { ListedTask } from "../utils/TaskList";
@@ -315,11 +315,19 @@ export class Tasks {
     const node = id === ROOT ? tree.root : tree.byId.get(id);
     if (!node || node.template) return;
     const values = governingTemplate(tree, node)?.values ?? {};
-    this.engine.setOptionValues(id, { [TEMPLATE]: "true", ...Object.fromEntries(TEMPLATED.map((key) => [TEMPLATE_PREFIX + key, values[key]])) });
+    const rule = governingTemplate(tree, node)?.mother?.foldersRule ?? tree.root?.foldersRule;
+    this.engine.setOptionValues(id, {
+      [TEMPLATE]: "true", [TEMPLATE_FOLDERS]: rule ? "true" : undefined,
+      ...Object.fromEntries(TEMPLATED.map((key) => [TEMPLATE_PREFIX + key, values[key]])),
+    });
   }
 
   removeTemplate(id: string) {
-    this.engine.setOptionValues(id, { [TEMPLATE]: undefined, ...Object.fromEntries(TEMPLATED.map((key) => [TEMPLATE_PREFIX + key, undefined])) });
+    this.engine.setOptionValues(id, { [TEMPLATE]: undefined, [TEMPLATE_FOLDERS]: undefined, ...Object.fromEntries(TEMPLATED.map((key) => [TEMPLATE_PREFIX + key, undefined])) });
+  }
+
+  setFoldersRule(id: string, on: boolean) {
+    this.engine.setOption(id, TEMPLATE_FOLDERS, on);
   }
 
   /** None: as absent from a task. */

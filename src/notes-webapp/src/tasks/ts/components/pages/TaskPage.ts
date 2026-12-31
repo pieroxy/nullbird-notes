@@ -338,6 +338,7 @@ function taskSettings(tasks: Tasks, node: TaskNode): m.Children {
       m("select", { value: node.kind, onchange: (e: Event) => tasks.setKind(node.id, (e.target as HTMLSelectElement).value as Kind) }, KINDS.map(
         ({ kind, label }) => m("option", { value: kind }, label))),
     ]),
+    node.kind === "task" && isFolder(node) ? m("p.muted", "It's a folder: the template above makes tasks with subtasks folders. Make it a list to complete it.") : null,
   ]);
 }
 
@@ -518,8 +519,12 @@ function templateSettings(tasks: Tasks, id: string, onApply: () => void): m.Chil
     setWhenDone: (whenDone) => tasks.setTemplateValue(id, WHEN_DONE, whenDone),
   };
   return [
-    m("p.templatehint", "Each new " + itemUnder(id) + " takes these settings, at any level, and so does each task moved here; but under a list with its own template. "
-      + "Tasks already there keep theirs."),
+    settingSection("Rules for all tasks below", [
+      m("p.muted", "They apply now, to the tasks already there too, at any level; but under a list with its own template."),
+      flag("Tasks with subtasks are folders", mother.foldersRule, (on) => tasks.setFoldersRule(id, on)),
+    ]),
+    settingSection("Defaults for new " + itemUnder(id) + "s", m("p.muted", "Each new " + itemUnder(id) + " takes these settings, at any level, and so does "
+      + "each task moved here; but under a list with its own template. Tasks already there keep theirs: “Forcefully apply” changes them.")),
     displaySection(settings),
     estimatesSection(settings, false),
     completedSection(settings),

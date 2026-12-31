@@ -52,6 +52,21 @@ describe("TaskTree", () => {
     expect(byId.get("mow")!.duration).toBe(60);
   });
 
+  test("folders by rule: of the template that governs, live; a branch's own template stops it; a list said so is none", () => {
+    const done = "2026-12-30T12:00:00Z";
+    // Root's template has the rule. Projects(Garden(Mow) Kept[template, no rule](Shed(Paint)) Book[list](Ch1)) Done(x)+
+    const { byId } = taskTree([
+      task(ROOT, { template: "true", templateFolders: "true" }),
+      task("projects"), task("garden", { parent: "projects", done }), task("mow", { parent: "garden" }),
+      task("kept", { parent: "projects", template: "true" }), task("shed", { parent: "kept" }), task("paint", { parent: "shed" }),
+      task("book", { parent: "projects", list: "true" }), task("ch1", { parent: "book" }),
+    ]);
+    const folder = (id: string) => byId.get(id)!.folder;
+    expect([folder("projects"), folder("garden"), folder("kept"), folder("shed"), folder("book"), folder("mow")]).toEqual([true, true, true, false, false, false]);
+    expect(byId.get("garden")!.done).toBeUndefined();
+    expect(counts(byId.get("projects")!, false)).toEqual({ open: 1, done: 0, total: 1 });
+  });
+
   test("count options: the default, and those that make no sense, as none", () => {
     const { byId } = taskTree([task("a", { count: "ring", countDeep: "true", hideCount: "true", icon: "🛒" }), task("b", { count: "explode", list: "yes" })]);
     expect(byId.get("a")).toMatchObject({ count: "ring", countDeep: true, hideCount: true, icon: "🛒", kind: "task" });

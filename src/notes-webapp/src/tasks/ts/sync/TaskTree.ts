@@ -55,6 +55,11 @@ export const EFFORT = "effort";
  */
 export const TEMPLATE = "template";
 export const TEMPLATE_PREFIX = "template-";
+/**
+ * "true", or none: a rule of its template, read live, never copied. The tasks it governs that have
+ * subtasks are folders, unless said to be lists (see {@link isFolder}).
+ */
+export const TEMPLATE_FOLDERS = "templateFolders";
 
 export const COUNT_STYLES = ["open", "openTotal", "doneTotal", "percent", "ring"] as const;
 /** "open" is the default, kept as none. */
@@ -96,7 +101,7 @@ export interface TaskNode {
   /** None, for a task shown at the top level. */
   parent?: TaskNode;
   rank?: string;
-  /** When it was completed; none while it's open. */
+  /** When it was completed; none while it's open, or a folder. */
   done?: string;
   due?: string;
   starred: boolean;
@@ -118,6 +123,10 @@ export interface TaskNode {
   effort?: number;
   /** Its template, if it has one. */
   template?: TemplateValues;
+  /** Its template's rule: see {@link TEMPLATE_FOLDERS}. */
+  foldersRule: boolean;
+  /** Whether it's a folder: said to be, or by the rule of the template that governs it. */
+  folder: boolean;
   children: TaskNode[];
 }
 
@@ -151,6 +160,7 @@ export function taskTree(tasks: Iterable<LocalNote>): TaskTree {
       duration: duration !== undefined && /^[1-9]\d{0,5}$/.test(duration) ? Number(duration) : undefined,
       effort: effort !== undefined && isEffort(effort) ? Number(effort) : undefined,
       template: optionsOf(task)[TEMPLATE] === "true" ? templateOf(optionsOf(task), TEMPLATE_PREFIX) : undefined,
+      foldersRule: optionsOf(task)[TEMPLATE] === "true" && optionsOf(task)[TEMPLATE_FOLDERS] === "true", folder: false,
       kind: list === "true" ? "list" : list === "folder" ? "folder" : "task", count: COUNT_STYLES.find((style) => style === count) ?? "open", hideCount: hideCount === "true", countDeep: countDeep === "true", icon: icon || undefined,
       children: [],
     });
@@ -168,6 +178,11 @@ export function taskTree(tasks: Iterable<LocalNote>): TaskTree {
   if (root) {
     byId.delete(ROOT);
     root.children = roots;
+  }
+  for (const node of byId.values()) {
+    node.folder = node.kind === "folder" || (node.kind === "task" && node.children.length > 0 && foldersRule(node.parent, root));
+    // Kept in its options: no longer a folder, it's done again.
+    if (node.folder) node.done = undefined;
   }
   return { roots, root, byId };
 }
@@ -220,8 +235,15 @@ export function isList(node: TaskNode): boolean {
   return node.kind !== "task" || node.children.length > 0;
 }
 
+/** It has no checkbox, and can't be completed: one done before shows open. */
 export function isFolder(node: TaskNode): boolean {
-  return node.kind === "folder";
+  return node.folder;
+}
+
+/** The rule of the template that governs the tasks right under {@code parent}. */
+function foldersRule(parent: TaskNode | undefined, root: TaskNode | undefined): boolean {
+  for (let at = parent; at; at = at.parent) if (at.template) return at.foldersRule;
+  return !!root?.foldersRule;
 }
 
 export interface Counts {

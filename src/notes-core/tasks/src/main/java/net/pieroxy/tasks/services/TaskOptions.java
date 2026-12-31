@@ -35,7 +35,7 @@ public final class TaskOptions {
   /** The others are up to the web app: shown apart, or deleted at once. */
   public static final Set<String> WHEN_DONE_VALUES = Set.of("move", "delete", EXPIRE);
 
-  /** "true", or absent: it's a list, subtasks or not. */
+  /** "true": it's a list, subtasks or not; "folder": a list that can't be completed; absent: a task. */
   public static final String LIST = "list";
   /** How its line shows the tasks under it, and their estimates: one of {@link #COUNT_VALUES}; absent: what's left. */
   public static final String COUNT = "count";
@@ -62,6 +62,11 @@ public final class TaskOptions {
    */
   public static final String TEMPLATE = "template";
   public static final String TEMPLATE_PREFIX = "template-";
+  /**
+   * "true", or absent: a rule of its template, read live, never copied: the tasks it governs that have
+   * subtasks are folders, unless said to be lists.
+   */
+  public static final String TEMPLATE_FOLDERS = "templateFolders";
   /** What a template holds: a list's settings. Absent there, as absent from the task. */
   public static final Set<String> TEMPLATED = Set.of(COUNT, HIDE_COUNT, COUNT_DEEP, WHEN_DONE, "showClear", "showReopen", "showHide", DURATIONS, EFFORTS);
   /** The root task's template, until changed: Move it to Done, the rest absent. */
