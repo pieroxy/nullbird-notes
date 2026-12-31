@@ -280,11 +280,24 @@ public class TaskService extends SyncService {
       case TaskOptions.RANK, TaskOptions.STARRED_RANK -> RANK_PATTERN.matcher(value).matches();
       case TaskOptions.DONE -> isInstant(value);
       case TaskOptions.DUE -> isDue(value);
-      case TaskOptions.STARRED -> value.equals("true");
+      case TaskOptions.STARRED, TaskOptions.LIST, TaskOptions.COUNT_DEEP -> value.equals("true");
+      case TaskOptions.COUNT -> TaskOptions.COUNT_VALUES.contains(value);
+      case TaskOptions.ICON -> isIcon(value);
       case TaskOptions.WHEN_DONE -> TaskOptions.WHEN_DONE_VALUES.contains(value);
       default -> !TaskOptions.BUTTONS.contains(key) || value.equals("true");
     };
     return valid ? null : "Invalid value for option " + key + ".";
+  }
+
+  /**
+   * Short, with no space and no control character. No letter or digit either, but in a keycap (1️⃣):
+   * what's left is close enough to an emoji, which the web app's picker gives anyway.
+   */
+  private static boolean isIcon(String value) {
+    if (value.isEmpty() || value.length() > 32) return false;
+    boolean keycap = value.indexOf('\u20E3') >= 0;
+    return value.codePoints().noneMatch((c) -> Character.isWhitespace(c) || Character.isISOControl(c) || Character.isSpaceChar(c)
+        || (!keycap && Character.isLetterOrDigit(c)));
   }
 
   private static boolean isDue(String value) {

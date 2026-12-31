@@ -25,6 +25,18 @@ export const STARRED_RANK = "starredRank";
 export const MAIL = "mail";
 /** What becomes of the tasks right under it once completed (see {@link WhenDone}). */
 export const WHEN_DONE = "whenDone";
+/** "true", or none: it's a list, subtasks or not (see {@link isList}). */
+export const LIST = "list";
+/** What its line shows of the tasks under it (see {@link CountStyle}); none: how many are open. */
+export const COUNT = "count";
+/** "true", or none: {@link COUNT} counts the tasks under the lists under it too, not those lists. */
+export const COUNT_DEEP = "countDeep";
+/** An emoji, shown before its name. */
+export const ICON = "icon";
+
+export const COUNT_STYLES = ["open", "openTotal", "doneTotal", "percent", "ring", "none"] as const;
+/** "open" is the default, kept as none. */
+export type CountStyle = typeof COUNT_STYLES[number];
 
 /**
  * "move": shown apart, under the others. "expire": the same, then the server deletes them a day
@@ -64,6 +76,11 @@ export interface TaskNode {
   /** Its mail-to-task address's ID, if it has one. */
   mail?: string;
   whenDone: WhenDone;
+  /** Whether it's said to be a list: one with subtasks is anyway (see {@link isList}). */
+  list: boolean;
+  count: CountStyle;
+  countDeep: boolean;
+  icon?: string;
   children: TaskNode[];
 }
 
@@ -85,12 +102,15 @@ export function taskTree(tasks: Iterable<LocalNote>): TaskTree {
   const byId = new Map<string, TaskNode>();
   const parentIds = new Map<string, string>();
   for (const task of tasks) {
-    const { [PARENT]: parent, [RANK]: rank, [DONE]: done, [DUE]: due, [STARRED]: starred, [STARRED_RANK]: starredRank, [MAIL]: mail, [WHEN_DONE]: whenDone } = optionsOf(task);
+    const { [PARENT]: parent, [RANK]: rank, [DONE]: done, [DUE]: due, [STARRED]: starred, [STARRED_RANK]: starredRank, [MAIL]: mail, [WHEN_DONE]: whenDone,
+      [LIST]: list, [COUNT]: count, [COUNT_DEEP]: countDeep, [ICON]: icon } = optionsOf(task);
     byId.set(task.id, {
       id: task.id, task, rank: rank !== undefined && isRank(rank) ? rank : undefined, done, mail,
       due: due !== undefined && isDue(due) ? due : undefined,
       starred: starred === "true", starredRank: starredRank !== undefined && isRank(starredRank) ? starredRank : undefined,
-      whenDone: whenDone === "move" || whenDone === "expire" || whenDone === "delete" ? whenDone : undefined, children: [],
+      whenDone: whenDone === "move" || whenDone === "expire" || whenDone === "delete" ? whenDone : undefined,
+      list: list === "true", count: COUNT_STYLES.find((style) => style === count) ?? "open", countDeep: countDeep === "true", icon: icon || undefined,
+      children: [],
     });
     if (parent !== undefined && parent !== ROOT) parentIds.set(task.id, parent);
   }
@@ -151,4 +171,31 @@ function compareRanks(a: TaskNode, b: TaskNode, rankA: string | undefined, rankB
 /** Every task under {@code node}, at any level. */
 export function descendants(node: TaskNode): TaskNode[] {
   return node.children.flatMap((child) => [child, ...descendants(child)]);
+}
+
+/** A task with subtasks, or said to be meant for some. */
+export function isList(node: TaskNode): boolean {
+  return node.list || node.children.length > 0;
+}
+
+export interface Counts {
+  open: number;
+  done: number;
+  total: number;
+}
+
+/**
+ * The tasks under a list: each one right under it once, done or not. With {@code deep}, a list under
+ * it counts as the tasks under it instead, at any level. A task that's not a list: itself.
+ */
+export function counts(node: TaskNode, deep: boolean): Counts {
+  if (!isList(node)) return node.done === undefined ? { open: 1, done: 0, total: 1 } : { open: 0, done: 1, total: 1 };
+  const sum = { open: 0, done: 0, total: 0 };
+  for (const child of node.children) {
+    const each = deep ? counts(child, true) : counts({ ...child, list: false, children: [] }, false);
+    sum.open += each.open;
+    sum.done += each.done;
+    sum.total += each.total;
+  }
+  return sum;
 }

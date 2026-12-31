@@ -34,6 +34,16 @@ public final class TaskOptions {
   /** The others are up to the web app: shown apart, or deleted at once. */
   public static final Set<String> WHEN_DONE_VALUES = Set.of("move", "delete", EXPIRE);
 
+  /** "true", or absent: it's a list, subtasks or not. */
+  public static final String LIST = "list";
+  /** What its line shows of the tasks under it: one of {@link #COUNT_VALUES}; absent: how many are open. */
+  public static final String COUNT = "count";
+  public static final Set<String> COUNT_VALUES = Set.of("openTotal", "doneTotal", "percent", "ring", "none");
+  /** "true", or absent: {@link #COUNT} counts the tasks under the lists under it too, not those lists. */
+  public static final String COUNT_DEEP = "countDeep";
+  /** An emoji, shown before its name. */
+  public static final String ICON = "icon";
+
   /** The buttons shown with the tasks right under it: clear the done ones, reopen them, hide them. "true", or absent. */
   public static final Set<String> BUTTONS = Set.of("showClear", "showReopen", "showHide");
 

@@ -1,5 +1,5 @@
 import { LocalNote } from "../../../common/ts/sync/LocalNote";
-import { ROOT, TaskNode, taskTree } from "../../ts/sync/TaskTree";
+import { counts, isList, ROOT, TaskNode, taskTree } from "../../ts/sync/TaskTree";
 
 function task(id: string, options: { [key: string]: string } = {}, createdAt = 0): LocalNote {
   return { id, text: id, info: { options, createdAt } } as unknown as LocalNote;
@@ -19,6 +19,28 @@ describe("TaskTree", () => {
 
   test("those without a rank in the order they were created, then by ID", () => {
     expect(tree(task("a", {}, 3), task("b", {}, 1), task("c", { rank: "V" }, 9), task("d", {}, 3))).toBe("c b a d");
+  });
+
+  test("counts: each task right under it, done or not; deep, the tasks of the lists under it instead", () => {
+    const done = "2026-12-30T12:00:00Z";
+    // Groceries(Fruits(Apples Pears+) Bread+ Soon[list])
+    const { byId } = taskTree([
+      task("groceries"), task("fruits", { parent: "groceries", rank: "a" }), task("apples", { parent: "fruits", rank: "a" }),
+      task("pears", { parent: "fruits", rank: "b", done }), task("bread", { parent: "groceries", rank: "b", done }),
+      task("soon", { parent: "groceries", rank: "c", list: "true" }),
+    ]);
+    const groceries = byId.get("groceries")!;
+    expect(counts(groceries, false)).toEqual({ open: 2, done: 1, total: 3 });
+    expect(counts(groceries, true)).toEqual({ open: 1, done: 2, total: 3 });
+    expect(isList(byId.get("soon")!)).toBe(true);
+    expect(isList(byId.get("bread")!)).toBe(false);
+    expect(counts(byId.get("bread")!, true)).toEqual({ open: 0, done: 1, total: 1 });
+  });
+
+  test("count options: the default, and those that make no sense, as none", () => {
+    const { byId } = taskTree([task("a", { count: "ring", countDeep: "true", icon: "🛒" }), task("b", { count: "explode", list: "yes" })]);
+    expect(byId.get("a")).toMatchObject({ count: "ring", countDeep: true, icon: "🛒", list: false });
+    expect(byId.get("b")).toMatchObject({ count: "open", countDeep: false, list: false });
   });
 
   test("subtasks at any level", () => {

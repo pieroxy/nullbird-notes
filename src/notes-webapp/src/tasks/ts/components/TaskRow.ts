@@ -3,6 +3,7 @@ import { icon } from "../../../common/ts/components/Icons";
 import { hasMergeMark } from "../../../common/ts/editor/MergeMarks";
 import { TaskNode } from "../sync/TaskTree";
 import { isOverdue, shortDue } from "../utils/Due";
+import { taskCount } from "./TaskCount";
 import { openedFrom, taskPath } from "../utils/navigation/TaskRoute";
 import { hasDescription, taskName } from "../utils/TaskText";
 
@@ -19,12 +20,11 @@ export interface TaskRowAttrs {
   onMoveBy?: (by: number) => void;
 }
 
-/** A task: its checkbox, then its name, its due date, whether it has a description and how many tasks under it are open, which open it. */
+/** A task: its checkbox, then its icon, name and due date, whether it has a description and what it says of the tasks under it, which open it. */
 export const TaskRow: m.Component<TaskRowAttrs> = {
   view: ({ attrs: { node, from, onToggle, name: shownName, details, onMoveBy } }) => {
     const name = taskName(node);
     const done = node.done !== undefined;
-    const open = node.children.filter((child) => child.done === undefined).length;
     return m("li.taskrow", {
       class: done ? "done" : "",
       onkeydown: onMoveBy && ((e: KeyboardEvent) => {
@@ -44,13 +44,14 @@ export const TaskRow: m.Component<TaskRowAttrs> = {
       })),
       m(m.route.Link, { href: taskPath(node.id), options: openedFrom(from), class: "tasklink", draggable: false }, [
         m("span.taskname", [
+          node.icon ? m("span.taskemoji", node.icon) : null,
           m("span.text", shownName ?? name),
           hasMergeMark(node.task.text) ? m("span.mergehint", "Changed on two devices: check it") : null,
           node.due !== undefined ? dueLine(node.due, done) : null,
           details,
         ]),
         hasDescription(node.task.text) ? m("span.taskicon", { role: "img", title: "Has a description", "aria-label": "Has a description" }, icon("square-text-align-middle-left")) : null,
-        open > 0 ? m("span.opencount", { title: open + " to do", "aria-label": open + " to do" }, open) : null,
+        taskCount(node, "opencount"),
         icon("chevron-right"),
       ]),
     ]);

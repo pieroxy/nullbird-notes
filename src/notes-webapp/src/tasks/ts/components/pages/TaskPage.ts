@@ -12,7 +12,9 @@ import { removedMergeMark } from "../../../../common/ts/editor/MergeMarks";
 import { Endpoints } from "../../../../common/ts/utils/navigation/Endpoints";
 import { session } from "../../sync/Session";
 import { Tasks } from "../../sync/Tasks";
-import { descendants, hasButton, ListButton, listButtons, ROOT, SHOW_CLEAR, SHOW_HIDE, SHOW_REOPEN, TaskNode, WhenDone } from "../../sync/TaskTree";
+import {
+  COUNT_STYLES, CountStyle, descendants, hasButton, isList, ListButton, listButtons, ROOT, SHOW_CLEAR, SHOW_HIDE, SHOW_REOPEN, TaskNode, WhenDone,
+} from "../../sync/TaskTree";
 import { dueParts, isDue } from "../../utils/Due";
 import { loadHiddenDone, saveHiddenDone } from "../../utils/HiddenDone";
 import { MoveTarget, moveTargets } from "../../utils/MoveTargets";
@@ -22,6 +24,7 @@ import { changed, count, taskName } from "../../utils/TaskText";
 import { AddField } from "../AddField";
 import { MoveDialog } from "../MoveDialog";
 import { OrderedTasks } from "../OrderedTasks";
+import { COUNT_LABELS } from "../TaskCount";
 import { TaskMailSection } from "../TaskMailSection";
 import { TaskRow } from "../TaskRow";
 import { toggleTask } from "../toggleTask";
@@ -107,7 +110,7 @@ export class TaskPage extends AbstractPage<TaskPageAttrs> {
 
   getPageTitle({ attrs }: m.Vnode<TaskPageAttrs>): string {
     const node = openedTasks()?.tree().byId.get(attrs.id ?? "");
-    return node ? taskName(node) : "Tasks";
+    return node ? (node.icon ? node.icon + " " : "") + taskName(node) : "Tasks";
   }
 
   /** Always both, for mithril to keep the page when it changes: the field being typed in with it. */
@@ -124,7 +127,7 @@ export class TaskPage extends AbstractPage<TaskPageAttrs> {
       return frame({ back: back(Endpoints.HOME, "Tasks"), scrollKey: ROOT }, homeSettings);
     }
     if (!tasks || !node) return frame({ back: back(Endpoints.HOME, "Tasks") }, missing);
-    this.listing ??= node.children.length > 0;
+    this.listing ??= isList(node);
     if (attrs.mode === "text" || this.openingText) return this.textEditor(tasks, node);
     const above = node.parent ? taskName(node.parent) : "Tasks";
     const abovePath = taskPath(node.parent?.id);
@@ -136,7 +139,7 @@ export class TaskPage extends AbstractPage<TaskPageAttrs> {
       }, () => this.edit(tasks, node, attrs.mode));
     }
     return frame({
-      back: back(abovePath, above), title: taskName(node), scrollKey: node.id,
+      back: back(abovePath, above), title: (node.icon ? node.icon + " " : "") + taskName(node), scrollKey: node.id,
       buttons: [starButton(tasks, node), settingsLink(node.id, "Edit the task")],
     }, () => this.list(tasks, node.id));
   }
@@ -232,8 +235,8 @@ export class TaskPage extends AbstractPage<TaskPageAttrs> {
             m.redraw.sync();
           },
         })),
-        dueSection(tasks, node),
-        this.listing || node.children.length > 0 || node.whenDone ? listSettings(tasks, node) : null,
+        taskSettings(tasks, node),
+        this.listing || isList(node) ? listSettings(tasks, node) : null,
         m(".taskactions", [
           m("button.secondary", { type: "button", onclick: () => (this.moving = true) }, "Move to…"),
           m("button.secondary.delete", { type: "button", onclick: () => deleteTask(tasks, node) }, "Delete"),
@@ -291,8 +294,24 @@ function starButton(tasks: Tasks, node: TaskNode): m.Children {
   return iconButton("star", starred ? "Unstar" : "Star", () => tasks.setStarred(node.id, !starred), "starbutton" + (starred ? ".starred" : ""));
 }
 
+function settingSection(title: string, content: m.Children): m.Children {
+  return m("section.settingsection", [m("h2", title), content]);
+}
+
+/** What any task has, list or not. */
+function taskSettings(tasks: Tasks, node: TaskNode): m.Children {
+  return settingSection("Task", [
+    dueRow(tasks, node),
+    iconRow(tasks, node),
+    m("label.taskflag", [
+      m("input", { type: "checkbox", checked: node.list, onchange: (e: Event) => tasks.setList(node.id, (e.target as HTMLInputElement).checked) }),
+      "This task is meant to have subtasks",
+    ]),
+  ]);
+}
+
 /** Its due date, and time if it has one, with the browser's own pickers. */
-function dueSection(tasks: Tasks, node: TaskNode): m.Children {
+function dueRow(tasks: Tasks, node: TaskNode): m.Children {
   const { date, time } = node.due ? dueParts(node.due) : { date: "", time: undefined };
   const set = (day: string, at: string | undefined) => {
     const due = day + (at ? "T" + at.slice(0, 5) : "");
@@ -300,14 +319,29 @@ function dueSection(tasks: Tasks, node: TaskNode): m.Children {
     else if (isDue(due)) tasks.setDue(node.id, due);
   };
   const value = (e: Event) => (e.target as HTMLInputElement).value;
-  return m(".taskdates", m(".taskproperty", [
+  return m(".taskproperty", [
     m("label", { for: "taskdue" }, "Due"),
-    m(".dueinputs", [
+    m(".propertyinputs", [
       m("input#taskdue", { type: "date", value: date, onchange: (e: Event) => set(value(e), time) }),
       date ? m("input", { type: "time", value: time ?? "", "aria-label": "Due time (optional)", onchange: (e: Event) => set(date, value(e)) }) : null,
       date ? iconButton("x", "Remove the due date", () => set("", undefined)) : null,
     ]),
-  ]));
+  ]);
+}
+
+/** The emoji before its name. */
+function iconRow(tasks: Tasks, node: TaskNode): m.Children {
+  return m(".taskproperty", [
+    m("span", "Icon"),
+    m(".propertyinputs", [
+      node.icon ? m("span.taskiconshown", node.icon) : null,
+      m(EmojiPicker, {
+        label: node.icon ? "Change the icon" : "Choose an icon", single: true,
+        onPick: (emoji: string) => tasks.setIcon(node.id, emoji), onClose: () => undefined,
+      }),
+      node.icon ? iconButton("x", "Remove the icon", () => tasks.setIcon(node.id, undefined)) : null,
+    ]),
+  ]);
 }
 
 /** To what can be edited, from the page listing the tasks under {@code id}. */
@@ -321,10 +355,23 @@ function homeSettings(tasks: Tasks): m.Children {
   return node ? listSettings(tasks, node) : m(".pagemessage", "The server hasn't sent this list's settings yet.");
 }
 
-/** How a task shows those under it. */
+/** A list's: how it shows the tasks under it, and adds some. */
 function listSettings(tasks: Tasks, node: TaskNode): m.Children {
   return m(".listsettings", [
-    m("label.taskproperty", [
+    // The home page's has no line.
+    node.id === ROOT ? null : settingSection("Display", [
+      m("label.taskproperty", [
+        m("span", "Show"),
+        m("select", {
+          value: node.count, onchange: (e: Event) => tasks.setCount(node.id, (e.target as HTMLSelectElement).value as CountStyle),
+        }, COUNT_STYLES.map((style) => m("option", { value: style }, COUNT_LABELS[style]))),
+      ]),
+      node.count === "none" ? null : m("label.taskflag", [
+        m("input", { type: "checkbox", checked: node.countDeep, onchange: (e: Event) => tasks.setCountDeep(node.id, (e.target as HTMLInputElement).checked) }),
+        "Include sub-subtasks",
+      ]),
+    ]),
+    settingSection("Completed tasks", [m("label.taskproperty", [
       m("span", "When a " + itemUnder(node.id) + " is completed"),
       m("select", {
         value: String(WHEN_DONE_CHOICES.findIndex((choice) => choice.value === node.whenDone)),
@@ -337,8 +384,8 @@ function listSettings(tasks: Tasks, node: TaskNode): m.Children {
         onchange: (e: Event) => tasks.setButton(node.id, button, (e.target as HTMLInputElement).checked),
       }),
       "Show “" + BUTTON_NAMES[button] + "”",
-    ])),
-    m(TaskMailSection, { node }),
+    ]))]),
+    settingSection("Mail", m(TaskMailSection, { node })),
   ]);
 }
 

@@ -2,7 +2,7 @@ import { optionsOf } from "../../../common/ts/sync/Metadata";
 import { SyncEngine } from "../../../common/ts/sync/SyncEngine";
 import { rankAfter, ranksToPlace } from "../../../common/ts/utils/Rank";
 import {
-  compareStarred, descendants, DONE, DUE, ListButton, MAIL, PARENT, RANK, ROOT, STARRED, STARRED_RANK, TaskNode, TaskTree, taskTree, WHEN_DONE, WhenDone,
+  compareStarred, COUNT, COUNT_DEEP, CountStyle, descendants, DONE, DUE, ICON, LIST, ListButton, MAIL, PARENT, RANK, ROOT, STARRED, STARRED_RANK, TaskNode, TaskTree, taskTree, WHEN_DONE, WhenDone,
 } from "./TaskTree";
 import { compareDue, isDueBy } from "../utils/Due";
 import { ListedTask } from "../utils/TaskList";
@@ -244,6 +244,23 @@ export class Tasks {
 
   setWhenDone(id: string, whenDone: WhenDone) {
     this.engine.setOptionValue(id, WHEN_DONE, whenDone);
+  }
+
+  setList(id: string, on: boolean) {
+    this.engine.setOption(id, LIST, on);
+  }
+
+  setCount(id: string, style: CountStyle) {
+    this.engine.setOptionValue(id, COUNT, style === "open" ? undefined : style);
+  }
+
+  setCountDeep(id: string, on: boolean) {
+    this.engine.setOption(id, COUNT_DEEP, on);
+  }
+
+  /** None: it has no icon any more. */
+  setIcon(id: string, icon: string | undefined) {
+    this.engine.setOptionValue(id, ICON, icon);
   }
 
   setButton(id: string, button: ListButton, on: boolean) {

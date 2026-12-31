@@ -229,6 +229,17 @@
   flex: none;
 }
 
+.taskemoji {
+  flex: none;
+  margin-right: .3em;
+}
+
+.progressring {
+  display: block;
+  width: 16px;
+  height: 16px;
+}
+
 .starredhint {
   margin: 0;
   padding: spaced(6px) 8px;
@@ -697,14 +708,27 @@
     }
   }
 
-  .listsettings {
+  .settingsection {
     margin-top: 8px;
-    padding: 12px 8px 0;
+    padding: 12px 8px;
     border-top: 1px solid var(--border);
+
+    h2 {
+      margin: 0 0 4px;
+      color: var(--text-muted);
+      font-size: scaled(12px);
+      font-weight: 600;
+      letter-spacing: .04em;
+      text-transform: uppercase;
+    }
+
+    > .taskproperty + .taskproperty {
+      margin-top: 8px;
+    }
   }
 
   // The home page's, alone on its page.
-  .taskscolumn > .listsettings {
+  .taskscolumn > .listsettings > .settingsection:first-child {
     margin-top: 0;
     border-top: none;
   }
@@ -744,13 +768,7 @@
     }
   }
 
-  .taskdates {
-    margin-top: 8px;
-    padding: 12px 8px;
-    border-top: 1px solid var(--border);
-  }
-
-  .dueinputs {
+  .propertyinputs {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -765,6 +783,16 @@
       color: var(--text);
       font: inherit;
     }
+
+    // Opening rightwards: it's on the left.
+    .emojipanel {
+      right: auto;
+      left: 0;
+    }
+  }
+
+  .taskiconshown {
+    font-size: scaled(24px);
   }
 
   .taskactions {

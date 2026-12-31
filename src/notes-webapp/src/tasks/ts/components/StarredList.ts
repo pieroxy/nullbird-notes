@@ -5,6 +5,7 @@ import { TaskNode } from "../sync/TaskTree";
 import { DragOrder } from "../utils/DragOrder";
 import { openedFrom, taskPath } from "../utils/navigation/TaskRoute";
 import { taskName } from "../utils/TaskText";
+import { taskCount } from "./TaskCount";
 
 /** The starred tasks, or what stars one. */
 export function starredList(tasks: Tasks): m.Children {
@@ -20,7 +21,7 @@ interface StarredTasksAttrs {
 }
 
 /**
- * One link each: its name, its open and total subtasks, and the tasks above it. Put in order as
+ * One link each: its icon, name and count (see TaskCount), and the tasks above it. Put in order as
  * tasks are: by dragging them (see DragOrder), or with Alt+Up and Alt+Down.
  */
 class StarredTasks implements m.ClassComponent<StarredTasksAttrs> {
@@ -68,8 +69,6 @@ class StarredTasks implements m.ClassComponent<StarredTasksAttrs> {
 }
 
 function starredItem(node: TaskNode, from: string): m.Children {
-  const total = node.children.length;
-  const open = node.children.filter((child) => child.done === undefined).length;
   const path: string[] = [];
   for (let above = node.parent; above; above = above.parent) path.unshift(taskName(above));
   const current = from === taskPath(node.id) || from.startsWith(taskPath(node.id) + "/");
@@ -78,8 +77,9 @@ function starredItem(node: TaskNode, from: string): m.Children {
     "aria-current": current ? "page" : undefined,
   }, [
     m("span.starredline", [
+      node.icon ? m("span.taskemoji", node.icon) : null,
       m("span.starredname", taskName(node)),
-      total > 0 ? m("span.starredcount", { title: open + " to do of " + total }, open + "/" + total) : null,
+      taskCount(node, "starredcount"),
     ]),
     path.length > 0 ? m("span.starredpath", path.join(" › ")) : null,
   ]);

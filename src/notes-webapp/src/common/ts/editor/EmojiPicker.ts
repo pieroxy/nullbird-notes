@@ -7,6 +7,10 @@ export interface EmojiPickerAttrs {
   onPick: (emoji: string, done: boolean) => void;
   /** Closed without picking: the note to take the focus back. */
   onClose: () => void;
+  /** Its button's; by default, for inserting. */
+  label?: string;
+  /** Closed once one is picked, by a click too: to choose one, not to insert some. */
+  single?: boolean;
 }
 
 /** As editor.scss lays the grid out: for the arrow keys. */
@@ -52,7 +56,7 @@ export class EmojiPicker implements m.ClassComponent<EmojiPickerAttrs> {
   view({ attrs }: m.Vnode<EmojiPickerAttrs>): m.Children {
     this.attrs = attrs;
     return m(".emojipicker", [
-      iconButton("smile", "Insert an emoji", () => (this.open ? this.close(true) : this.show()), "emojibutton" + (this.open ? ".active" : "")),
+      iconButton("smile", attrs.label ?? "Insert an emoji", () => (this.open ? this.close(true) : this.show()), "emojibutton" + (this.open ? ".active" : "")),
       this.open ? this.panel() : null,
     ]);
   }
@@ -83,7 +87,8 @@ export class EmojiPicker implements m.ClassComponent<EmojiPickerAttrs> {
     return this.groups.find((g) => g.id === this.tab)?.emojis ?? [];
   }
 
-  private pick(emoji: Emoji, done: boolean) {
+  private pick(emoji: Emoji, closing: boolean) {
+    const done = closing || !!this.attrs?.single;
     addRecent(emoji.char);
     this.attrs?.onPick(emoji.char, done);
     if (done) {
