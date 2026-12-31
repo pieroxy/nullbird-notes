@@ -10,8 +10,8 @@ export const SEARCH_ROUTE = "/search";
 /** The open tasks due today or before. */
 export const TODAY_ROUTE = "/today";
 
-/** "edit": what can be edited, whatever is under it. "text": its text, in the editor. */
-export type TaskMode = "edit" | "text";
+/** "edit": what can be edited, whatever is under it. "text": its text, in the editor. "template": its template's settings. */
+export type TaskMode = "edit" | "text" | "template";
 
 /** None: the top level. */
 export function taskPath(id?: string, mode?: TaskMode): string {

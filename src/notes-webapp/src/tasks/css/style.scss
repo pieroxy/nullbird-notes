@@ -229,6 +229,13 @@
   flex: none;
 }
 
+.dialogactions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
 .taskemoji {
   flex: none;
   margin-right: .3em;
@@ -706,6 +713,13 @@
     li > ul, li > ol {
       margin: 0;
     }
+  }
+
+  .templatehint {
+    margin: 0;
+    padding: 4px 8px 0;
+    color: var(--text-muted);
+    font-size: scaled(13px);
   }
 
   .settingsection {

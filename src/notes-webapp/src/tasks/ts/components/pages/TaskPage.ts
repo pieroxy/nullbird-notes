@@ -9,11 +9,13 @@ import { Formatting, formatToggle } from "../../../../common/ts/editor/FormatTog
 import { toggledTask } from "../../../../common/ts/editor/MarkdownTree";
 import { MarkdownView } from "../../../../common/ts/editor/MarkdownView";
 import { removedMergeMark } from "../../../../common/ts/editor/MergeMarks";
+import { optionsOf } from "../../../../common/ts/sync/Metadata";
 import { Endpoints } from "../../../../common/ts/utils/navigation/Endpoints";
 import { session } from "../../sync/Session";
 import { Tasks } from "../../sync/Tasks";
 import {
-  COUNT_STYLES, CountStyle, descendants, hasButton, isList, ListButton, listButtons, ROOT, SHOW_CLEAR, SHOW_HIDE, SHOW_REOPEN, TaskNode, WhenDone,
+  COUNT, COUNT_DEEP, COUNT_STYLES, CountStyle, descendants, hasButton, isList, ListButton, listButtons, ROOT, SHOW_CLEAR, SHOW_HIDE, SHOW_REOPEN, TaskNode,
+  templateOf, TemplateValues, WHEN_DONE, WhenDone,
 } from "../../sync/TaskTree";
 import { dueParts, isDue } from "../../utils/Due";
 import { loadHiddenDone, saveHiddenDone } from "../../utils/HiddenDone";
@@ -24,6 +26,7 @@ import { changed, count, taskName } from "../../utils/TaskText";
 import { AddField } from "../AddField";
 import { MoveDialog } from "../MoveDialog";
 import { OrderedTasks } from "../OrderedTasks";
+import { ApplyTemplateDialog } from "../ApplyTemplateDialog";
 import { COUNT_LABELS } from "../TaskCount";
 import { TaskMailSection } from "../TaskMailSection";
 import { TaskRow } from "../TaskRow";
@@ -62,6 +65,8 @@ export class TaskPage extends AbstractPage<TaskPageAttrs> {
   /** Whether one was added since the page opened: the field keeps the focus, on a page made anew too. */
   private added = false;
   private moving = false;
+  /** The task whose template is being applied: {@link ROOT} for the home page's. */
+  private applying?: string;
   /** The tasks that hide the done ones under them, on this device. */
   private readonly hiddenDone = loadHiddenDone();
   /** The text's editor, shown before its route is there: iOS brings its keyboard up only for a field focused during the tap. */
@@ -117,16 +122,22 @@ export class TaskPage extends AbstractPage<TaskPageAttrs> {
   render({ attrs }: m.Vnode<TaskPageAttrs>): m.Children {
     const tasks = openedTasks();
     const node = tasks?.tree().byId.get(attrs.id ?? "");
-    return [this.page(attrs, tasks, node), this.moving && tasks && node ? this.moveDialog(tasks, node) : null];
+    return [
+      this.page(attrs, tasks, node),
+      this.moving && tasks && node ? this.moveDialog(tasks, node) : null,
+      this.applying && tasks ? m(ApplyTemplateDialog, { tasks, motherId: this.applying, onClose: () => (this.applying = undefined) }) : null,
+    ];
   }
 
   private page(attrs: TaskPageAttrs, tasks: Tasks | undefined, node: TaskNode | undefined): m.Children {
     this.closeText = undefined;
     if (attrs.id === undefined || attrs.id === ROOT) {
       if (attrs.mode === undefined) return frame({ title: "Tasks", buttons: settingsLink(ROOT, "Settings of this list") }, (opened) => this.list(opened));
+      if (attrs.mode === "template") return this.templatePage(ROOT, taskPath(ROOT, "edit"), "Settings");
       return frame({ back: back(Endpoints.HOME, "Tasks"), scrollKey: ROOT }, homeSettings);
     }
     if (!tasks || !node) return frame({ back: back(Endpoints.HOME, "Tasks") }, missing);
+    if (attrs.mode === "template") return this.templatePage(node.id, taskPath(node.id, "edit"), taskName(node));
     this.listing ??= isList(node);
     if (attrs.mode === "text" || this.openingText) return this.textEditor(tasks, node);
     const above = node.parent ? taskName(node.parent) : "Tasks";
@@ -269,6 +280,11 @@ export class TaskPage extends AbstractPage<TaskPageAttrs> {
     })));
   }
 
+  private templatePage(id: string, above: string, aboveName: string): m.Children {
+    return frame({ back: back(above, aboveName), title: id === ROOT ? "Template for new tasks" : "Template for new subtasks", scrollKey: id + "/template" },
+      (tasks) => templateSettings(tasks, id, () => (this.applying = id)));
+  }
+
   private moveDialog(tasks: Tasks, node: TaskNode): m.Children {
     const tree = tasks.tree();
     return m(MoveDialog, {
@@ -276,12 +292,14 @@ export class TaskPage extends AbstractPage<TaskPageAttrs> {
       onMove: (target: MoveTarget) => {
         const before = { parent: node.parent?.id, index: (node.parent?.children ?? tree.roots).findIndex((sibling) => sibling.id === node.id) };
         this.moving = false;
-        if (!tasks.move(node.id, target.id, Infinity)) {
+        const restore = tasks.move(node.id, target.id, Infinity);
+        if (!restore) {
           notify("It can't move there any more: another device changed those tasks.");
           return;
         }
         notify(target.id === undefined ? "Moved to the top level." : "Moved under “" + target.name + "”.", () => {
           tasks.move(node.id, before.parent, before.index);
+          restore();
         });
       },
       onClose: () => (this.moving = false),
@@ -357,36 +375,100 @@ function homeSettings(tasks: Tasks): m.Children {
 
 /** A list's: how it shows the tasks under it, and adds some. */
 function listSettings(tasks: Tasks, node: TaskNode): m.Children {
+  const own: ListSettings = {
+    id: node.id, values: templateOf(optionsOf(node.task)),
+    set: (key, value) => tasks.setSetting(node.id, key, value),
+    setWhenDone: (whenDone) => void setWhenDone(tasks, node, whenDone),
+  };
   return m(".listsettings", [
     // The home page's has no line.
-    node.id === ROOT ? null : settingSection("Display", [
-      m("label.taskproperty", [
-        m("span", "Show"),
-        m("select", {
-          value: node.count, onchange: (e: Event) => tasks.setCount(node.id, (e.target as HTMLSelectElement).value as CountStyle),
-        }, COUNT_STYLES.map((style) => m("option", { value: style }, COUNT_LABELS[style]))),
-      ]),
-      node.count === "none" ? null : m("label.taskflag", [
-        m("input", { type: "checkbox", checked: node.countDeep, onchange: (e: Event) => tasks.setCountDeep(node.id, (e.target as HTMLInputElement).checked) }),
-        "Include sub-subtasks",
-      ]),
+    node.id === ROOT ? null : displaySection(own),
+    completedSection(own),
+    settingSection("Template", [
+      m("p.muted", node.template ? "New " + itemUnder(node.id) + "s take its settings." : "New " + itemUnder(node.id) + "s take those of the template above."),
+      node.template ? m(m.route.Link, { href: taskPath(node.id, "template"), options: openedFrom(taskPath(node.id, "edit")), class: "button secondary" }, "Edit the template")
+        : m("button.secondary", {
+          type: "button",
+          onclick: () => {
+            tasks.createTemplate(node.id);
+            goTo(taskPath(node.id, "template"), taskPath(node.id, "edit"));
+          },
+        }, "Create a template for new " + itemUnder(node.id) + "s"),
     ]),
-    settingSection("Completed tasks", [m("label.taskproperty", [
-      m("span", "When a " + itemUnder(node.id) + " is completed"),
-      m("select", {
-        value: String(WHEN_DONE_CHOICES.findIndex((choice) => choice.value === node.whenDone)),
-        onchange: (e: Event) => void setWhenDone(tasks, node, WHEN_DONE_CHOICES[Number((e.target as HTMLSelectElement).value)].value),
-      }, WHEN_DONE_CHOICES.map((choice, i) => m("option", { value: String(i) }, choice.label))),
-    ]),
-    listButtons(node.whenDone).map((button) => m("label.taskflag", [
-      m("input", {
-        type: "checkbox", checked: hasButton(node, button),
-        onchange: (e: Event) => tasks.setButton(node.id, button, (e.target as HTMLInputElement).checked),
-      }),
-      "Show “" + BUTTON_NAMES[button] + "”",
-    ]))]),
     settingSection("Mail", m(TaskMailSection, { node })),
   ]);
+}
+
+/** A list's settings: a task's own, or a template's. */
+interface ListSettings {
+  /** The task's, or its template's mother's. */
+  id: string;
+  values: TemplateValues;
+  /** None: absent. */
+  set: (key: string, value: string | undefined) => void;
+  setWhenDone: (whenDone: WhenDone) => void;
+}
+
+function displaySection({ values, set }: ListSettings): m.Children {
+  const count = COUNT_STYLES.find((style) => style === values[COUNT]) ?? "open";
+  return settingSection("Display", [
+    m("label.taskproperty", [
+      m("span", "Show"),
+      m("select", {
+        value: count, onchange: (e: Event) => {
+          const style = (e.target as HTMLSelectElement).value as CountStyle;
+          set(COUNT, style === "open" ? undefined : style);
+        },
+      }, COUNT_STYLES.map((style) => m("option", { value: style }, COUNT_LABELS[style]))),
+    ]),
+    count === "none" ? null : flag("Include sub-subtasks", values[COUNT_DEEP] === "true", (on) => set(COUNT_DEEP, on ? "true" : undefined)),
+  ]);
+}
+
+function completedSection({ id, values, set, setWhenDone }: ListSettings): m.Children {
+  const whenDone = WHEN_DONE_CHOICES.find((choice) => choice.value === values[WHEN_DONE])?.value;
+  return settingSection("Completed tasks", [
+    m("label.taskproperty", [
+      m("span", "When a " + itemUnder(id) + " is completed"),
+      m("select", {
+        value: String(WHEN_DONE_CHOICES.findIndex((choice) => choice.value === whenDone)),
+        onchange: (e: Event) => setWhenDone(WHEN_DONE_CHOICES[Number((e.target as HTMLSelectElement).value)].value),
+      }, WHEN_DONE_CHOICES.map((choice, i) => m("option", { value: String(i) }, choice.label))),
+    ]),
+    listButtons(whenDone).map((button) => flag("Show “" + BUTTON_NAMES[button] + "”", values[button] === "true", (on) => set(button, on ? "true" : undefined))),
+  ]);
+}
+
+function flag(label: string, checked: boolean, onchange: (on: boolean) => void): m.Children {
+  return m("label.taskflag", [m("input", { type: "checkbox", checked, onchange: (e: Event) => onchange((e.target as HTMLInputElement).checked) }), label]);
+}
+
+/** The template of {@code id}'s task ({@link ROOT}: the home page's): the settings the tasks under it take. */
+function templateSettings(tasks: Tasks, id: string, onApply: () => void): m.Children {
+  const tree = tasks.tree();
+  const mother = id === ROOT ? tree.root : tree.byId.get(id);
+  if (!mother?.template) return m(".pagemessage", id === ROOT ? "The server hasn't sent this template yet." : "This task has no template any more.");
+  const settings: ListSettings = {
+    id, values: mother.template,
+    set: (key, value) => tasks.setTemplateValue(id, key, value),
+    setWhenDone: (whenDone) => tasks.setTemplateValue(id, WHEN_DONE, whenDone),
+  };
+  return [
+    m("p.templatehint", "Each new " + itemUnder(id) + " takes these settings, at any level, and so does each task moved here; but under a list with its own template. "
+      + "Tasks already there keep theirs."),
+    displaySection(settings),
+    completedSection(settings),
+    m(".taskactions", [
+      m("button.secondary", { type: "button", onclick: onApply }, "Forcefully apply to all children"),
+      id === ROOT ? null : m("button.secondary.delete", {
+        type: "button",
+        onclick: () => {
+          tasks.removeTemplate(id);
+          goUp(taskPath(id, "edit"));
+        },
+      }, "Remove the template"),
+    ]),
+  ];
 }
 
 /** To the page above, {@code name}. */

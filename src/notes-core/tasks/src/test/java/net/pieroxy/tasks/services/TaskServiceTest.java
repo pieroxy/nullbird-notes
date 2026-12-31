@@ -13,6 +13,7 @@ import net.pieroxy.nullbird.services.SessionService;
 import net.pieroxy.nullbird.services.SettingsService;
 import net.pieroxy.nullbird.services.WebServerService;
 import net.pieroxy.nullbird.storage.NoteMeta;
+import net.pieroxy.nullbird.storage.UserNoteStore;
 import net.pieroxy.nullbird.sync.MetaChange;
 import net.pieroxy.nullbird.sync.NoteChange;
 import net.pieroxy.nullbird.sync.PushResult;
@@ -30,6 +31,7 @@ import java.io.File;
 import java.io.IOException;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -163,7 +165,9 @@ public class TaskServiceTest {
     service.push("alice", "laptop", new NoteChange("text", TaskOptions.ROOT, root.revision(), null, "Home", null, Hashes.sha256("Home"), false, null));
     NoteMeta after = stores.getStore("alice").get(TaskOptions.ROOT);
     assertEquals(root.revision(), after.revision());
-    assertEquals(Map.of("whenDone", "move", "showClear", "true"), after.options());
+    Map<String, String> expected = new HashMap<>(TaskOptions.ROOT_TEMPLATE);
+    expected.putAll(Map.of("whenDone", "move", "showClear", "true"));
+    assertEquals(expected, after.options());
   }
 
   @Test
@@ -175,10 +179,29 @@ public class TaskServiceTest {
     assertEquals(null, stores.getStore("bob").get(TaskOptions.ROOT));
     assertEquals(true, java.nio.file.Files.isDirectory(users.resolve("bob/tasks")));
 
+    // A root from before its template.
+    unset(TaskOptions.ROOT, "template");
+    unset(TaskOptions.ROOT, "template-whenDone");
+
     service.destroy();
     setUpServices();
-    assertEquals(Map.of(), stores.getStore("bob").get(TaskOptions.ROOT).options());
+    assertEquals(TaskOptions.ROOT_TEMPLATE, stores.getStore("bob").get(TaskOptions.ROOT).options());
+    assertEquals(TaskOptions.ROOT_TEMPLATE, options(TaskOptions.ROOT));
     assertEquals("only once", 1, stores.getStore("alice").get(TaskOptions.ROOT).revision());
+  }
+
+  @Test
+  public void aNewTaskTakesTheNearestTemplateAboveElseTheRootTasks() throws IOException {
+    set(A, Map.of("template", "true", "template-count", "ring", "template-showHide", "true", "count", "percent"));
+    set(B, Map.of("parent", A));
+    set(C, Map.of("parent", B));
+    UserNoteStore store = stores.getStore("alice");
+    assertEquals(Map.of("count", "ring", "showHide", "true"), TaskService.templated(store, C));
+    assertEquals(Map.of("count", "ring", "showHide", "true"), TaskService.templated(store, A));
+    assertEquals(Map.of("whenDone", "move"), TaskService.templated(store, TaskOptions.ROOT));
+    assertEquals("a parent that's gone: the top level", Map.of("whenDone", "move"), TaskService.templated(store, id(9)));
+    delete(A);
+    assertEquals(Map.of("whenDone", "move"), TaskService.templated(store, C));
   }
 
   @Test
@@ -186,7 +209,8 @@ public class TaskServiceTest {
     for (Map<String, String> options : List.of(Map.of("parent", ""), Map.of("parent", "nope"), Map.of("parent", TaskOptions.ROOT), Map.of("rank", ""), Map.of("rank", "a0"),
         Map.of("rank", "é"), Map.of("done", "true"), Map.of("done", "2026-12-26"), Map.of("starred", "yes"), Map.of("starredRank", "a0"),
         Map.of("due", "2026-12-32"), Map.of("list", "yes"), Map.of("count", "open"), Map.of("countDeep", "1"), Map.of("icon", "a"),
-        Map.of("icon", "🛒 x"), Map.of("due", "2026-12-30T09:00:00"), Map.of("due", "2026-12-30 09:00"), Map.of("whenDone", "explode"), Map.of("showClear", "yes"))) {
+        Map.of("icon", "🛒 x"), Map.of("template", "yes"), Map.of("template-whenDone", "explode"), Map.of("template-icon", "🛒"),
+        Map.of("due", "2026-12-30T09:00:00"), Map.of("due", "2026-12-30 09:00"), Map.of("whenDone", "explode"), Map.of("showClear", "yes"))) {
       assertEquals(options.toString(), RejectReason.INVALID, set(A, options).reason());
     }
     assertEquals(Map.of(), options(A));
@@ -194,6 +218,7 @@ public class TaskServiceTest {
     assertEquals(PushStatus.APPLIED, set(A, Map.of("starred", "true", "starredRank", "V00V")).status());
     assertEquals(PushStatus.APPLIED, set(A, Map.of("due", "2026-12-30")).status());
     assertEquals(PushStatus.APPLIED, set(A, Map.of("list", "true", "count", "ring", "countDeep", "true")).status());
+    assertEquals(PushStatus.APPLIED, set(A, Map.of("template", "true", "template-count", "ring", "template-showHide", "true")).status());
     for (String icon : List.of("🛒", "👨‍👩‍👧", "🇫🇷", "1️⃣")) assertEquals(icon, PushStatus.APPLIED, set(A, Map.of("icon", icon)).status());
     assertEquals(PushStatus.APPLIED, set(A, Map.of("due", "2026-12-30T09:00")).status());
     for (String key : TaskOptions.BUTTONS) assertEquals(key, PushStatus.APPLIED, set(A, Map.of(key, "true")).status());

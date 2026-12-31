@@ -137,8 +137,8 @@ describe("Tasks", () => {
     expect(laptop.tasks.move(milk, "gone", 0)).toBe(false);
     expect(shown(laptop)).toBe("Food(Milk(Oat) Eggs) Bills");
 
-    expect(laptop.tasks.move(milk, bills, 5)).toBe(true);
-    expect(laptop.tasks.move(oat, undefined, 1)).toBe(true);
+    expect(laptop.tasks.move(milk, bills, 5)).toBeTruthy();
+    expect(laptop.tasks.move(oat, undefined, 1)).toBeTruthy();
     expect(shown(laptop)).toBe("Food(Eggs) Oat Bills(Milk)");
     await until(() => shown(phone) === "Food(Eggs) Oat Bills(Milk)");
   });
@@ -205,6 +205,42 @@ describe("Tasks", () => {
     expect(due(new Set([bills]))).toBe("Eggs Bills");
     laptop.tasks.setDue(eggs, undefined);
     await until(() => due() === "");
+  });
+
+  test("templates: new and moved tasks take the nearest one; applied, those it governs; undone, back", async () => {
+    const { laptop, food, milk, oat, eggs, bills } = await twoDevices();
+    const { tasks } = laptop;
+    const count = (id: string) => tasks.tree().byId.get(id)!.count;
+    tasks.createTemplate(food);
+    tasks.setTemplateValue(food, "count", "ring");
+    tasks.createTemplate(milk);
+    tasks.setTemplateValue(milk, "count", "percent");
+    expect(count(tasks.create("Bread", food))).toBe("ring");
+    expect(count(tasks.create("Soy", milk))).toBe("percent");
+    expect(count(tasks.create("Rent", bills))).toBe("open");
+    const [pasted] = tasks.createAll(parseTaskList("- Jam\n  - Apricot"), eggs);
+    expect(count(pasted)).toBe("ring");
+    expect(count(tasks.tree().byId.get(pasted)!.children[0].id)).toBe("ring");
+
+    const preview = tasks.templatePreview(food)!;
+    expect(preview.change.map((n) => n.task.text).sort()).toEqual(["Eggs", "Milk"]);
+    expect(preview.same.length).toBe(3);
+    expect(preview.kept).toBe(2);
+    expect(preview.blockers.map((n) => n.task.text)).toEqual(["Milk"]);
+    const restore = tasks.applyTemplate(food);
+    expect([count(milk), count(eggs), count(oat)]).toEqual(["ring", "ring", "open"]);
+    restore();
+    expect([count(milk), count(eggs)]).toEqual(["open", "open"]);
+
+    const moved = tasks.move(bills, food, 0);
+    expect(count(bills)).toBe("ring");
+    tasks.move(bills, undefined, 1);
+    (moved as () => void)();
+    expect(count(bills)).toBe("open");
+    tasks.move(oat, eggs, 0);
+    expect(count(oat)).toBe("ring");
+    tasks.removeTemplate(food);
+    expect(tasks.tree().byId.get(food)!.template).toBeUndefined();
   });
 
   test("starred: the last starred last, in the user's order, back in its place starred again; gone while deleted", async () => {

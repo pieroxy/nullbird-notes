@@ -34,6 +34,15 @@ export const COUNT_DEEP = "countDeep";
 /** An emoji, shown before its name. */
 export const ICON = "icon";
 
+/**
+ * "true", or none: it has a template for the tasks under it, its options prefixed with
+ * {@link TEMPLATE_PREFIX}, those of {@link TEMPLATED}. Each task created or moved under it takes them,
+ * where it's the nearest task above with one; the root task's otherwise (see {@link governingTemplate}).
+ * The server makes the root task's, and applies them to tasks mailed in.
+ */
+export const TEMPLATE = "template";
+export const TEMPLATE_PREFIX = "template-";
+
 export const COUNT_STYLES = ["open", "openTotal", "doneTotal", "percent", "ring", "none"] as const;
 /** "open" is the default, kept as none. */
 export type CountStyle = typeof COUNT_STYLES[number];
@@ -49,6 +58,12 @@ export const SHOW_CLEAR = "showClear";
 export const SHOW_REOPEN = "showReopen";
 export const SHOW_HIDE = "showHide";
 export type ListButton = typeof SHOW_CLEAR | typeof SHOW_REOPEN | typeof SHOW_HIDE;
+
+/** What a template holds: a list's settings. Absent there, as absent from the task. */
+export const TEMPLATED = [COUNT, COUNT_DEEP, WHEN_DONE, SHOW_CLEAR, SHOW_REOPEN, SHOW_HIDE];
+
+/** A template's options, or a task's own of them: by their names without the prefix, absent ones undefined. */
+export type TemplateValues = { [key: string]: string | undefined };
 
 /** Those that make sense with {@code whenDone}, whichever are on. */
 export function listButtons(whenDone: WhenDone): ListButton[] {
@@ -81,6 +96,8 @@ export interface TaskNode {
   count: CountStyle;
   countDeep: boolean;
   icon?: string;
+  /** Its template, if it has one. */
+  template?: TemplateValues;
   children: TaskNode[];
 }
 
@@ -109,6 +126,7 @@ export function taskTree(tasks: Iterable<LocalNote>): TaskTree {
       due: due !== undefined && isDue(due) ? due : undefined,
       starred: starred === "true", starredRank: starredRank !== undefined && isRank(starredRank) ? starredRank : undefined,
       whenDone: whenDone === "move" || whenDone === "expire" || whenDone === "delete" ? whenDone : undefined,
+      template: optionsOf(task)[TEMPLATE] === "true" ? templateOf(optionsOf(task), TEMPLATE_PREFIX) : undefined,
       list: list === "true", count: COUNT_STYLES.find((style) => style === count) ?? "open", countDeep: countDeep === "true", icon: icon || undefined,
       children: [],
     });
@@ -198,4 +216,48 @@ export function counts(node: TaskNode, deep: boolean): Counts {
     sum.total += each.total;
   }
   return sum;
+}
+
+/** The {@link TEMPLATED} options among {@code options}, their names prefixed with {@code prefix}. */
+export function templateOf(options: { [key: string]: string }, prefix = ""): TemplateValues {
+  return Object.fromEntries(TEMPLATED.map((key) => [key, options[prefix + key]]));
+}
+
+/** A template that applies: its values, and the task it's of. */
+export interface Governing {
+  /** Of the root task: none. */
+  mother?: TaskNode;
+  values: TemplateValues;
+}
+
+/**
+ * The template the tasks right under {@code parent} take: its own, else the nearest above with one,
+ * else the root task's. None if the server hasn't given the root task yet.
+ */
+export function governingTemplate(tree: TaskTree, parent: TaskNode | undefined): Governing | undefined {
+  for (let at = parent; at; at = at.parent) if (at.template) return { mother: at, values: at.template };
+  return tree.root?.template ? { values: tree.root.template } : undefined;
+}
+
+/**
+ * The tasks a template is applied to, of those under {@code mother} (the top level for none): all
+ * those it governs, which a template under it doesn't. Those that have one are applied to too, the
+ * tasks under them not: those are counted, and the outermost named.
+ */
+export function governed(tree: TaskTree, mother: TaskNode | undefined): { tasks: TaskNode[]; kept: number; blockers: TaskNode[] } {
+  const tasks: TaskNode[] = [];
+  const blockers: TaskNode[] = [];
+  let kept = 0;
+  const visit = (nodes: TaskNode[]) => {
+    for (const node of nodes) {
+      tasks.push(node);
+      if (!node.template) visit(node.children);
+      else if (node.children.length > 0) {
+        blockers.push(node);
+        kept += descendants(node).length;
+      }
+    }
+  };
+  visit(mother ? mother.children : tree.roots);
+  return { tasks, kept, blockers };
 }

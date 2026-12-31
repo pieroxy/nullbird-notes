@@ -20,7 +20,10 @@ export interface TaskRowAttrs {
   onMoveBy?: (by: number) => void;
 }
 
-/** A task: its checkbox, then its icon, name and due date, whether it has a description and what it says of the tasks under it, which open it. */
+/**
+ * A task: its checkbox, then its icon, name and due date, whether it has a template and a description,
+ * and what it says of the tasks under it, which open it.
+ */
 export const TaskRow: m.Component<TaskRowAttrs> = {
   view: ({ attrs: { node, from, onToggle, name: shownName, details, onMoveBy } }) => {
     const name = taskName(node);
@@ -50,6 +53,7 @@ export const TaskRow: m.Component<TaskRowAttrs> = {
           node.due !== undefined ? dueLine(node.due, done) : null,
           details,
         ]),
+        node.template ? m("span.taskicon", { role: "img", title: "Has a template for new subtasks", "aria-label": "Has a template for new subtasks" }, icon("stamp")) : null,
         hasDescription(node.task.text) ? m("span.taskicon", { role: "img", title: "Has a description", "aria-label": "Has a description" }, icon("square-text-align-middle-left")) : null,
         taskCount(node, "opencount"),
         icon("chevron-right"),

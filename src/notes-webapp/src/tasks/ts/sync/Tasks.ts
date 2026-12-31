@@ -2,13 +2,26 @@ import { optionsOf } from "../../../common/ts/sync/Metadata";
 import { SyncEngine } from "../../../common/ts/sync/SyncEngine";
 import { rankAfter, ranksToPlace } from "../../../common/ts/utils/Rank";
 import {
-  compareStarred, COUNT, COUNT_DEEP, CountStyle, descendants, DONE, DUE, ICON, LIST, ListButton, MAIL, PARENT, RANK, ROOT, STARRED, STARRED_RANK, TaskNode, TaskTree, taskTree, WHEN_DONE, WhenDone,
+  compareStarred, descendants, DONE, DUE, governed, governingTemplate, ICON, LIST, ListButton,
+  TEMPLATE, TEMPLATE_PREFIX, TEMPLATED, templateOf, TemplateValues, MAIL, PARENT, RANK, ROOT, STARRED, STARRED_RANK, TaskNode, TaskTree, taskTree, WHEN_DONE, WhenDone,
 } from "./TaskTree";
 import { compareDue, isDueBy } from "../utils/Due";
 import { ListedTask } from "../utils/TaskList";
 
 /** How long a completed task stays, where they expire: as the server has it (TaskService.java). */
 const DONE_KEPT = 24 * 3600 * 1000;
+
+/** What a template would do: the tasks it'd change, those that have its settings already, and those a template under it keeps. */
+export interface TemplatePreview {
+  change: TaskNode[];
+  same: TaskNode[];
+  kept: number;
+  /** The outermost tasks under it with a template of their own, which keep the tasks under them. */
+  blockers: TaskNode[];
+}
+
+/** Puts back the settings a template replaced. */
+export type Restore = () => void;
 
 /** A task as it was when deleted. */
 export interface DeletedTask {
@@ -34,17 +47,23 @@ export class Tasks {
     return { node, children: node?.children ?? [] };
   }
 
-  /** A new task, the last under {@code parent}, or at the top level. @return its ID. */
+  /** A new task, the last under {@code parent}, or at the top level, with its template's settings. @return its ID. */
   create(text: string, parent?: string): string {
     const id = this.engine.create();
     this.engine.edit(id, text);
-    this.move(id, parent, Infinity);
+    this.place(id, parent, Infinity);
+    const tree = this.tree();
+    const values = governingTemplate(tree, tree.byId.get(parent ?? ""))?.values;
+    if (values) this.engine.setOptionValues(id, values);
     return id;
   }
 
   /** New tasks, with those under them, the last under {@code parent}, or at the top level. @return the IDs of those right there. */
   createAll(listed: ListedTask[], parent?: string): string[] {
     const { node, children } = this.list(parent);
+    const tree = this.tree();
+    // None of the new ones has a template: the same for all.
+    const values = governingTemplate(tree, tree.byId.get(parent ?? ""))?.values ?? {};
     const now = Date.now();
     let count = 0;
     // Each place from the ones before, not from the whole tree again: a pasted list can be long.
@@ -58,7 +77,7 @@ export class Tasks {
           if (ranked !== id) this.engine.setOptionValues(ranked, { [RANK]: rank });
         }
         // The last done show first, where they're shown apart: in the list's order.
-        const options = { [PARENT]: under, [RANK]: siblings.at(-1)!.rank, ...(done ? { [DONE]: new Date(now - count).toISOString() } : {}) };
+        const options = { ...values, [PARENT]: under, [RANK]: siblings.at(-1)!.rank, ...(done ? { [DONE]: new Date(now - count).toISOString() } : {}) };
         this.engine.setOptionValues(id, options);
         count++;
         addUnder(id, children, []);
@@ -68,12 +87,28 @@ export class Tasks {
   }
 
   /**
-   * Moves a task, with those under it, under {@code parent}, or to the top level for none.
+   * Moves a task, with those under it, under {@code parent}, or to the top level for none. Under
+   * another template, it takes its settings, as do the tasks under it it governs.
    *
    * @param index its place there, not counting itself.
    * @return false if {@code parent} is the task itself, under it, or gone: nothing moves then.
+   *     Otherwise, what puts back the settings replaced, if any: after moving it back.
    */
-  move(id: string, parent: string | undefined, index: number): boolean {
+  move(id: string, parent: string | undefined, index: number): false | Restore {
+    const before = this.tree();
+    const node = before.byId.get(id);
+    const from = node && governingTemplate(before, node.parent);
+    if (!this.place(id, parent, index)) return false;
+    const after = this.tree();
+    const to = governingTemplate(after, after.byId.get(parent ?? ""));
+    const moved = after.byId.get(id);
+    if (!to || !moved || from?.mother?.id === to.mother?.id) return () => undefined;
+    const { tasks } = governed(after, { ...moved, children: [moved] });
+    return this.applyValues(tasks, to.values);
+  }
+
+  /** {@link move}, without a template. */
+  private place(id: string, parent: string | undefined, index: number): boolean {
     const { roots, byId } = this.tree();
     const node = byId.get(id);
     const target = byId.get(parent ?? "");
@@ -246,16 +281,59 @@ export class Tasks {
     this.engine.setOptionValue(id, WHEN_DONE, whenDone);
   }
 
+  /** What applying the template of {@code motherId} (the root task's: {@link ROOT}) to the tasks it governs would do. */
+  templatePreview(motherId: string): TemplatePreview | undefined {
+    const tree = this.tree();
+    const mother = motherId === ROOT ? undefined : tree.byId.get(motherId);
+    const values = (mother ?? tree.root)?.template;
+    if (!values || (motherId !== ROOT && !mother)) return undefined;
+    const { tasks, kept, blockers } = governed(tree, mother);
+    const same = tasks.filter((task) => TEMPLATED.every((key) => optionsOf(task.task)[key] === values[key]));
+    return { change: tasks.filter((task) => !same.includes(task)), same, kept, blockers };
+  }
+
+  /** Applies the template of {@code motherId} to the tasks it governs: their own settings go. */
+  applyTemplate(motherId: string): Restore {
+    const preview = this.templatePreview(motherId);
+    const tree = this.tree();
+    const values = (motherId === ROOT ? tree.root : tree.byId.get(motherId))?.template;
+    return preview && values ? this.applyValues(preview.change, values) : () => undefined;
+  }
+
+  private applyValues(tasks: TaskNode[], values: TemplateValues): Restore {
+    const changed = tasks.filter((task) => TEMPLATED.some((key) => optionsOf(task.task)[key] !== values[key]));
+    const old = changed.map((task) => ({ id: task.id, values: templateOf(optionsOf(task.task)) }));
+    for (const { id } of old) this.engine.setOptionValues(id, values);
+    return () => {
+      for (const { id, values: own } of old) if (this.engine.get(id)) this.engine.setOptionValues(id, own);
+    };
+  }
+
+  /** A template for the tasks under it, from the one they take now. */
+  createTemplate(id: string) {
+    const tree = this.tree();
+    const node = id === ROOT ? tree.root : tree.byId.get(id);
+    if (!node || node.template) return;
+    const values = governingTemplate(tree, node)?.values ?? {};
+    this.engine.setOptionValues(id, { [TEMPLATE]: "true", ...Object.fromEntries(TEMPLATED.map((key) => [TEMPLATE_PREFIX + key, values[key]])) });
+  }
+
+  removeTemplate(id: string) {
+    this.engine.setOptionValues(id, { [TEMPLATE]: undefined, ...Object.fromEntries(TEMPLATED.map((key) => [TEMPLATE_PREFIX + key, undefined])) });
+  }
+
+  /** None: as absent from a task. */
+  setTemplateValue(id: string, key: string, value: string | undefined) {
+    this.engine.setOptionValue(id, TEMPLATE_PREFIX + key, value);
+  }
+
   setList(id: string, on: boolean) {
     this.engine.setOption(id, LIST, on);
   }
 
-  setCount(id: string, style: CountStyle) {
-    this.engine.setOptionValue(id, COUNT, style === "open" ? undefined : style);
-  }
-
-  setCountDeep(id: string, on: boolean) {
-    this.engine.setOption(id, COUNT_DEEP, on);
+  /** One of a list's settings ({@link TEMPLATED}). None: absent. */
+  setSetting(id: string, key: string, value: string | undefined) {
+    this.engine.setOptionValue(id, key, value);
   }
 
   /** None: it has no icon any more. */

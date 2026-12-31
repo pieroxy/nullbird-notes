@@ -63,7 +63,7 @@ public class TaskService extends SyncService {
     super(FOLDER);
   }
 
-  /** Gives the root task to those who lack it: from before it, or whose data was restored from then. */
+  /** Gives the root task, and its template, to those who lack them: from before them, or whose data was restored from then. */
   @Override
   public void init(IServiceProvider serviceProvider) {
     super.init(serviceProvider);
@@ -79,8 +79,11 @@ public class TaskService extends SyncService {
 
   private static void addRoot(String username, UserNoteStore store) {
     try {
-      if (store.get(TaskOptions.ROOT) == null) {
-        store.commit(TaskOptions.ROOT, 0, new NoteWrite("", false, UUID.randomUUID().toString(), "server", null));
+      NoteMeta root = store.get(TaskOptions.ROOT);
+      if (root == null) {
+        store.commit(TaskOptions.ROOT, 0, new NoteWrite("", false, UUID.randomUUID().toString(), "server", null, null, TaskOptions.ROOT_TEMPLATE));
+      } else if (!root.options().containsKey(TaskOptions.TEMPLATE)) {
+        store.commitMeta(TaskOptions.ROOT, new MetaWrite(UUID.randomUUID().toString(), "server", null, null, TaskOptions.ROOT_TEMPLATE, null));
       }
     } catch (IOException | StaleRevisionException | RuntimeException e) {
       LOGGER.log(Level.SEVERE, "Could not make the root task of " + username + ": no settings for their home page", e);
@@ -174,13 +177,43 @@ public class TaskService extends SyncService {
    */
   public String addMailed(String username, String parentId, String text) throws IOException {
     String id = UUID.randomUUID().toString();
-    Map<String, String> options = TaskOptions.ROOT.equals(parentId) ? Map.of() : Map.of(TaskOptions.PARENT, parentId);
+    UserNoteStore store = noteStores.getStore(username);
     try {
-      noteStores.getStore(username).commit(id, 0, new NoteWrite(text, false, null, "mail", null, null, options));
+      synchronized (store) {
+        Map<String, String> options = new HashMap<>(templated(store, parentId));
+        if (!TaskOptions.ROOT.equals(parentId)) options.put(TaskOptions.PARENT, parentId);
+        store.commit(id, 0, new NoteWrite(text, false, null, "mail", null, null, options));
+      }
     } catch (StaleRevisionException e) {
       throw new IllegalStateException("A new task's ID was taken", e);
     }
     return id;
+  }
+
+  /**
+   * The options a task under {@code parentId} takes from its template: the nearest above with one,
+   * the root task's otherwise. A deleted task above, or none, is the top level: as TaskTree.ts has it.
+   */
+  static Map<String, String> templated(UserNoteStore store, String parentId) throws IOException {
+    Set<String> seen = new HashSet<>();
+    String at = parentId;
+    NoteMeta meta = null;
+    while (seen.add(at)) {
+      meta = store.get(at);
+      if (meta == null || meta.deleted()) {
+        at = TaskOptions.ROOT;
+        continue;
+      }
+      if ("true".equals(meta.options().get(TaskOptions.TEMPLATE)) || at.equals(TaskOptions.ROOT)) break;
+      at = meta.options().getOrDefault(TaskOptions.PARENT, TaskOptions.ROOT);
+    }
+    Map<String, String> options = new HashMap<>();
+    if (meta == null || meta.deleted() || !"true".equals(meta.options().get(TaskOptions.TEMPLATE))) return options;
+    for (String key : TaskOptions.TEMPLATED) {
+      String value = meta.options().get(TaskOptions.TEMPLATE_PREFIX + key);
+      if (value != null) options.put(key, value);
+    }
+    return options;
   }
 
   /** The root task has options only: no text, and it can't be deleted. */
@@ -275,12 +308,16 @@ public class TaskService extends SyncService {
 
   @Override
   protected String invalidOption(String key, String value) {
+    if (key.startsWith(TaskOptions.TEMPLATE_PREFIX)) {
+      String templated = key.substring(TaskOptions.TEMPLATE_PREFIX.length());
+      return TaskOptions.TEMPLATED.contains(templated) && invalidOption(templated, value) == null ? null : "Invalid value for option " + key + ".";
+    }
     boolean valid = switch (key) {
       case TaskOptions.PARENT -> !value.equals(TaskOptions.ROOT) && UserNoteStore.NOTE_ID_PATTERN.matcher(value).matches();
       case TaskOptions.RANK, TaskOptions.STARRED_RANK -> RANK_PATTERN.matcher(value).matches();
       case TaskOptions.DONE -> isInstant(value);
       case TaskOptions.DUE -> isDue(value);
-      case TaskOptions.STARRED, TaskOptions.LIST, TaskOptions.COUNT_DEEP -> value.equals("true");
+      case TaskOptions.STARRED, TaskOptions.LIST, TaskOptions.COUNT_DEEP, TaskOptions.TEMPLATE -> value.equals("true");
       case TaskOptions.COUNT -> TaskOptions.COUNT_VALUES.contains(value);
       case TaskOptions.ICON -> isIcon(value);
       case TaskOptions.WHEN_DONE -> TaskOptions.WHEN_DONE_VALUES.contains(value);

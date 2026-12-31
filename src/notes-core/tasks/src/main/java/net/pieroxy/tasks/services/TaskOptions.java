@@ -1,5 +1,6 @@
 package net.pieroxy.tasks.services;
 
+import java.util.Map;
 import java.util.Set;
 
 /** What a task adds to a note, kept as options (see NoteMeta#options). The web app has the same names (TaskTree.ts). */
@@ -43,6 +44,18 @@ public final class TaskOptions {
   public static final String COUNT_DEEP = "countDeep";
   /** An emoji, shown before its name. */
   public static final String ICON = "icon";
+
+  /**
+   * "true", or absent: it has a template for the tasks under it, its options prefixed with
+   * {@link #TEMPLATE_PREFIX}, those of {@link #TEMPLATED}. Each task created or moved under it takes them,
+   * where it's the nearest task above with one; the root task's otherwise.
+   */
+  public static final String TEMPLATE = "template";
+  public static final String TEMPLATE_PREFIX = "template-";
+  /** What a template holds: a list's settings. Absent there, as absent from the task. */
+  public static final Set<String> TEMPLATED = Set.of(COUNT, COUNT_DEEP, WHEN_DONE, "showClear", "showReopen", "showHide");
+  /** The root task's template, until changed: Move it to Done, the rest absent. */
+  public static final Map<String, String> ROOT_TEMPLATE = Map.of(TEMPLATE, "true", TEMPLATE_PREFIX + WHEN_DONE, "move");
 
   /** The buttons shown with the tasks right under it: clear the done ones, reopen them, hide them. "true", or absent. */
   public static final Set<String> BUTTONS = Set.of("showClear", "showReopen", "showHide");

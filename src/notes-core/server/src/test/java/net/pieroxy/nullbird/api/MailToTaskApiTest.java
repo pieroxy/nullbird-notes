@@ -113,6 +113,7 @@ public class MailToTaskApiTest {
     assertEquals(LIST, options.get("parent").getAsString());
     assertFalse("after the ranked ones", options.has("rank"));
     assertFalse("open", options.has("done"));
+    assertEquals("the root task's template", "move", options.get("whenDone").getAsString());
   }
 
   @Test
