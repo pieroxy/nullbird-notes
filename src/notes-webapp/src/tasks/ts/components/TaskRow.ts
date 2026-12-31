@@ -3,7 +3,6 @@ import { icon } from "../../../common/ts/components/Icons";
 import { hasMergeMark } from "../../../common/ts/editor/MergeMarks";
 import { TaskNode } from "../sync/TaskTree";
 import { isOverdue, shortDue } from "../utils/Due";
-import { taskCount } from "./TaskCount";
 import { taskMeasures } from "./TaskMeasures";
 import { openedFrom, taskPath } from "../utils/navigation/TaskRoute";
 import { hasDescription, taskName } from "../utils/TaskText";
@@ -59,7 +58,6 @@ export const TaskRow: m.Component<TaskRowAttrs> = {
         taskMeasures(node, "taskmeasures.right"),
         node.template ? m("span.taskicon", { role: "img", title: "Has a template for new subtasks", "aria-label": "Has a template for new subtasks" }, icon("stamp")) : null,
         hasDescription(node.task.text) ? m("span.taskicon", { role: "img", title: "Has a description", "aria-label": "Has a description" }, icon("square-text-align-middle-left")) : null,
-        taskCount(node, "opencount"),
         icon("chevron-right"),
       ]),
     ]);

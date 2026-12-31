@@ -14,7 +14,7 @@ import { Endpoints } from "../../../../common/ts/utils/navigation/Endpoints";
 import { session } from "../../sync/Session";
 import { Tasks } from "../../sync/Tasks";
 import {
-  COUNT, COUNT_DEEP, COUNT_STYLES, DURATION, DURATIONS, EFFORT, EFFORTS, governingTemplate, isEffort, measures, CountStyle, descendants, hasButton, isList, ListButton, listButtons, ROOT, SHOW_CLEAR, SHOW_HIDE, SHOW_REOPEN, TaskNode,
+  COUNT, COUNT_DEEP, COUNT_STYLES, DURATION, DURATIONS, EFFORT, EFFORTS, governingTemplate, HIDE_COUNT, isEffort, measures, CountStyle, descendants, hasButton, isList, ListButton, listButtons, ROOT, SHOW_CLEAR, SHOW_HIDE, SHOW_REOPEN, TaskNode,
   templateOf, TemplateValues, WHEN_DONE, WhenDone,
 } from "../../sync/TaskTree";
 import { dueParts, isDue } from "../../utils/Due";
@@ -452,7 +452,7 @@ function displaySection({ values, set }: ListSettings): m.Children {
   const count = COUNT_STYLES.find((style) => style === values[COUNT]) ?? "open";
   return settingSection("Display", [
     m("label.taskproperty", [
-      m("span", "Show"),
+      m("span", "Show, for each"),
       m("select", {
         value: count, onchange: (e: Event) => {
           const style = (e.target as HTMLSelectElement).value as CountStyle;
@@ -460,7 +460,8 @@ function displaySection({ values, set }: ListSettings): m.Children {
         },
       }, COUNT_STYLES.map((style) => m("option", { value: style }, COUNT_LABELS[style]))),
     ]),
-    count === "none" ? null : flag("Include sub-subtasks", values[COUNT_DEEP] === "true", (on) => set(COUNT_DEEP, on ? "true" : undefined)),
+    flag("Task count", values[HIDE_COUNT] !== "true", (on) => set(HIDE_COUNT, on ? undefined : "true")),
+    values[HIDE_COUNT] === "true" ? null : flag("Include sub-subtasks", values[COUNT_DEEP] === "true", (on) => set(COUNT_DEEP, on ? "true" : undefined)),
   ]);
 }
 

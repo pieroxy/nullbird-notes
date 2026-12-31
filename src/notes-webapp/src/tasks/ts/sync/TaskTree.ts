@@ -29,6 +29,8 @@ export const WHEN_DONE = "whenDone";
 export const LIST = "list";
 /** What its line shows of the tasks under it (see {@link CountStyle}); none: how many are open. */
 export const COUNT = "count";
+/** "true", or none: its line doesn't show how many tasks are under it. */
+export const HIDE_COUNT = "hideCount";
 /** "true", or none: {@link COUNT} counts the tasks under the lists under it too, not those lists. */
 export const COUNT_DEEP = "countDeep";
 /** An emoji, shown before its name. */
@@ -51,7 +53,7 @@ export const EFFORT = "effort";
 export const TEMPLATE = "template";
 export const TEMPLATE_PREFIX = "template-";
 
-export const COUNT_STYLES = ["open", "openTotal", "doneTotal", "percent", "ring", "none"] as const;
+export const COUNT_STYLES = ["open", "openTotal", "doneTotal", "percent", "ring"] as const;
 /** "open" is the default, kept as none. */
 export type CountStyle = typeof COUNT_STYLES[number];
 
@@ -68,7 +70,7 @@ export const SHOW_HIDE = "showHide";
 export type ListButton = typeof SHOW_CLEAR | typeof SHOW_REOPEN | typeof SHOW_HIDE;
 
 /** What a template holds: a list's settings. Absent there, as absent from the task. */
-export const TEMPLATED = [COUNT, COUNT_DEEP, WHEN_DONE, SHOW_CLEAR, SHOW_REOPEN, SHOW_HIDE, DURATIONS, EFFORTS];
+export const TEMPLATED = [COUNT, HIDE_COUNT, COUNT_DEEP, WHEN_DONE, SHOW_CLEAR, SHOW_REOPEN, SHOW_HIDE, DURATIONS, EFFORTS];
 
 /** A template's options, or a task's own of them: by their names without the prefix, absent ones undefined. */
 export type TemplateValues = { [key: string]: string | undefined };
@@ -101,7 +103,9 @@ export interface TaskNode {
   whenDone: WhenDone;
   /** Whether it's said to be a list: one with subtasks is anyway (see {@link isList}). */
   list: boolean;
+  /** How its line shows the tasks under it, and their estimates. */
   count: CountStyle;
+  hideCount: boolean;
   countDeep: boolean;
   icon?: string;
   /** Whether the tasks right under it have durations, and efforts. */
@@ -133,7 +137,7 @@ export function taskTree(tasks: Iterable<LocalNote>): TaskTree {
   const parentIds = new Map<string, string>();
   for (const task of tasks) {
     const { [PARENT]: parent, [RANK]: rank, [DONE]: done, [DUE]: due, [STARRED]: starred, [STARRED_RANK]: starredRank, [MAIL]: mail, [WHEN_DONE]: whenDone,
-      [LIST]: list, [COUNT]: count, [COUNT_DEEP]: countDeep, [ICON]: icon,
+      [LIST]: list, [COUNT]: count, [HIDE_COUNT]: hideCount, [COUNT_DEEP]: countDeep, [ICON]: icon,
       [DURATIONS]: durations, [EFFORTS]: efforts, [DURATION]: duration, [EFFORT]: effort } = optionsOf(task);
     byId.set(task.id, {
       id: task.id, task, rank: rank !== undefined && isRank(rank) ? rank : undefined, done, mail,
@@ -144,7 +148,7 @@ export function taskTree(tasks: Iterable<LocalNote>): TaskTree {
       duration: duration !== undefined && /^[1-9]\d{0,5}$/.test(duration) ? Number(duration) : undefined,
       effort: effort !== undefined && isEffort(effort) ? Number(effort) : undefined,
       template: optionsOf(task)[TEMPLATE] === "true" ? templateOf(optionsOf(task), TEMPLATE_PREFIX) : undefined,
-      list: list === "true", count: COUNT_STYLES.find((style) => style === count) ?? "open", countDeep: countDeep === "true", icon: icon || undefined,
+      list: list === "true", count: COUNT_STYLES.find((style) => style === count) ?? "open", hideCount: hideCount === "true", countDeep: countDeep === "true", icon: icon || undefined,
       children: [],
     });
     if (parent !== undefined && parent !== ROOT) parentIds.set(task.id, parent);
@@ -286,9 +290,10 @@ export function isEffort(value: string): boolean {
 
 export type Measure = "duration" | "effort";
 
-/** What's left of a list's measure: the sum over the open tasks, and how many of them have none. */
-export interface Left {
-  sum: number;
+/** A list's measure: its tasks' sum, open and done, and how many open ones have none. */
+export interface Sums {
+  left: number;
+  done: number;
   missing: number;
 }
 
@@ -298,21 +303,22 @@ export function measures(list: TaskNode | undefined, measure: Measure): boolean 
 }
 
 /**
- * What's left under a list that has {@code measure}: its open tasks', at any level, through the lists
- * under it that have it too. Those that don't count for nothing; done tasks neither.
+ * The tasks' under a list that has {@code measure}, at any level, through the lists under it that
+ * have it too: those that don't count for nothing.
  */
-export function left(list: TaskNode, measure: Measure): Left {
-  const total = { sum: 0, missing: 0 };
+export function sums(list: TaskNode, measure: Measure): Sums {
+  const total = { left: 0, done: 0, missing: 0 };
   for (const child of list.children) {
     if (isList(child)) {
       if (!measures(child, measure)) continue;
-      const below = left(child, measure);
-      total.sum += below.sum;
+      const below = sums(child, measure);
+      total.left += below.left;
+      total.done += below.done;
       total.missing += below.missing;
-    } else if (child.done === undefined) {
+    } else {
       const value = child[measure];
-      if (value === undefined) total.missing++;
-      else total.sum += value;
+      if (value !== undefined) total[child.done === undefined ? "left" : "done"] += value;
+      else if (child.done === undefined) total.missing++;
     }
   }
   return total;

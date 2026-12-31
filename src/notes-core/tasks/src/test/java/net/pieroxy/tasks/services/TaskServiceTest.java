@@ -210,7 +210,7 @@ public class TaskServiceTest {
         Map.of("rank", "é"), Map.of("done", "true"), Map.of("done", "2026-12-26"), Map.of("starred", "yes"), Map.of("starredRank", "a0"),
         Map.of("due", "2026-12-32"), Map.of("list", "yes"), Map.of("count", "open"), Map.of("countDeep", "1"), Map.of("icon", "a"),
         Map.of("icon", "🛒 x"), Map.of("template", "yes"), Map.of("duration", "0"), Map.of("duration", "1.5"), Map.of("effort", "0"), Map.of("effort", "1.234"),
-        Map.of("durations", "1"), Map.of("template-whenDone", "explode"), Map.of("template-icon", "🛒"),
+        Map.of("durations", "1"), Map.of("count", "none"), Map.of("hideCount", "yes"), Map.of("template-whenDone", "explode"), Map.of("template-icon", "🛒"),
         Map.of("due", "2026-12-30T09:00:00"), Map.of("due", "2026-12-30 09:00"), Map.of("whenDone", "explode"), Map.of("showClear", "yes"))) {
       assertEquals(options.toString(), RejectReason.INVALID, set(A, options).reason());
     }
@@ -220,7 +220,7 @@ public class TaskServiceTest {
     assertEquals(PushStatus.APPLIED, set(A, Map.of("due", "2026-12-30")).status());
     assertEquals(PushStatus.APPLIED, set(A, Map.of("list", "true", "count", "ring", "countDeep", "true")).status());
     assertEquals(PushStatus.APPLIED, set(A, Map.of("template", "true", "template-count", "ring", "template-showHide", "true")).status());
-    assertEquals(PushStatus.APPLIED, set(A, Map.of("durations", "true", "efforts", "true", "template-durations", "true", "duration", "90", "effort", "0.5")).status());
+    assertEquals(PushStatus.APPLIED, set(A, Map.of("durations", "true", "efforts", "true", "template-durations", "true", "duration", "90", "effort", "0.5", "hideCount", "true")).status());
     for (String icon : List.of("🛒", "👨‍👩‍👧", "🇫🇷", "1️⃣")) assertEquals(icon, PushStatus.APPLIED, set(A, Map.of("icon", icon)).status());
     assertEquals(PushStatus.APPLIED, set(A, Map.of("due", "2026-12-30T09:00")).status());
     for (String key : TaskOptions.BUTTONS) assertEquals(key, PushStatus.APPLIED, set(A, Map.of(key, "true")).status());

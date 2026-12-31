@@ -962,6 +962,15 @@
       --measure: #d4730c;
     }
 
+    &.tasks {
+      --measure: var(--text-muted);
+    }
+
+    .progressring {
+      width: 1em;
+      height: 1em;
+    }
+
     svg.icon {
       width: 1em;
       height: 1em;

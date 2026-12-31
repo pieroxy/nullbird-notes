@@ -29,6 +29,10 @@ const ICONS = {
     ["path", { d: "m9 16 2 2 4-4" }],
   ],
   "square-text-align-middle-left": [["rect", { width: 18, height: 18, x: 3, y: 3, rx: 2 }], ["path", { d: "M7 10h8" }], ["path", { d: "M7 14h3" }]],
+  "layout-list": [
+    ["rect", { width: 7, height: 7, x: 3, y: 3, rx: 1 }], ["rect", { width: 7, height: 7, x: 3, y: 14, rx: 1 }],
+    ["path", { d: "M14 4h7" }], ["path", { d: "M14 9h7" }], ["path", { d: "M14 15h7" }], ["path", { d: "M14 20h7" }],
+  ],
   hourglass: [
     ["path", { d: "M5 22h14" }], ["path", { d: "M5 2h14" }],
     ["path", { d: "M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22" }],

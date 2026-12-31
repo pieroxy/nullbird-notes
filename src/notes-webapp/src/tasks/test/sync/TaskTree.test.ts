@@ -1,5 +1,5 @@
 import { LocalNote } from "../../../common/ts/sync/LocalNote";
-import { counts, isList, left, ROOT, TaskNode, taskTree } from "../../ts/sync/TaskTree";
+import { counts, isList, ROOT, sums, TaskNode, taskTree } from "../../ts/sync/TaskTree";
 
 function task(id: string, options: { [key: string]: string } = {}, createdAt = 0): LocalNote {
   return { id, text: id, info: { options, createdAt } } as unknown as LocalNote;
@@ -45,15 +45,15 @@ describe("TaskTree", () => {
       task("prune", { parent: "garden", duration: "30", done }), task("shed", { parent: "garden", durations: "true" }),
       task("paint", { parent: "shed", duration: "120" }), task("docs", { parent: "garden" }), task("manual", { parent: "docs", duration: "500" }),
     ]);
-    expect(left(byId.get("garden")!, "duration")).toEqual({ sum: 180, missing: 1 });
-    expect(left(byId.get("garden")!, "effort")).toEqual({ sum: 0, missing: 2 });
+    expect(sums(byId.get("garden")!, "duration")).toEqual({ left: 180, done: 30, missing: 1 });
+    expect(sums(byId.get("garden")!, "effort")).toEqual({ left: 0, done: 0, missing: 2 });
     expect(byId.get("mow")!.duration).toBe(60);
   });
 
   test("count options: the default, and those that make no sense, as none", () => {
-    const { byId } = taskTree([task("a", { count: "ring", countDeep: "true", icon: "🛒" }), task("b", { count: "explode", list: "yes" })]);
-    expect(byId.get("a")).toMatchObject({ count: "ring", countDeep: true, icon: "🛒", list: false });
-    expect(byId.get("b")).toMatchObject({ count: "open", countDeep: false, list: false });
+    const { byId } = taskTree([task("a", { count: "ring", countDeep: "true", hideCount: "true", icon: "🛒" }), task("b", { count: "explode", list: "yes" })]);
+    expect(byId.get("a")).toMatchObject({ count: "ring", countDeep: true, hideCount: true, icon: "🛒", list: false });
+    expect(byId.get("b")).toMatchObject({ count: "open", countDeep: false, hideCount: false, list: false });
   });
 
   test("subtasks at any level", () => {

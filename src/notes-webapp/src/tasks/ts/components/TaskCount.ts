@@ -1,28 +1,27 @@
 import m from "mithril";
-import { counts, CountStyle, isList, TaskNode } from "../sync/TaskTree";
+import { CountStyle } from "../sync/TaskTree";
 
+/** The styles a list's badges are shown in, as the settings name them. */
 export const COUNT_LABELS: { [style in CountStyle]: string } = {
-  open: "Open tasks: 3",
-  openTotal: "Open tasks of all: 3/5",
-  doneTotal: "Done tasks of all: 2/5",
+  open: "What's left: 3",
+  openTotal: "Left of all: 3/5",
+  doneTotal: "Done of all: 2/5",
   percent: "Percentage done: 40%",
   ring: "Progress ring",
-  none: "Nothing",
 };
 
-/** What a list's line shows of the tasks under it, as it says; none for a task that's not a list. */
-export function taskCount(node: TaskNode, cls: string): m.Children {
-  if (!isList(node) || node.count === "none") return null;
-  const { open, done, total } = counts(node, node.countDeep);
-  const label = open + " to do of " + total;
-  const shown = node.count === "open" ? (open > 0 ? String(open) : null)
-    : total === 0 ? null
-    : node.count === "openTotal" ? open + "/" + total
-    : node.count === "doneTotal" ? done + "/" + total
-    // 100% only once all are done.
-    : node.count === "percent" ? Math.floor((done * 100) / total) + "%"
-    : ring(done / total);
-  return shown === null ? null : m("span." + cls, { title: label, "aria-label": label }, shown);
+/**
+ * {@code left} and {@code done} in {@code style}, each written with {@code format}; none when there's
+ * nothing. 100% only once nothing is left.
+ */
+export function counted(style: CountStyle, left: number, done: number, format: (n: number) => string): m.Children | null {
+  const total = left + done;
+  if (style === "open") return left > 0 ? format(left) : null;
+  if (total === 0) return null;
+  if (style === "openTotal") return format(left) + "/" + format(total);
+  if (style === "doneTotal") return format(done) + "/" + format(total);
+  if (style === "percent") return Math.floor((done * 100) / total) + "%";
+  return ring(done / total);
 }
 
 const RADIUS = 6;

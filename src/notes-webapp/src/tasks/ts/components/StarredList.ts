@@ -5,7 +5,7 @@ import { TaskNode } from "../sync/TaskTree";
 import { DragOrder } from "../utils/DragOrder";
 import { openedFrom, taskPath } from "../utils/navigation/TaskRoute";
 import { taskName } from "../utils/TaskText";
-import { taskCount } from "./TaskCount";
+import { taskMeasures } from "./TaskMeasures";
 
 /** The starred tasks, or what stars one. */
 export function starredList(tasks: Tasks): m.Children {
@@ -79,7 +79,7 @@ function starredItem(node: TaskNode, from: string): m.Children {
     m("span.starredline", [
       node.icon ? m("span.taskemoji", node.icon) : null,
       m("span.starredname", taskName(node)),
-      taskCount(node, "starredcount"),
+      taskMeasures(node, "taskmeasures"),
     ]),
     path.length > 0 ? m("span.starredpath", path.join(" › ")) : null,
   ]);
