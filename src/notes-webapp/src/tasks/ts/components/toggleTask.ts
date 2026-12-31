@@ -1,11 +1,12 @@
 import { ask } from "../../../common/ts/components/Toasts";
 import { Tasks } from "../sync/Tasks";
-import { TaskNode } from "../sync/TaskTree";
+import { isFolder, TaskNode } from "../sync/TaskTree";
 import { count, taskName } from "../utils/TaskText";
 import { notifyDeleted } from "./pages/TasksFrame";
 
 /** Completing a task leaves the open ones under it open: only if that's fine. */
 export async function toggleTask(tasks: Tasks, node: TaskNode) {
+  if (isFolder(node)) return;
   if (node.done !== undefined) {
     tasks.reopen(node.id);
     return;

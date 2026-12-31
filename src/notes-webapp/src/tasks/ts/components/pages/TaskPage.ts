@@ -14,7 +14,7 @@ import { Endpoints } from "../../../../common/ts/utils/navigation/Endpoints";
 import { session } from "../../sync/Session";
 import { Tasks } from "../../sync/Tasks";
 import {
-  COUNT, COUNT_DEEP, COUNT_STYLES, DURATION, DURATIONS, EFFORT, EFFORTS, governingTemplate, HIDE_COUNT, isEffort, measures, CountStyle, descendants, hasButton, isList, ListButton, listButtons, ROOT, SHOW_CLEAR, SHOW_HIDE, SHOW_REOPEN, TaskNode,
+  COUNT, COUNT_DEEP, COUNT_STYLES, DURATION, DURATIONS, EFFORT, EFFORTS, governingTemplate, HIDE_COUNT, isFolder, Kind, isEffort, measures, CountStyle, descendants, hasButton, isList, ListButton, listButtons, ROOT, SHOW_CLEAR, SHOW_HIDE, SHOW_REOPEN, TaskNode,
   templateOf, TemplateValues, WHEN_DONE, WhenDone,
 } from "../../sync/TaskTree";
 import { dueParts, isDue } from "../../utils/Due";
@@ -46,6 +46,12 @@ const WHEN_DONE_CHOICES: { value: WhenDone; label: string }[] = [
   { value: "move", label: "Move it to Done" },
   { value: "expire", label: "Move it to Done, delete it after a day" },
   { value: "delete", label: "Delete it" },
+];
+
+const KINDS: { kind: Kind; label: string }[] = [
+  { kind: "task", label: "Task" },
+  { kind: "list", label: "List: meant to have subtasks" },
+  { kind: "folder", label: "Folder: has subtasks, can't be completed" },
 ];
 
 const BUTTON_NAMES: { [button in ListButton]: string } = {
@@ -321,14 +327,16 @@ function settingSection(title: string, content: m.Children): m.Children {
 /** What any task has, list or not. */
 function taskSettings(tasks: Tasks, node: TaskNode): m.Children {
   return settingSection("Task", [
-    dueRow(tasks, node),
+    // A folder can't be done: a date would stay due.
+    isFolder(node) ? null : dueRow(tasks, node),
     iconRow(tasks, node),
     // A list's are its tasks'.
     !isList(node) && measures(node.parent, "duration") ? durationRow(tasks, node) : null,
     !isList(node) && measures(node.parent, "effort") ? effortRow(tasks, node) : null,
-    m("label.taskflag", [
-      m("input", { type: "checkbox", checked: node.list, onchange: (e: Event) => tasks.setList(node.id, (e.target as HTMLInputElement).checked) }),
-      "This task is meant to have subtasks",
+    m("label.taskproperty", [
+      m("span", "Kind"),
+      m("select", { value: node.kind, onchange: (e: Event) => tasks.setKind(node.id, (e.target as HTMLSelectElement).value as Kind) }, KINDS.map(
+        ({ kind, label }) => m("option", { value: kind }, label))),
     ]),
   ]);
 }

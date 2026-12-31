@@ -25,8 +25,11 @@ export const STARRED_RANK = "starredRank";
 export const MAIL = "mail";
 /** What becomes of the tasks right under it once completed (see {@link WhenDone}). */
 export const WHEN_DONE = "whenDone";
-/** "true", or none: it's a list, subtasks or not (see {@link isList}). */
+/** What it is, subtasks or not (see {@link Kind}): "true" for a list, "folder", or none for a task. */
 export const LIST = "list";
+
+/** A list holds tasks and can be completed; a folder holds them and can't: it has no checkbox. */
+export type Kind = "task" | "list" | "folder";
 /** What its line shows of the tasks under it (see {@link CountStyle}); none: how many are open. */
 export const COUNT = "count";
 /** "true", or none: its line doesn't show how many tasks are under it. */
@@ -101,8 +104,8 @@ export interface TaskNode {
   /** Its mail-to-task address's ID, if it has one. */
   mail?: string;
   whenDone: WhenDone;
-  /** Whether it's said to be a list: one with subtasks is anyway (see {@link isList}). */
-  list: boolean;
+  /** As it's said to be: one with subtasks is a list anyway (see {@link isList}). */
+  kind: Kind;
   /** How its line shows the tasks under it, and their estimates. */
   count: CountStyle;
   hideCount: boolean;
@@ -148,7 +151,7 @@ export function taskTree(tasks: Iterable<LocalNote>): TaskTree {
       duration: duration !== undefined && /^[1-9]\d{0,5}$/.test(duration) ? Number(duration) : undefined,
       effort: effort !== undefined && isEffort(effort) ? Number(effort) : undefined,
       template: optionsOf(task)[TEMPLATE] === "true" ? templateOf(optionsOf(task), TEMPLATE_PREFIX) : undefined,
-      list: list === "true", count: COUNT_STYLES.find((style) => style === count) ?? "open", hideCount: hideCount === "true", countDeep: countDeep === "true", icon: icon || undefined,
+      kind: list === "true" ? "list" : list === "folder" ? "folder" : "task", count: COUNT_STYLES.find((style) => style === count) ?? "open", hideCount: hideCount === "true", countDeep: countDeep === "true", icon: icon || undefined,
       children: [],
     });
     if (parent !== undefined && parent !== ROOT) parentIds.set(task.id, parent);
@@ -214,7 +217,11 @@ export function descendants(node: TaskNode): TaskNode[] {
 
 /** A task with subtasks, or said to be meant for some. */
 export function isList(node: TaskNode): boolean {
-  return node.list || node.children.length > 0;
+  return node.kind !== "task" || node.children.length > 0;
+}
+
+export function isFolder(node: TaskNode): boolean {
+  return node.kind === "folder";
 }
 
 export interface Counts {
@@ -224,14 +231,16 @@ export interface Counts {
 }
 
 /**
- * The tasks under a list: each one right under it once, done or not. With {@code deep}, a list under
- * it counts as the tasks under it instead, at any level. A task that's not a list: itself.
+ * The tasks under a list: each one right under it once, done or not, but folders, which can't be
+ * done. With {@code deep}, a list under it counts as the tasks under it instead, at any level. A
+ * task that's not a list: itself.
  */
 export function counts(node: TaskNode, deep: boolean): Counts {
   if (!isList(node)) return node.done === undefined ? { open: 1, done: 0, total: 1 } : { open: 0, done: 1, total: 1 };
   const sum = { open: 0, done: 0, total: 0 };
   for (const child of node.children) {
-    const each = deep ? counts(child, true) : counts({ ...child, list: false, children: [] }, false);
+    if (!deep && isFolder(child)) continue;
+    const each = deep ? counts(child, true) : counts({ ...child, kind: "task", children: [] }, false);
     sum.open += each.open;
     sum.done += each.done;
     sum.total += each.total;

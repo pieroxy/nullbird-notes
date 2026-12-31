@@ -2,7 +2,7 @@ import { optionsOf } from "../../../common/ts/sync/Metadata";
 import { SyncEngine } from "../../../common/ts/sync/SyncEngine";
 import { rankAfter, ranksToPlace } from "../../../common/ts/utils/Rank";
 import {
-  compareStarred, descendants, DONE, DUE, governed, governingTemplate, ICON, LIST, ListButton,
+  compareStarred, descendants, DONE, DUE, governed, governingTemplate, ICON, isFolder, Kind, LIST, ListButton,
   TEMPLATE, TEMPLATE_PREFIX, TEMPLATED, templateOf, TemplateValues, MAIL, PARENT, RANK, ROOT, STARRED, STARRED_RANK, TaskNode, TaskTree, taskTree, WHEN_DONE, WhenDone,
 } from "./TaskTree";
 import { compareDue, isDueBy } from "../utils/Due";
@@ -174,10 +174,10 @@ export class Tasks {
     for (const { id: ranked, rank } of ranksToPlace(others, at)) this.engine.setOptionValue(ranked, STARRED_RANK, rank);
   }
 
-  /** Completes the task alone. */
+  /** Completes the task alone; not a folder. */
   complete(id: string) {
     const node = this.tree().byId.get(id);
-    if (node && node.done === undefined) this.engine.setOptionValue(id, DONE, new Date().toISOString());
+    if (node && node.done === undefined && !isFolder(node)) this.engine.setOptionValue(id, DONE, new Date().toISOString());
   }
 
   reopen(id: string) {
@@ -268,7 +268,7 @@ export class Tasks {
     const visit = (nodes: TaskNode[]) => {
       for (const node of nodes) {
         if (node.done !== undefined && !also.has(node.id)) continue;
-        if (node.due !== undefined && isDueBy(node.due, now)) found.push(node);
+        if (node.due !== undefined && !isFolder(node) && isDueBy(node.due, now)) found.push(node);
         if (node.done === undefined) visit(node.children);
       }
     };
@@ -327,8 +327,10 @@ export class Tasks {
     this.engine.setOptionValue(id, TEMPLATE_PREFIX + key, value);
   }
 
-  setList(id: string, on: boolean) {
-    this.engine.setOption(id, LIST, on);
+  /** A folder can't be done: completed, it's open again. */
+  setKind(id: string, kind: Kind) {
+    const value = kind === "list" ? "true" : kind === "folder" ? "folder" : undefined;
+    this.engine.setOptionValues(id, kind === "folder" ? { [LIST]: value, [DONE]: undefined } : { [LIST]: value });
   }
 
   /** One of a list's settings ({@link TEMPLATED}). None: absent. */

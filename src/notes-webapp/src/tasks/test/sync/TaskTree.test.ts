@@ -27,11 +27,13 @@ describe("TaskTree", () => {
     const { byId } = taskTree([
       task("groceries"), task("fruits", { parent: "groceries", rank: "a" }), task("apples", { parent: "fruits", rank: "a" }),
       task("pears", { parent: "fruits", rank: "b", done }), task("bread", { parent: "groceries", rank: "b", done }),
-      task("soon", { parent: "groceries", rank: "c", list: "true" }),
+      task("soon", { parent: "groceries", rank: "c", list: "true" }), task("misc", { parent: "groceries", rank: "d", list: "folder" }),
+      task("tape", { parent: "misc" }),
     ]);
     const groceries = byId.get("groceries")!;
     expect(counts(groceries, false)).toEqual({ open: 2, done: 1, total: 3 });
-    expect(counts(groceries, true)).toEqual({ open: 1, done: 2, total: 3 });
+    expect(counts(groceries, true)).toEqual({ open: 2, done: 2, total: 4 });
+    expect(byId.get("misc")!.kind).toBe("folder");
     expect(isList(byId.get("soon")!)).toBe(true);
     expect(isList(byId.get("bread")!)).toBe(false);
     expect(counts(byId.get("bread")!, true)).toEqual({ open: 0, done: 1, total: 1 });
@@ -52,8 +54,8 @@ describe("TaskTree", () => {
 
   test("count options: the default, and those that make no sense, as none", () => {
     const { byId } = taskTree([task("a", { count: "ring", countDeep: "true", hideCount: "true", icon: "🛒" }), task("b", { count: "explode", list: "yes" })]);
-    expect(byId.get("a")).toMatchObject({ count: "ring", countDeep: true, hideCount: true, icon: "🛒", list: false });
-    expect(byId.get("b")).toMatchObject({ count: "open", countDeep: false, hideCount: false, list: false });
+    expect(byId.get("a")).toMatchObject({ count: "ring", countDeep: true, hideCount: true, icon: "🛒", kind: "task" });
+    expect(byId.get("b")).toMatchObject({ count: "open", countDeep: false, hideCount: false, kind: "task" });
   });
 
   test("subtasks at any level", () => {

@@ -235,6 +235,17 @@
   font-size: scaled(13px);
 }
 
+// In a checkbox's place: a folder can't be completed.
+.taskcheck.folder {
+  color: var(--text-muted);
+  cursor: default;
+
+  svg.icon {
+    width: 18px;
+    height: 18px;
+  }
+}
+
 .dialogactions {
   display: flex;
   flex-wrap: wrap;

@@ -1,7 +1,7 @@
 import m from "mithril";
 import { icon } from "../../../common/ts/components/Icons";
 import { hasMergeMark } from "../../../common/ts/editor/MergeMarks";
-import { TaskNode } from "../sync/TaskTree";
+import { isFolder, TaskNode } from "../sync/TaskTree";
 import { isOverdue, shortDue } from "../utils/Due";
 import { taskMeasures } from "./TaskMeasures";
 import { openedFrom, taskPath } from "../utils/navigation/TaskRoute";
@@ -37,7 +37,7 @@ export const TaskRow: m.Component<TaskRowAttrs> = {
       }),
     }, [
       onMoveBy ? m("span.grip", { "aria-hidden": "true", title: "Drag to reorder, or Alt+↑ and Alt+↓" }, icon("grip-vertical")) : null,
-      m("label.taskcheck", m("input", {
+      isFolder(node) ? m("span.taskcheck.folder", { role: "img", title: "Folder: it can't be completed", "aria-label": "Folder" }, icon("folder")) : m("label.taskcheck", m("input", {
         type: "checkbox", checked: done, "aria-label": name,
         // The task decides, not the click: completing may be asked about first.
         onclick: (e: MouseEvent) => {
@@ -50,7 +50,7 @@ export const TaskRow: m.Component<TaskRowAttrs> = {
           // Its badges beside its name, or under it, on the right, if it doesn't fit with them; cut if longer than the line.
           m("span.taskline", [
             m("span.tasktitle", { title: name }, [node.icon ? m("span.taskemoji", node.icon) : null, m("span.text", shownName ?? name)]),
-            m("span.taskbadges", [node.due !== undefined ? dueLine(node.due, done) : null, taskMeasures(node, "taskmeasures")]),
+            m("span.taskbadges", [node.due !== undefined && !isFolder(node) ? dueLine(node.due, done) : null, taskMeasures(node, "taskmeasures")]),
           ]),
           hasMergeMark(node.task.text) ? m("span.mergehint", "Changed on two devices: check it") : null,
           details,
