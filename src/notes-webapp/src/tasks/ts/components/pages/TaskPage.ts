@@ -323,8 +323,9 @@ function taskSettings(tasks: Tasks, node: TaskNode): m.Children {
   return settingSection("Task", [
     dueRow(tasks, node),
     iconRow(tasks, node),
-    measures(node.parent, "duration") ? durationRow(tasks, node) : null,
-    measures(node.parent, "effort") ? effortRow(tasks, node) : null,
+    // A list's are its tasks'.
+    !isList(node) && measures(node.parent, "duration") ? durationRow(tasks, node) : null,
+    !isList(node) && measures(node.parent, "effort") ? effortRow(tasks, node) : null,
     m("label.taskflag", [
       m("input", { type: "checkbox", checked: node.list, onchange: (e: Event) => tasks.setList(node.id, (e.target as HTMLInputElement).checked) }),
       "This task is meant to have subtasks",
