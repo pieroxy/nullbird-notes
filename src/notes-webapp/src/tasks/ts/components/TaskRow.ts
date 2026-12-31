@@ -47,15 +47,14 @@ export const TaskRow: m.Component<TaskRowAttrs> = {
       })),
       m(m.route.Link, { href: taskPath(node.id), options: openedFrom(from), class: "tasklink", draggable: false }, [
         m("span.taskname", [
-          node.icon ? m("span.taskemoji", node.icon) : null,
-          m("span.text", shownName ?? name),
+          // Its badges beside its name, or under it, on the right, if it doesn't fit with them; cut if longer than the line.
+          m("span.taskline", [
+            m("span.tasktitle", { title: name }, [node.icon ? m("span.taskemoji", node.icon) : null, m("span.text", shownName ?? name)]),
+            m("span.taskbadges", [node.due !== undefined ? dueLine(node.due, done) : null, taskMeasures(node, "taskmeasures")]),
+          ]),
           hasMergeMark(node.task.text) ? m("span.mergehint", "Changed on two devices: check it") : null,
-          node.due !== undefined ? dueLine(node.due, done) : null,
-          // Narrow screens: on the right, wide ones.
-          taskMeasures(node, "taskmeasures.below"),
           details,
         ]),
-        taskMeasures(node, "taskmeasures.right"),
         node.template ? m("span.taskicon", { role: "img", title: "Has a template for new subtasks", "aria-label": "Has a template for new subtasks" }, icon("stamp")) : null,
         hasDescription(node.task.text) ? m("span.taskicon", { role: "img", title: "Has a description", "aria-label": "Has a description" }, icon("square-text-align-middle-left")) : null,
         icon("chevron-right"),

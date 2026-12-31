@@ -552,6 +552,37 @@
       overflow-wrap: anywhere;
     }
 
+    // Its name with its badges, or them on the next line, on the right.
+    .taskline {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 2px 8px;
+    }
+
+    // As wide as its whole name, but the line: cut then.
+    .tasktitle {
+      flex: 0 1 auto;
+      min-width: 0;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .taskbadges {
+      display: flex;
+      flex: none;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px;
+      margin-left: auto;
+
+      &:empty {
+        display: none;
+      }
+    }
+
     .mergehint {
       display: block;
       color: var(--status-offline);
@@ -942,10 +973,6 @@
   flex-wrap: wrap;
   gap: 4px;
 
-  &.below {
-    margin-top: 2px;
-  }
-
   .measure {
     --measure: #1e6fd9;
     display: inline-flex;
@@ -980,14 +1007,3 @@
   }
 }
 
-@media (min-width: 701px) {
-  .taskmeasures.below {
-    display: none;
-  }
-}
-
-@media (max-width: 700px) {
-  .taskmeasures.right {
-    display: none;
-  }
-}
