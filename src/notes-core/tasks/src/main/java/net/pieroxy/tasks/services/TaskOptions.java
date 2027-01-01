@@ -42,6 +42,8 @@ public final class TaskOptions {
   public static final Set<String> COUNT_VALUES = Set.of("openTotal", "doneTotal", "percent", "ring");
   /** "true", or absent: its line doesn't show how many tasks are under it. */
   public static final String HIDE_COUNT = "hideCount";
+  /** "true", or absent: its page shows each list right under it as a section. */
+  public static final String SECTIONS = "sections";
   /** "true", or absent: {@link #COUNT} counts the tasks under the lists under it too, not those lists. */
   public static final String COUNT_DEEP = "countDeep";
   /** An emoji, shown before its name. */
@@ -68,7 +70,7 @@ public final class TaskOptions {
    */
   public static final String TEMPLATE_FOLDERS = "templateFolders";
   /** What a template holds: a list's settings. Absent there, as absent from the task. */
-  public static final Set<String> TEMPLATED = Set.of(COUNT, HIDE_COUNT, COUNT_DEEP, WHEN_DONE, "showClear", "showReopen", "showHide", DURATIONS, EFFORTS);
+  public static final Set<String> TEMPLATED = Set.of(SECTIONS, COUNT, HIDE_COUNT, COUNT_DEEP, WHEN_DONE, "showClear", "showReopen", "showHide", DURATIONS, EFFORTS);
   /** The root task's template, until changed: Move it to Done, the rest absent. */
   public static final Map<String, String> ROOT_TEMPLATE = Map.of(TEMPLATE, "true", TEMPLATE_PREFIX + WHEN_DONE, "move");
 

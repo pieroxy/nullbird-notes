@@ -320,7 +320,7 @@ public class TaskService extends SyncService {
       case TaskOptions.DONE -> isInstant(value);
       case TaskOptions.DUE -> isDue(value);
       case TaskOptions.LIST -> value.equals("true") || value.equals("folder");
-      case TaskOptions.STARRED, TaskOptions.COUNT_DEEP, TaskOptions.HIDE_COUNT, TaskOptions.TEMPLATE, TaskOptions.TEMPLATE_FOLDERS, TaskOptions.DURATIONS, TaskOptions.EFFORTS -> value.equals("true");
+      case TaskOptions.STARRED, TaskOptions.COUNT_DEEP, TaskOptions.HIDE_COUNT, TaskOptions.SECTIONS, TaskOptions.TEMPLATE, TaskOptions.TEMPLATE_FOLDERS, TaskOptions.DURATIONS, TaskOptions.EFFORTS -> value.equals("true");
       case TaskOptions.DURATION -> DURATION_PATTERN.matcher(value).matches();
       case TaskOptions.EFFORT -> EFFORT_PATTERN.matcher(value).matches() && Double.parseDouble(value) > 0;
       case TaskOptions.COUNT -> TaskOptions.COUNT_VALUES.contains(value);

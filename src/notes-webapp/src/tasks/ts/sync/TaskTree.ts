@@ -32,6 +32,8 @@ export const LIST = "list";
 export type Kind = "task" | "list" | "folder";
 /** What its line shows of the tasks under it (see {@link CountStyle}); none: how many are open. */
 export const COUNT = "count";
+/** "true", or none: its page shows each list right under it as a section, its tasks under its heading. */
+export const SECTIONS = "sections";
 /** "true", or none: its line doesn't show how many tasks are under it. */
 export const HIDE_COUNT = "hideCount";
 /** "true", or none: {@link COUNT} counts the tasks under the lists under it too, not those lists. */
@@ -78,7 +80,7 @@ export const SHOW_HIDE = "showHide";
 export type ListButton = typeof SHOW_CLEAR | typeof SHOW_REOPEN | typeof SHOW_HIDE;
 
 /** What a template holds: a list's settings. Absent there, as absent from the task. */
-export const TEMPLATED = [COUNT, HIDE_COUNT, COUNT_DEEP, WHEN_DONE, SHOW_CLEAR, SHOW_REOPEN, SHOW_HIDE, DURATIONS, EFFORTS];
+export const TEMPLATED = [SECTIONS, COUNT, HIDE_COUNT, COUNT_DEEP, WHEN_DONE, SHOW_CLEAR, SHOW_REOPEN, SHOW_HIDE, DURATIONS, EFFORTS];
 
 /** A template's options, or a task's own of them: by their names without the prefix, absent ones undefined. */
 export type TemplateValues = { [key: string]: string | undefined };
@@ -115,6 +117,7 @@ export interface TaskNode {
   count: CountStyle;
   hideCount: boolean;
   countDeep: boolean;
+  sections: boolean;
   icon?: string;
   /** Whether the tasks right under it have durations, and efforts. */
   durations: boolean;
@@ -149,7 +152,7 @@ export function taskTree(tasks: Iterable<LocalNote>): TaskTree {
   const parentIds = new Map<string, string>();
   for (const task of tasks) {
     const { [PARENT]: parent, [RANK]: rank, [DONE]: done, [DUE]: due, [STARRED]: starred, [STARRED_RANK]: starredRank, [MAIL]: mail, [WHEN_DONE]: whenDone,
-      [LIST]: list, [COUNT]: count, [HIDE_COUNT]: hideCount, [COUNT_DEEP]: countDeep, [ICON]: icon,
+      [LIST]: list, [SECTIONS]: sections, [COUNT]: count, [HIDE_COUNT]: hideCount, [COUNT_DEEP]: countDeep, [ICON]: icon,
       [DURATIONS]: durations, [EFFORTS]: efforts, [DURATION]: duration, [EFFORT]: effort } = optionsOf(task);
     byId.set(task.id, {
       id: task.id, task, rank: rank !== undefined && isRank(rank) ? rank : undefined, done, mail,
@@ -161,7 +164,7 @@ export function taskTree(tasks: Iterable<LocalNote>): TaskTree {
       effort: effort !== undefined && isEffort(effort) ? Number(effort) : undefined,
       template: optionsOf(task)[TEMPLATE] === "true" ? templateOf(optionsOf(task), TEMPLATE_PREFIX) : undefined,
       foldersRule: optionsOf(task)[TEMPLATE] === "true" && optionsOf(task)[TEMPLATE_FOLDERS] === "true", folder: false,
-      kind: list === "true" ? "list" : list === "folder" ? "folder" : "task", count: COUNT_STYLES.find((style) => style === count) ?? "open", hideCount: hideCount === "true", countDeep: countDeep === "true", icon: icon || undefined,
+      kind: list === "true" ? "list" : list === "folder" ? "folder" : "task", count: COUNT_STYLES.find((style) => style === count) ?? "open", hideCount: hideCount === "true", sections: sections === "true", countDeep: countDeep === "true", icon: icon || undefined,
       children: [],
     });
     if (parent !== undefined && parent !== ROOT) parentIds.set(task.id, parent);

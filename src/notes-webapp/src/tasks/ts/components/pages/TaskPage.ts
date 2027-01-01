@@ -14,11 +14,12 @@ import { Endpoints } from "../../../../common/ts/utils/navigation/Endpoints";
 import { session } from "../../sync/Session";
 import { Tasks } from "../../sync/Tasks";
 import {
-  COUNT, COUNT_DEEP, COUNT_STYLES, DURATION, DURATIONS, EFFORT, EFFORTS, governingTemplate, HIDE_COUNT, isFolder, Kind, isEffort, measures, CountStyle, descendants, hasButton, isList, ListButton, listButtons, ROOT, SHOW_CLEAR, SHOW_HIDE, SHOW_REOPEN, TaskNode,
+  COUNT, COUNT_DEEP, COUNT_STYLES, DURATION, DURATIONS, EFFORT, EFFORTS, governingTemplate, HIDE_COUNT, isFolder, Kind, SECTIONS, isEffort, measures, CountStyle, descendants, hasButton, isList, ListButton, listButtons, ROOT, SHOW_CLEAR, SHOW_HIDE, SHOW_REOPEN, TaskNode,
   templateOf, TemplateValues, WHEN_DONE, WhenDone,
 } from "../../sync/TaskTree";
 import { dueParts, isDue } from "../../utils/Due";
 import { formatDuration, formatEffort, parseDuration } from "../../utils/Measures";
+import { loadFoldedSections, saveFoldedSections } from "../../utils/FoldedSections";
 import { loadHiddenDone, saveHiddenDone } from "../../utils/HiddenDone";
 import { MoveTarget, moveTargets } from "../../utils/MoveTargets";
 import { goTo, goUp, openedFrom, TaskMode, taskPath } from "../../utils/navigation/TaskRoute";
@@ -31,6 +32,7 @@ import { ApplyTemplateDialog } from "../ApplyTemplateDialog";
 import { DraftInput } from "../DraftInput";
 import { COUNT_LABELS } from "../TaskCount";
 import { TaskMailSection } from "../TaskMailSection";
+import { taskMeasures } from "../TaskMeasures";
 import { TaskRow } from "../TaskRow";
 import { toggleTask } from "../toggleTask";
 import { frame, notifyDeleted, openedTasks, openTasks } from "./TasksFrame";
@@ -77,6 +79,10 @@ export class TaskPage extends AbstractPage<TaskPageAttrs> {
   private applying?: string;
   /** The tasks that hide the done ones under them, on this device. */
   private readonly hiddenDone = loadHiddenDone();
+  /** The sections folded, on this device. */
+  private readonly folded = loadFoldedSections();
+  /** The section whose add field is open. */
+  private addingIn?: string;
   /** The text's editor, shown before its route is there: iOS brings its keyboard up only for a field focused during the tap. */
   private openingText = false;
   private openAt?: number;
@@ -177,7 +183,8 @@ export class TaskPage extends AbstractPage<TaskPageAttrs> {
       m(".above", [
         id === undefined && nodes.length === 0 ? m(".pagemessage", "No tasks yet: add your first one below.") : null,
         // Another page's, another list: what's under a finger there isn't what was here.
-        [m(OrderedTasks, { key: id ?? "", nodes: ordered, from, onToggle, onMove: (task, index) => tasks.reorder(task.id, index, hiding) })],
+        node?.sections ? this.sectioned(tasks, id, ordered, from, onToggle, hiding)
+          : [m(OrderedTasks, { key: id ?? "", nodes: ordered, from, onToggle, onMove: (task, index) => tasks.reorder(task.id, index, hiding) })],
       ]),
       this.addField(tasks, id, "Add a task"),
       apart.length > 0 ? m("section.donetasks", [
@@ -188,6 +195,86 @@ export class TaskPage extends AbstractPage<TaskPageAttrs> {
         m("ul.tasks", apart.map((row) => m(TaskRow, { key: row.id, node: row, from, onToggle }))),
       ]) : buttons,
     ];
+  }
+
+  /**
+   * The tasks of a list of sections, in its order: each list a section, its tasks under its heading;
+   * those between them, in their place. Each moved among those it's shown with.
+   */
+  private sectioned(tasks: Tasks, id: string | undefined, ordered: TaskNode[], from: string, onToggle: (task: TaskNode) => void, hiding: boolean): m.Children {
+    const out: m.Children[] = [];
+    let run: TaskNode[] = [];
+    let start = 0;
+    const flush = () => {
+      if (run.length === 0) return;
+      const at = start;
+      out.push(m(OrderedTasks, { key: (id ?? "") + "/" + run[0].id, nodes: run, from, onToggle, onMove: (task, index) => tasks.reorder(task.id, at + index, hiding) }));
+      run = [];
+    };
+    ordered.forEach((task, i) => {
+      if (!isList(task)) {
+        if (run.length === 0) start = i;
+        run.push(task);
+        return;
+      }
+      flush();
+      out.push(this.section(tasks, task, from, onToggle));
+    });
+    flush();
+    return out;
+  }
+
+  /** A list as a section: its heading, then its tasks, unless folded, and those done where they're shown apart. */
+  private section(tasks: Tasks, list: TaskNode, from: string, onToggle: (task: TaskNode) => void): m.Children {
+    const name = taskName(list);
+    const folded = this.folded.has(list.id);
+    const hiding = hasButton(list, SHOW_HIDE) && this.hiddenDone.has(list.id);
+    const ordered = tasks.ordered(list.id, hiding);
+    const shown = new Set(ordered.map((task) => task.id));
+    const apart = hiding ? [] : list.children.filter((task) => !shown.has(task.id)).sort((a, b) => (a.done! < b.done! ? 1 : -1));
+    const fold = () => {
+      if (!this.folded.delete(list.id)) this.folded.add(list.id);
+      const { byId } = tasks.tree();
+      saveFoldedSections(this.folded, (each) => byId.has(each));
+    };
+    return m("section.tasksection", { key: "section/" + list.id }, [
+      m(".sectionhead", [
+        m("button.sectionfold", { type: "button", title: folded ? "Unfold" : "Fold", "aria-label": (folded ? "Unfold “" : "Fold “") + name + "”", "aria-expanded": String(!folded), onclick: fold },
+          icon(folded ? "chevron-right" : "chevron-down")),
+        isFolder(list) ? null : m("label.taskcheck", m("input", {
+          type: "checkbox", checked: list.done !== undefined, "aria-label": name,
+          onclick: (e: MouseEvent) => {
+            e.preventDefault();
+            onToggle(list);
+          },
+        })),
+        m("h2", m(m.route.Link, { href: taskPath(list.id), options: openedFrom(from), class: "sectionlink" + (list.done !== undefined ? " done" : "") },
+          [list.icon ? m("span.taskemoji", list.icon) : null, name])),
+        taskMeasures(list, "taskmeasures"),
+        iconButton("plus", "Add a task to “" + name + "”", () => {
+          this.addingIn = this.addingIn === list.id ? undefined : list.id;
+          if (this.addingIn) this.folded.delete(list.id);
+        }, "sectionadd"),
+      ]),
+      folded ? null : [
+        [m(OrderedTasks, { key: list.id, nodes: ordered, from, onToggle, onMove: (task, index) => tasks.reorder(task.id, index, hiding) })],
+        this.addingIn === list.id ? [m(AddField, {
+          key: "add/" + list.id, label: "Add to “" + name + "”", hint: "Type the task first.", focused: true,
+          onAdd: (text) => void tasks.create(text, list.id),
+          onPasteLines: (text) => {
+            const listed = parseTaskList(text);
+            if (listed.length === 0) return false;
+            const ids = tasks.createAll(listed, list.id);
+            notify("Added " + count(countListed(listed), "task") + ".", () => void tasks.delete(...ids));
+            return true;
+          },
+        })] : null,
+        apart.length > 0 ? m("details.sectiondone", [
+          m("summary", "Done (" + apart.length + ")"),
+          m("ul.tasks", apart.map((row) => m(TaskRow, { key: row.id, node: row, from, onToggle }))),
+        ]) : null,
+      ],
+    ]);
   }
 
   /** What can be done with the done tasks right under {@code node}: what it says. */
@@ -469,6 +556,7 @@ function displaySection({ values, set }: ListSettings): m.Children {
         },
       }, COUNT_STYLES.map((style) => m("option", { value: style }, COUNT_LABELS[style]))),
     ]),
+    flag("Show sublists as sections", values[SECTIONS] === "true", (on) => set(SECTIONS, on ? "true" : undefined)),
     flag("Task count", values[HIDE_COUNT] !== "true", (on) => set(HIDE_COUNT, on ? undefined : "true")),
     values[HIDE_COUNT] === "true" ? null : flag("Include sub-subtasks", values[COUNT_DEEP] === "true", (on) => set(COUNT_DEEP, on ? "true" : undefined)),
   ]);
