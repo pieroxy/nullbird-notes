@@ -28,7 +28,7 @@ export const WHEN_DONE = "whenDone";
 /** What it is, subtasks or not (see {@link Kind}): "true" for a list, "folder", or none for a task. */
 export const LIST = "list";
 
-/** A list holds tasks and can be completed; a folder holds them and can't: it has no checkbox. */
+/** A list holds tasks and can be completed; a "folder" can't be: a folder, a reference, a note. It has no checkbox. */
 export type Kind = "task" | "list" | "folder";
 /** What its line shows of the tasks under it (see {@link CountStyle}); none: how many are open. */
 export const COUNT = "count";
@@ -235,7 +235,7 @@ export function descendants(node: TaskNode): TaskNode[] {
 
 /** A task with subtasks, or said to be meant for some. */
 export function isList(node: TaskNode): boolean {
-  return node.kind !== "task" || node.children.length > 0;
+  return node.kind === "list" || node.children.length > 0;
 }
 
 /** It has no checkbox, and can't be completed: one done before shows open. */

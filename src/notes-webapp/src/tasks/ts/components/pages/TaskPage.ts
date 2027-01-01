@@ -33,7 +33,7 @@ import { DraftInput } from "../DraftInput";
 import { COUNT_LABELS } from "../TaskCount";
 import { TaskMailSection } from "../TaskMailSection";
 import { taskMeasures } from "../TaskMeasures";
-import { TaskRow } from "../TaskRow";
+import { TaskRow, uncheckable } from "../TaskRow";
 import { toggleTask } from "../toggleTask";
 import { frame, notifyDeleted, openedTasks, openTasks } from "./TasksFrame";
 
@@ -53,7 +53,7 @@ const WHEN_DONE_CHOICES: { value: WhenDone; label: string }[] = [
 const KINDS: { kind: Kind; label: string }[] = [
   { kind: "task", label: "Task" },
   { kind: "list", label: "List: meant to have subtasks" },
-  { kind: "folder", label: "Folder: has subtasks, can't be completed" },
+  { kind: "folder", label: "Can't be completed: folder, reference, note…" },
 ];
 
 const BUTTON_NAMES: { [button in ListButton]: string } = {
@@ -241,7 +241,7 @@ export class TaskPage extends AbstractPage<TaskPageAttrs> {
       m(".sectionhead", [
         m("button.sectionfold", { type: "button", title: folded ? "Unfold" : "Fold", "aria-label": (folded ? "Unfold “" : "Fold “") + name + "”", "aria-expanded": String(!folded), onclick: fold },
           icon(folded ? "chevron-right" : "chevron-down")),
-        isFolder(list) ? null : m("label.taskcheck", m("input", {
+        isFolder(list) ? uncheckable(list) : m("label.taskcheck", m("input", {
           type: "checkbox", checked: list.done !== undefined, "aria-label": name,
           onclick: (e: MouseEvent) => {
             e.preventDefault();
@@ -249,7 +249,7 @@ export class TaskPage extends AbstractPage<TaskPageAttrs> {
           },
         })),
         m("h2", m(m.route.Link, { href: taskPath(list.id), options: openedFrom(from), class: "sectionlink" + (list.done !== undefined ? " done" : "") },
-          [list.icon ? m("span.taskemoji", list.icon) : null, name])),
+          [list.icon && !isFolder(list) ? m("span.taskemoji", list.icon) : null, name])),
         taskMeasures(list, "taskmeasures"),
         iconButton("plus", "Add a task to “" + name + "”", () => {
           this.addingIn = this.addingIn === list.id ? undefined : list.id;

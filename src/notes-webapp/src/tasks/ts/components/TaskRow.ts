@@ -37,7 +37,7 @@ export const TaskRow: m.Component<TaskRowAttrs> = {
       }),
     }, [
       onMoveBy ? m("span.grip", { "aria-hidden": "true", title: "Drag to reorder, or Alt+↑ and Alt+↓" }, icon("grip-vertical")) : null,
-      isFolder(node) ? m("span.taskcheck.folder", { role: "img", title: "Folder: it can't be completed", "aria-label": "Folder" }, icon("folder")) : m("label.taskcheck", m("input", {
+      isFolder(node) ? uncheckable(node) : m("label.taskcheck", m("input", {
         type: "checkbox", checked: done, "aria-label": name,
         // The task decides, not the click: completing may be asked about first.
         onclick: (e: MouseEvent) => {
@@ -49,7 +49,7 @@ export const TaskRow: m.Component<TaskRowAttrs> = {
         m("span.taskname", [
           // Its badges beside its name, or under it, on the right, if it doesn't fit with them; cut if longer than the line.
           m("span.taskline", [
-            m("span.tasktitle", { title: name }, [node.icon ? m("span.taskemoji", node.icon) : null, m("span.text", shownName ?? name)]),
+            m("span.tasktitle", { title: name }, [node.icon && !isFolder(node) ? m("span.taskemoji", node.icon) : null, m("span.text", shownName ?? name)]),
             m("span.taskbadges", [node.due !== undefined && !isFolder(node) ? dueLine(node.due, done) : null, taskMeasures(node, "taskmeasures")]),
           ]),
           hasMergeMark(node.task.text) ? m("span.mergehint", "Changed on two devices: check it") : null,
@@ -62,6 +62,13 @@ export const TaskRow: m.Component<TaskRowAttrs> = {
     ]);
   },
 };
+
+/** In a checkbox's place: its emoji, else a folder, with subtasks, or a note. */
+export function uncheckable(node: TaskNode): m.Children {
+  const title = "It can't be completed";
+  return m("span.taskcheck.folder", { role: "img", title, "aria-label": title },
+    node.icon ? m("span.taskemoji", node.icon) : icon(node.children.length > 0 ? "folder" : "sticky-note"));
+}
 
 function dueLine(due: string, done: boolean): m.Children {
   const now = new Date();

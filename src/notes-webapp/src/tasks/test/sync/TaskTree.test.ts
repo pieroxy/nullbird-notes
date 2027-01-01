@@ -1,5 +1,5 @@
 import { LocalNote } from "../../../common/ts/sync/LocalNote";
-import { counts, isList, ROOT, sums, TaskNode, taskTree } from "../../ts/sync/TaskTree";
+import { counts, isFolder, isList, ROOT, sums, TaskNode, taskTree } from "../../ts/sync/TaskTree";
 
 function task(id: string, options: { [key: string]: string } = {}, createdAt = 0): LocalNote {
   return { id, text: id, info: { options, createdAt } } as unknown as LocalNote;
@@ -34,6 +34,8 @@ describe("TaskTree", () => {
     expect(counts(groceries, false)).toEqual({ open: 2, done: 1, total: 3 });
     expect(counts(groceries, true)).toEqual({ open: 2, done: 2, total: 4 });
     expect(byId.get("misc")!.kind).toBe("folder");
+    const card = taskTree([task("card", { list: "folder" })]).byId.get("card")!;
+    expect([isList(card), isFolder(card)]).toEqual([false, true]);
     expect(isList(byId.get("soon")!)).toBe(true);
     expect(isList(byId.get("bread")!)).toBe(false);
     expect(counts(byId.get("bread")!, true)).toEqual({ open: 0, done: 1, total: 1 });
